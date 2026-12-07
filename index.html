@@ -832,12 +832,18 @@ function hydrateDemos(root){
       img.onerror=()=>{media[id]='none';}; img.src=`images/${encodeURIComponent(id)}.png`; };
     if(media[id]==='image'){showImg();return;}
     if(media[id]==='none')return;
-    const v=document.createElement('video');
-    v.muted=true;v.playsInline=true;v.setAttribute('playsinline','');v.loop=true;v.preload='metadata';
-    if(!sm){v.autoplay=true;}
-    v.onloadeddata=()=>{media[id]='video';box.appendChild(v);box.classList.add('has-media');if(!sm)v.play().catch(()=>{});};
-    v.onerror=()=>{ if(media[id]!=='video'){media[id]=undefined;showImg();} };
-    v.src=`videos/${encodeURIComponent(id)}.mp4`+(sm?'#t=0.5':'');
+    // Ask the server whether a video exists first: iPhone Safari never loads (or reports a
+    // missing) video until it plays, so waiting for the video's own error left the picture unshown.
+    const showVid=()=>{const v=document.createElement('video');
+      v.muted=true;v.playsInline=true;v.setAttribute('playsinline','');v.loop=true;v.preload='metadata';
+      if(!sm){v.autoplay=true;}
+      v.onerror=()=>{media[id]=undefined;v.remove();box.classList.remove('has-media');showImg();};
+      v.src=`videos/${encodeURIComponent(id)}.mp4`+(sm?'#t=0.5':'');
+      box.appendChild(v);box.classList.add('has-media');if(!sm)v.play().catch(()=>{});};
+    if(media[id]==='video'){showVid();return;}
+    fetch(`videos/${encodeURIComponent(id)}.mp4`,{method:'HEAD'})
+      .then(r=>{ if(r.ok){media[id]='video';showVid();} else showImg(); })
+      .catch(showImg);
   });
 }
 
