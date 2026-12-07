@@ -169,6 +169,9 @@ button.split-head{cursor:pointer}
 .move-row{display:flex;align-items:center;gap:var(--s3);width:100%;border:0;border-top:1px dashed var(--line);background:none;text-align:left;padding:var(--s3) 0;cursor:pointer;min-height:80px}
 .move-row:active{background:var(--sunk)}
 .move-row .demo{width:76px;flex:none;border-radius:6px}
+.pname{display:block;font-family:var(--body);font-size:14px;font-weight:600;letter-spacing:0;line-height:1.25;opacity:.75;margin-top:2px}
+.t-name .pname,.sheet-body h2 .pname{font-size:17px;margin-top:6px}
+.t-sub .pname,.t-next .pname{display:inline;margin:0}
 .mname{flex:1;min-width:0;font-weight:700;font-size:var(--t-md);line-height:1.2}
 .dose{text-align:right;flex:none;line-height:1}
 .dose b{display:block;font-family:var(--display);font-weight:900;font-size:34px;color:var(--red-ink);font-variant-numeric:tabular-nums}
@@ -709,7 +712,7 @@ const MOVES = [
     ["Stand under the bar and grab it.","Jump and pull your chin over the bar.","Lower yourself slowly."],
     "Back and arms","Dropping down fast",{jf:false}),
   // ---- Bike / rowing machine
-  M("Bike or Rowing Machine","Calories on bike / rower","cardio","cardio","cal",[6,8,10],"Go slower",
+  M("Bike or Rowing Machine","Bike / row for calories","cardio","cardio","cal",[6,8,10],"Go slower",
     ["Get on the exercise bike or rowing machine.","Go at an easy-to-medium pace — you should still be able to talk.","Watch the calorie count on the screen."],
     "Heart rate going up","Going all-out on the first try"),
 ];
@@ -793,6 +796,14 @@ function toast(msg,action){
   t.classList.add('show');clearTimeout(toast._t);toast._t=setTimeout(()=>t.classList.remove('show'),action?5000:2200);
 }
 const wc = t => typeof t==='string'?{name:t,how:''}:t;   // older saved workouts stored plain names
+/* Names: gym name first, plain name small in brackets (main-workout moves only).
+   Brackets in gym names are trimmed: "Goblet squat (dumbbell)" → "Goblet squat". */
+const gymOf = x => String((x&&x.gym)||'').replace(/\s*\(.*\)\s*$/,'').trim();
+const plainOf = x => String((x&&(x.name||x.title))||'');
+const twoNames = x => { const g=gymOf(x), p=plainOf(x); return g&&g.toLowerCase()!==p.toLowerCase()?[g,p]:[g||p,'']; };
+const nameHtml = x => { const [a,b]=twoNames(x); return esc(a)+(b?` <small class="pname">(${esc(b)})</small>`:''); };
+const nameText = x => { const [a,b]=twoNames(x); return a+(b?` (${b})`:''); };
+const nameSay = x => { const [a,b]=twoNames(x); return a+(b?`… ${b}`:''); };
 /* "12 times each side" → {big:"12×", small:"each side"} so numbers read at a glance */
 function shortDose(d){
   d=String(d||'');let m;
@@ -1151,7 +1162,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-help]');if
 function openMove(it){
   const pattern=patternOf(it.id,it.pattern), sd=shortDose(it.dose);
   openSheet(`${demoHtml(it.id,pattern)}
-    <h2>${esc(it.name)}</h2>${it.gym?`<p class="sub">Gym name: ${esc(it.gym)}</p>`:''}
+    <h2>${nameHtml(it)}</h2>
     ${it.dose?`<div class="dose-chip">${esc(sd.big)}${sd.small?` <small>${esc(sd.small)}</small>`:''}</div>`:''}
     <ol class="steps">${(it.steps||[]).map(s=>`<li>${esc(s)}</li>`).join('')}</ol>
     <div class="facts">
@@ -1218,7 +1229,7 @@ function renderWod(w,el){
       <div class="split-head"><span class="lane main">2</span><span><b>Main workout</b><small>${w.m} min. Tap a move to see how.</small></span></div>
       ${st?`<div class="sub-head">${icon('e-db')}Lifts, ${st.rest}s rest between sets</div>`:''}
       ${w.items.map((i,ix)=>{const d=shortDose(i.dose);return (ix===nl?`<div class="sub-head">${icon('i-repeat')}Finisher: ${esc(st.finTitle)}, ${st.finMin} min</div>`:'')+`<button class="move-row" data-move="${ix}">${demoHtml(i.id,patternOf(i.id,i.pattern),'sm')}
-        <span class="mname">${esc(i.name)}</span><span class="dose"><b>${esc(d.big)}</b>${d.small?`<small>${esc(d.small)}</small>`:''}</span>${icon('i-chev','chev')}</button>`;}).join('')}
+        <span class="mname">${nameHtml(i)}</span><span class="dose"><b>${esc(d.big)}</b>${d.small?`<small>${esc(d.small)}</small>`:''}</span>${icon('i-chev','chev')}</button>`;}).join('')}
     </section>
     <section class="split">
       <button class="split-head" aria-expanded="false" data-toggle="cool"><span class="lane">3</span><span><b>Cool-down</b><small>${cool.length} stretches, ${w.c} min</small></span>${icon('i-chev','chev')}</button>
@@ -1238,7 +1249,7 @@ function renderWod(w,el){
   el.querySelector('[data-act=again]').onclick=()=>{buzz(10);current=generate(w.settings,w.reasons||[]);showWod(current);};
 }
 function wodText(w){
-  const st=w.str, line=i=>`• ${i.name} — ${i.dose}`;
+  const st=w.str, line=i=>`• ${nameText(i)} — ${i.dose}`;
   const main = st
     ? [`2. Main workout (${w.m} min): ${w.desc}`,...w.items.slice(0,st.lifts).map(line),
        ...(st.finMin?['',`Finisher — ${st.finTitle}, ${st.finMin} min:`,...w.items.slice(st.lifts).map(line)]:[])]
@@ -1350,8 +1361,8 @@ function startTimer(w){
   T.int=setInterval(tick,200);
 }
 function announce(s){
-  if(s.kind==='work')say(`${s.title}. ${s.str&&s.sub?s.sub+'. ':''}${s.dose?spokenDose(s.dose):''}`);
-  else if(s.kind==='rest'){const nx=T.segs[T.i+1];say(`Rest. ${nx?'Next, '+nx.title:''}`);}
+  if(s.kind==='work')say(`${nameSay(s)}. ${s.str&&s.sub?s.sub+'. ':''}${s.dose?spokenDose(s.dose):''}`);
+  else if(s.kind==='rest'){const nx=T.segs[T.i+1];say(`Rest. ${nx?'Next, '+nameSay(nx):''}`);}
   else if(s.kind==='warm')say(T.i===0?`Let's go! Warm-up. ${s.title}.`:s.title);
   else if(s.kind==='cool')say(T.segs[T.i-1]&&T.segs[T.i-1].kind!=='cool'?`Great work. Cool-down. ${s.title}.`:s.title);
   else if(s.kind==='ready')say(`${s.title==='Finisher next'?'Lifts done. Finisher next':'Get ready'}. ${String(s.sub||'').replace(' · ',', ').replace(/ min$/,' minutes')}.`);
@@ -1371,13 +1382,13 @@ function renderSeg(){
     stage=`<div class="t-stage">${demoHtml(nx.id,patternOf(nx.id,nx.pattern))}</div>`;
   }
   const head = s.list ? '' : s.kind==='rest'
-      ? `<h2 class="t-name">Pahinga</h2><p class="t-sub">${nx?'Next up: <b>'+esc(nx.title)+'</b>':'Breathe'}${s.sub&&s.sub!=='Breathe and shake it out'?'<br>'+esc(s.sub):''}</p>`
-      : `<h2 class="t-name">${esc(s.title)}</h2>${sd?`<p class="t-dose">${esc(sd.big)}${sd.small?` <small>${esc(sd.small)}</small>`:''}</p>`:''}
+      ? `<h2 class="t-name">Pahinga</h2><p class="t-sub">${nx?'Next up: <b>'+nameHtml(nx)+'</b>':'Breathe'}${s.sub&&s.sub!=='Breathe and shake it out'?'<br>'+esc(s.sub):''}</p>`
+      : `<h2 class="t-name">${nameHtml(s)}</h2>${sd?`<p class="t-dose">${esc(sd.big)}${sd.small?` <small>${esc(sd.small)}</small>`:''}</p>`:''}
          ${s.kind==='warm'||s.kind==='cool'?`<p class="t-sub">${esc(s.how||'')}</p>`:s.sub?`<p class="t-sub">${esc(s.sub)}${s.str&&s.note?'. '+esc(s.note):''}</p>`:''}`;
-  const list = s.list?`<div class="t-list">${s.list.map((i,ix)=>{const d=shortDose(i.dose);return `<button data-li="${ix}">${demoHtml(i.id,patternOf(i.id,i.pattern),'sm')}<b>${esc(i.name)}</b><em>${esc(d.big)}</em></button>`;}).join('')}</div>`:'';
+  const list = s.list?`<div class="t-list">${s.list.map((i,ix)=>{const d=shortDose(i.dose);return `<button data-li="${ix}">${demoHtml(i.id,patternOf(i.id,i.pattern),'sm')}<b>${nameHtml(i)}</b><em>${esc(d.big)}</em></button>`;}).join('')}</div>`:'';
   const roundsUi = s.list?`<div class="t-rounds"><div><div class="count" id="t-r">${T.rounds}</div><small>${s.target?'of '+s.target+' rounds':'rounds'}</small></div><button class="t-plus" id="t-plus">+1 round</button></div>`:'';
   const howBtn = s.kind==='work'&&s.steps?`<button class="t-howbtn" id="t-howbtn">${icon(T.how?'i-x':'i-help')}${T.how?'Close':'How?'}</button>`:'';
-  const nextChip = nx && s.kind!=='rest' ? `<div class="t-next">${nx.id?demoHtml(nx.id,patternOf(nx.id,nx.pattern),'sm'):''}<span>Next:</span> ${esc(nx.kind==='rest'?'Rest':nx.title)}</div>` : (!nx?`<div class="t-next"><span>Last one.</span> Finish strong!</div>`:'');
+  const nextChip = nx && s.kind!=='rest' ? `<div class="t-next">${nx.id?demoHtml(nx.id,patternOf(nx.id,nx.pattern),'sm'):''}<span>Next:</span> ${nx.kind==='rest'?'Rest':nameHtml(nx)}</div>` : (!nx?`<div class="t-next"><span>Last one.</span> Finish strong!</div>`:'');
   tm.innerHTML=`<div class="t-wrap">
     <div class="t-top"><button class="t-ico" id="t-sound" aria-label="${settings.voice?'Turn voice off':'Turn voice on'}">${icon(settings.voice?'i-vol':'i-mute')}</button>
       <div class="t-prog" aria-hidden="true"><i id="t-prog"></i></div><span class="t-left" id="t-left"></span></div>
