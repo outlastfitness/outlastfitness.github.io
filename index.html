@@ -827,7 +827,7 @@ function hydrateDemos(root){
   root.querySelectorAll('.demo[data-demo]:not([data-h])').forEach(box=>{
     box.dataset.h=1; const id=box.dataset.demo, sm=!!box.dataset.sm;
     const showImg=()=>{ if(media[id]==='none')return;
-      const img=new Image(); img.alt=''; img.loading='lazy';
+      const img=new Image(); img.alt='';
       img.onload=()=>{media[id]='image';box.appendChild(img);box.classList.add('has-media');};
       img.onerror=()=>{media[id]='none';}; img.src=`images/${encodeURIComponent(id)}.png`; };
     if(media[id]==='image'){showImg();return;}
