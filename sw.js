@@ -1,0 +1,24 @@
+// Offline support. Bump CACHE when you change any file so phones get the update.
+const CACHE = 'outlast-v5';
+const ASSETS = ['./', './index.html', './manifest.json', './fonts/bigshoulders-800.woff2', './fonts/bigshoulders-900.woff2', './fonts/barlow-400.woff2', './fonts/barlow-600.woff2', './fonts/barlow-700.woff2', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png'];
+self.addEventListener('install', e => {
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
+});
+self.addEventListener('activate', e => {
+  e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+});
+self.addEventListener('fetch', e => {
+  if (e.request.method !== 'GET') return;
+  // Leaderboard calls always go to the network.
+  if (new URL(e.request.url).origin !== location.origin) return;
+  // Move videos stream straight from the network (cached videos break playback on some phones).
+  if (e.request.destination === 'video' || e.request.headers.has('range') || /\.mp4(\?|#|$)/.test(e.request.url)) return;
+  e.respondWith(
+    caches.match(e.request).then(hit => hit || fetch(e.request).then(res => {
+      if (res.ok && new URL(e.request.url).origin === location.origin) {
+        const copy = res.clone(); caches.open(CACHE).then(c => c.put(e.request, copy));
+      }
+      return res;
+    }).catch(() => e.request.mode === 'navigate' ? caches.match('./index.html') : undefined))
+  );
+});
