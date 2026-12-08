@@ -306,6 +306,34 @@ dialog::backdrop{background:rgba(23,25,27,.55);animation:fade .2s}
 .badge.gold{background:var(--gold-soft);color:var(--ink)}
 .badge.gold .ico{color:var(--yellow-deep)}
 
+/* ===== Ranks on Today + welcome card ===== */
+.rankstrip{display:block;width:100%;border:0;background:none;padding:0;margin-top:var(--s2);text-align:left;cursor:pointer;color:inherit}
+.rs-head{display:flex;align-items:center;justify-content:space-between;gap:var(--s2);padding:var(--s2) 0 var(--s1);font-size:var(--t-sm);font-weight:700}
+.rs-head span{display:inline-flex;align-items:center;color:var(--muted);font-size:var(--t-xs)}
+.rs-head .ico{width:18px;height:18px}
+.rankstrip .stats{border-top:1px solid var(--line);margin:0}
+.rankstrip .stats.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.rankstrip .stat b{font-size:40px}
+.rankstrip .stat b.top{color:var(--red-ink)}
+.rankstrip .stat b.zero{color:var(--muted)}
+.rankstrip .stat small{display:block;line-height:1.2;margin-top:3px}
+.rankstrip.join{display:flex;align-items:center;gap:var(--s3);padding:var(--s3) var(--s4);border:2px dashed var(--line);border-radius:10px;margin-top:var(--s3)}
+.rankstrip.join .ico{color:var(--yellow-deep);width:28px;height:28px;flex:none}
+.rankstrip.join b{display:block;font-size:var(--t-sm)}
+.rankstrip.join small{display:block;color:var(--muted);font-size:var(--t-xs);font-weight:600}
+.rankstrip.join .chev{margin-left:auto;color:var(--muted);width:20px;height:20px}
+.w-hi{margin:var(--s2) 0 0;font-family:var(--display);font-weight:800;font-size:32px;line-height:1}
+.w-streak{cursor:default;margin-top:var(--s3)}
+.w-line{margin:var(--s3) 0 var(--s2);font-weight:700;font-size:var(--t-sm)}
+.w-ranks{margin:var(--s2) 0 var(--s4)}
+.w-ranks .rs-head{padding-top:0}
+.w-ranks .who small{display:block;color:var(--muted);font-size:var(--t-xs);font-weight:600;white-space:normal}
+.w-ranks .rrow{min-height:58px}
+.w-ranks .place.zero{font-size:24px}
+.w-join{margin:var(--s3) 0 var(--s4);text-align:center}
+.w-join .btn .ico{color:var(--yellow-deep)}
+.w-join p{color:var(--muted);font-size:var(--t-xs);margin:var(--s2) 0 0}
+
 /* ===== Toast ===== */
 #toast{width:max-content;position:fixed;left:50%;bottom:calc(var(--nav-h) + var(--dock-h) + 8px + env(safe-area-inset-bottom));transform:translate(-50%,20px);z-index:70;
   display:flex;align-items:center;gap:var(--s3);max-width:calc(100vw - 32px);background:#24282C;color:#fff;padding:12px 16px;border-radius:8px;
@@ -506,6 +534,7 @@ dialog.intro[open]{animation:fade .3s}
       <h2 class="label">Anything in the way today?</h2>
       <div class="chips" id="reasons" role="group" aria-label="Anything in the way today?"></div>
       <button class="streak" id="streak" aria-label="How your streak works"></button>
+      <button class="rankstrip press" id="rankStrip" hidden aria-label="Your leaderboard ranks. Open the Rank tab"></button>
       <p class="fine"><button class="link" id="safetyBtn">Safety &amp; disclaimer</button></p>
     </section>
     <section id="view-wod" hidden></section>
@@ -1260,14 +1289,15 @@ function bibInner(o){
     <div class="bib-body"><div class="bib-num">${o.num}</div><div class="bib-meta"><div class="bib-unit">${esc(o.unit)}</div><div class="bib-name">${o.name}</div></div></div>
     <div class="bib-tear">${o.rows.filter(Boolean).map(r=>`<span>${r}</span>`).join('')}${o.change?'<span class="bib-change">Change</span>':''}</div>`;
 }
-function renderStreakCard(){
+function renderStreakCard(){ $('#streak').innerHTML=streakHtml(); renderRankStrip(); }
+function streakHtml(){
   const st=streakState(), done=doneDays(), n=currentStreak(), today=new Date(), tk=dayKey(today);
   const monday=addDays(today,-((today.getDay()+6)%7));
   const week=['M','T','W','T','F','S','S'].map((l,i)=>{
     const k=dayKey(addDays(monday,i)), isDone=done.has(k), isFrozen=!isDone&&st.frozen.includes(k);
     const cls=isDone?'done':isFrozen?'frozen':'none';
     return `<div class="day ${k===tk?'is-today':''}"><span class="medal ${cls}">${cls==='none'?'':'<svg class="m" aria-hidden="true"><use href="#medal"/></svg>'}</span>${l}</div>`;}).join('');
-  $('#streak').innerHTML=`<div class="streak-row">
+  return `<div class="streak-row">
       <div class="streak-n"><b>${n}</b><span>day<br>streak</span></div>
       <span class="pill ice ${st.freezes?'':'zero'}">${icon('i-snow')} ${st.freezes} freeze${st.freezes===1?'':'s'}</span>
     </div><div class="medals">${week}</div>`;
@@ -1746,6 +1776,11 @@ const LB = {
   },
   async init(){
     if(!this.on()||this.state==='ready')return;
+    if(this._p) return this._p;          // one start-up at a time (Today, Rank and the welcome card may all ask)
+    this._p=this._init().finally(()=>{this._p=null;});
+    return this._p;
+  },
+  async _init(){
     this.state='loading';
     try{
       const sb=await this.client(); const {data}=await sb.auth.getSession();
@@ -1784,11 +1819,11 @@ const LB = {
         try{ const sb=await this.client();
           const {error}=await sb.auth.signInWithIdToken({provider:'google',token:r.credential,nonce:raw});
           if(error) throw error;
-          this.state='idle'; renderRank();
+          this.state='idle'; renderRank(); onSignedIn();
         }catch(e){ toast('Sign-in failed. Try again.'); renderRank(); } } });
     return google.accounts.id;
   },
-  async signOut(){ const sb=await this.client(); await sb.auth.signOut(); this.user=null; this.profile=null; this.groups=[]; this.scope='public'; store.set(LBSCOPE,'public'); },
+  async signOut(){ const sb=await this.client(); await sb.auth.signOut(); clearRanks(); this.user=null; this.profile=null; this.groups=[]; this.scope='public'; store.set(LBSCOPE,'public'); },
   async deleteAccount(){ const sb=await this.client(); const {error}=await sb.rpc('delete_my_account'); if(error) throw error; await this.signOut(); },
   /* finished workouts wait here until they reach the server (works offline) */
   queue(entry){ if(!this.on())return; const q=store.get(LBQ,[]); q.push(entry); store.set(LBQ,q.slice(-60)); },
@@ -1958,7 +1993,122 @@ async function rankAfterFinish(){
     const rows=await LB.board_(); LB.board=keep; LB.scope=was;
     const me=rows.find(r=>r.is_me); const el=$('#d-rank');
     if(me&&el) el.innerHTML=`<div class="badge gold">${icon('i-trophy')}<span>You're #${me.place} in ${esc(g?g.name:'Everyone')} this week, with ${me.minutes} minutes.</span></div>`;
+    refreshRanks();
   }catch(e){}
+}
+
+/* ================= YOUR RANKS (Today strip + welcome card) =================
+   Three numbers, all from the server: this week's minutes rank in your group (the one last viewed on
+   the Rank tab, else your first group), this week's minutes rank on Everyone, and your streak rank
+   (in that group, else Everyone). Kept for the day so Today can show them at once. */
+const RANKS = 'wod.lb.ranks', WKEY = 'wod.welcomeDay';
+let RS = store.get(RANKS,null), RSerr = false, welcomeAtStart = true;
+const freshRS = () => RS && RS.day===dayKey() ? RS : null;
+function clearRanks(){ RS=null; store.set(RANKS,null); renderRankStrip(); }
+/* may this phone already be signed in? (Supabase keeps its session under sb-… keys) */
+function lbMaySession(){ if(window.__LB_MOCK) return true; try{ return Object.keys(localStorage).some(k=>k.startsWith('sb-')); }catch(e){ return false; } }
+async function myRow(board,group){
+  const sb=await LB.client();
+  const {data,error}=await sb.rpc('leaderboard',{p_board:board,p_group:group||null});
+  if(error) throw error; return (data||[]).find(r=>r.is_me)||null;
+}
+async function refreshRanks(){
+  if(!LB.on())return null;
+  if(LB.state!=='ready'&&!lbMaySession()){ renderRankStrip(); return null; }   // not signed in: don't load the leaderboard library
+  if(refreshRanks._p) return refreshRanks._p;
+  refreshRanks._p=(async()=>{
+    try{
+      if(LB.state!=='ready') await LB.init();
+      if(LB.state!=='ready') throw new Error('offline');
+      if(!LB.user||!LB.profile){ RSerr=false; clearRanks(); return null; }
+      await LB.flush();
+      const g=LB.groups.find(x=>x.id===LB.scope)||LB.groups[0]||null;
+      const [gw,ew,sk]=await Promise.all([g?myRow('week',g.id):null, myRow('week',null), myRow('streak',g?g.id:null)]);
+      RS={day:dayKey(),at:Date.now(),nick:LB.profile.nickname,
+        group:g?{name:g.name,place:gw?gw.place:null,minutes:gw?gw.minutes:0}:null,
+        everyone:{place:ew?ew.place:null,minutes:ew?ew.minutes:0},
+        streak:{where:g?g.name:'Everyone',place:sk?sk.place:null,days:sk?sk.streak:0}};
+      RSerr=false; store.set(RANKS,RS); return RS;
+    }catch(e){ RSerr=true; return null; }
+    finally{ refreshRanks._p=null; renderRankStrip(); fillWelcomeRanks(); }
+  })();
+  return refreshRanks._p;
+}
+/* what we can show right now: ok | loading | out (not signed in) | none (offline / leaderboards off) */
+function rankStatus(){
+  if(!LB.on()) return 'none';
+  if(freshRS()) return 'ok';
+  if(LB.state==='ready') return LB.user&&LB.profile ? (RSerr?'none':'loading') : 'out';
+  if(LB.state==='error'||RSerr) return 'none';
+  return lbMaySession() ? 'loading' : 'out';
+}
+/* one rank as {big, label}; no minutes or no streak yet shows a dash */
+function rankParts(r){
+  const out=[];
+  if(r.group) out.push({p:r.group.minutes?r.group.place:null, where:r.group.name, small:`in ${esc(r.group.name)} this week`,
+    detail:r.group.minutes?`This week, ${r.group.minutes} min`:'No minutes yet this week'});
+  out.push({p:r.everyone.minutes?r.everyone.place:null, where:'Everyone', small:'on Everyone this week',
+    detail:r.everyone.minutes?`This week, ${r.everyone.minutes} min`:'No minutes yet this week'});
+  out.push({p:r.streak.days?r.streak.place:null, where:`Streak, ${r.streak.where}`, small:`streak in ${esc(r.streak.where)}`,
+    detail:r.streak.days?`${r.streak.days} day${r.streak.days===1?'':'s'} in a row`:'No streak yet on the board', streak:true});
+  return out;
+}
+function renderRankStrip(){
+  const el=$('#rankStrip'); if(!el)return;
+  const st=rankStatus();
+  el.className='rankstrip press'; el.hidden=false;
+  if(st==='ok'){
+    const parts=rankParts(freshRS());
+    el.innerHTML=`<div class="rs-head">Your ranks<span>Boards${icon('i-chev')}</span></div>
+      <div class="stats ${parts.length===2?'two':''}">${parts.map(x=>`<div class="stat"><b class="${x.p==null?'zero':x.p<=3?'top':''}">${x.p==null?'–':'#'+x.p}</b><small>${x.small}</small></div>`).join('')}</div>`;
+  } else if(st==='out'){
+    el.className='rankstrip join press';
+    el.innerHTML=`${icon('i-trophy')}<span><b>Join a leaderboard</b><small>Race your barkada every week</small></span>${icon('i-chev','chev')}`;
+  } else el.hidden=true;   // loading or offline: keep Today clean
+}
+/* ----- welcome card ----- */
+const welcomeDue = () => store.get(WKEY,'')!==dayKey();
+function maybeWelcome(force){
+  if(!force&&!welcomeDue())return;
+  if(T||$('#intro').open||$('#sheet').open)return;          // never on top of the timer or another panel
+  if(!store.get(KEY.intro,false)||!screenState())return;   // walkthrough / health check first
+  store.set(WKEY,dayKey()); openWelcome();
+}
+/* signing in (Google button or the return from Google's page): show where you stand */
+function onSignedIn(){
+  LB.init().then(()=>{ if(!LB.user||!LB.profile)return;     // new people pick a nickname first
+    refreshRanks(); setTimeout(()=>maybeWelcome(true),400); });
+}
+function welcomeRanksHtml(){
+  const st=rankStatus();
+  if(st==='ok'){
+    return `<div class="w-ranks"><div class="rs-head">Your ranks</div><div class="board">${rankParts(freshRS()).map(x=>{
+      const med=x.p!=null&&x.p<=3;
+      return `<div class="rrow"><span class="place ${med?'p'+x.p:''} ${x.p==null?'zero':''}">${med?`<svg class="m" aria-hidden="true"><use href="#medal"/></svg><i>${x.p}</i>`:x.p==null?'–':x.p}</span>
+        <span class="who">${esc(x.where)}<small>${esc(x.detail)}</small></span></div>`;}).join('')}</div></div>`;
+  }
+  if(st==='loading') return `<p class="muted-line">Loading your ranks…</p>`;
+  if(st==='out') return `<div class="w-join"><button class="btn" id="wJoin">${icon('i-trophy')}Join a leaderboard</button><p>Race your barkada, family or office every week.</p></div>`;
+  return '';
+}
+function bindWelcome(b){
+  const j=b.querySelector('#wJoin'); if(j) j.onclick=()=>{closeSheet();showTab('rank');};
+  const nick=(LB.profile&&LB.profile.nickname)||(freshRS()&&freshRS().nick)||'';
+  const hi=b.querySelector('#wHi'); if(hi&&nick) hi.textContent=`${hi.dataset.hi}, ${nick}!`;
+}
+function fillWelcomeRanks(){
+  const box=$('#wRanks'); if(!box||!$('#sheet').open)return;
+  box.innerHTML=welcomeRanksHtml(); bindWelcome($('#sheetBody'));
+}
+function openWelcome(){
+  const n=currentStreak(), done=doneDays().has(dayKey()), h=new Date().getHours();
+  const hi=h<12?'Magandang umaga':h<18?'Magandang hapon':'Magandang gabi';
+  openSheet(`<p class="w-hi" id="wHi" data-hi="${hi}">${hi}!</p>
+    <div class="streak w-streak">${streakHtml()}</div>
+    <p class="w-line">${done?'Done today. Ayos!':n?`Work out today to make it ${n+1} days.`:'Start your streak today. Even 5 minutes counts.'}</p>
+    <div id="wRanks">${welcomeRanksHtml()}</div>
+    <button class="btn primary" data-close>Tara na!</button>`, b=>{ b.querySelector('[data-close]').onclick=closeSheet; bindWelcome(b); });
+  if(rankStatus()==='loading'||(freshRS()&&Date.now()-RS.at>5*60*1000)) refreshRanks();
 }
 
 /* ================= INIT ================= */
@@ -1967,6 +2117,7 @@ $('#appName').textContent=SHORT_NAME.toUpperCase();
 document.querySelectorAll('.nav button').forEach(b=>b.onclick=()=>{buzz(8);showTab(b.dataset.tab);});
 $('#summary').onclick=openCustomize;
 $('#streak').onclick=()=>showHelp('streak');
+$('#rankStrip').onclick=()=>{buzz(8);showTab('rank');};
 $('#helpBtn').onclick=()=>showIntro(0);
 $('#safetyBtn').onclick=()=>showHelp('safety');
 applyFreezes();renderHome();setDock();
@@ -1975,11 +2126,21 @@ applyFreezes();renderHome();setDock();
   if(j){ store.set(LBJOIN,j.toUpperCase().slice(0,6)); history.replaceState(null,'',location.pathname); if(LB.on()) setTimeout(()=>showTab('rank'),0); }
   const back=q.has('code')||q.has('error_description');
   let had=false; try{ had=Object.keys(localStorage).some(k=>k.startsWith('sb-')); }catch(e){}
-  if(LB.on()&&(back||had)) LB.init().then(()=>{ if(back){ history.replaceState(null,'',location.pathname); showTab('rank'); } });
+  if(LB.on()&&(back||had)) LB.init().then(()=>{ if(back){ history.replaceState(null,'',location.pathname); showTab('rank'); onSignedIn(); } });
+  if(LB.on()&&(back||had)) refreshRanks();
+  welcomeAtStart=!back;   // coming back from Google's page: onSignedIn shows the card
   window.addEventListener('online',()=>{ if(LB.user) LB.flush(); });
 })();
 if(!store.get(KEY.intro,false)&&$('#intro').showModal) showIntro(0);
 else if(!screenState()&&$('#intro').showModal) showScreen();   // existing users see the health check once
+/* welcome card: first open of the day; waits for the walkthrough / health check (skipped on the very first day) */
+const firstRun=!store.get(KEY.intro,false);
+$('#intro').addEventListener('close',()=>{ if(firstRun&&!store.get(WKEY,'')){store.set(WKEY,dayKey());return;} setTimeout(maybeWelcome,350); });
+if(welcomeAtStart) setTimeout(maybeWelcome,350);
+/* phones often reopen the app without reloading it: treat a new day as a new open */
+document.addEventListener('visibilitychange',()=>{ if(document.visibilityState!=='visible'||T)return;
+  if(welcomeDue()){ applyFreezes(); if(!$('#view-home').hidden)renderHome(); refreshRanks(); setTimeout(maybeWelcome,350); }
+  else if(RS&&Date.now()-RS.at>15*60*1000) refreshRanks(); });
 if('serviceWorker' in navigator && location.protocol.startsWith('http')){
   navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
