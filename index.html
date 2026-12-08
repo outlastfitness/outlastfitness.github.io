@@ -1962,7 +1962,7 @@ const LB = {
   async pendingJoin(){ const c=store.get(LBJOIN,null); if(!c)return; store.set(LBJOIN,null);
     try{ const g=await this.join(c); this.scope=g.id; store.set(LBSCOPE,g.id); toast(`Joined ${g.name}`);}catch(e){ toast('That invite code did not work'); } },
 };
-const scopeName = () => LB.scope==='public' ? 'Everyone' : ((LB.groups.find(g=>g.id===LB.scope)||{}).name||'Group');
+const scopeName = () => LB.scope==='public' ? 'Worldwide' : ((LB.groups.find(g=>g.id===LB.scope)||{}).name||'Group');
 const inviteText = g => `Join my Outlast group "${g.name}". Code: ${g.code}\n${location.origin+location.pathname}?join=${g.code}`;
 async function shareInvite(g){
   const text=inviteText(g);
@@ -2018,7 +2018,7 @@ async function renderRank(){
     return;
   }
   if(!LB.profile){ openNickname(); el.innerHTML=head()+`<p class="muted-line">Pick a nickname to start.</p>`; return; }
-  const scopes=[{id:'public',name:'Everyone'},...LB.groups];
+  const scopes=[{id:'public',name:'Worldwide'},...LB.groups];
   el.innerHTML=head(`<button class="icon-btn press" id="lbAcct" aria-label="Your leaderboard account">${icon('i-user')}</button>`)+`
     <div class="seg" role="group" aria-label="Board"><button data-b="week" aria-pressed="${LB.board==='week'}">This week</button><button data-b="streak" aria-pressed="${LB.board==='streak'}">Streak</button></div>
     <div class="chips scroll scopes" role="group" aria-label="Who">${scopes.map(s=>`<button class="chip press" data-s="${esc(s.id)}" aria-pressed="${LB.scope===s.id}">${s.id==='public'?icon('i-globe'):icon('i-users')}${esc(s.name)}</button>`).join('')}<button class="chip press add" id="lbAdd">${icon('i-plus')}Group</button></div>
@@ -2052,7 +2052,7 @@ function openNickname(){
   const guess=((LB.user&&LB.user.user_metadata&&(LB.user.user_metadata.full_name||LB.user.user_metadata.name))||'').split(' ')[0].slice(0,20);
   openSheet(`<h2>Pick a nickname</h2><p>This is the only name others see on leaderboards.</p>
     <input class="field" id="nk" maxlength="20" autocomplete="nickname" value="${esc(guess)}" placeholder="e.g. Tito Imo" aria-label="Nickname">
-    <div class="switch-row"><div><b>Show me on the Everyone board</b><small>Groups always see you. Turn off to stay in groups only.</small></div><button class="switch" id="pub" role="switch" aria-checked="true" aria-label="Show me on the Everyone board"></button></div>
+    <div class="switch-row"><div><b>Show me on the Worldwide board</b><small>Groups always see you. Turn off to stay in groups only.</small></div><button class="switch" id="pub" role="switch" aria-checked="true" aria-label="Show me on the Worldwide board"></button></div>
     <div class="consent"><label><input type="checkbox" id="ok"> I agree to the privacy notice below.</label>
       <p>Outlast stores your nickname, your Google email and a short record of each workout (date, minutes, type) to run leaderboards. No health data, no weights. You can delete everything anytime in your account. Data Privacy Act of 2012 (RA 10173).</p></div>
     <button class="btn primary" id="nkSave">Save and see the board</button>`, b=>{
@@ -2083,7 +2083,7 @@ function openGroupSheet(){
 function openAccount(){
   openSheet(`<h2>Your leaderboard account</h2>
     <div class="opt-group"><h3>Nickname</h3><div class="inline"><input class="field" id="nk" maxlength="20" value="${esc(LB.profile.nickname)}" aria-label="Nickname"><button class="btn" id="nkS">Save</button></div></div>
-    <div class="switch-row"><div><b>Show me on the Everyone board</b><small>Groups always see you.</small></div><button class="switch" id="pub" role="switch" aria-checked="${LB.profile.is_public}" aria-label="Show me on the Everyone board"></button></div>
+    <div class="switch-row"><div><b>Show me on the Worldwide board</b><small>Groups always see you.</small></div><button class="switch" id="pub" role="switch" aria-checked="${LB.profile.is_public}" aria-label="Show me on the Worldwide board"></button></div>
     <button class="btn" id="out">Sign out</button>
     <button class="btn danger" id="del">Delete my leaderboard account</button>
     <p class="fine-print">Deleting removes your nickname, workout records and group memberships from the server. Your workouts on this phone stay.</p>`, b=>{
@@ -2106,15 +2106,15 @@ async function rankAfterFinish(){
     const g=LB.groups.find(x=>x.id===LB.scope)||LB.groups[0]; const was=LB.scope; LB.scope=g?g.id:'public';
     const rows=await LB.board_(); LB.board=keep; LB.scope=was;
     const me=rows.find(r=>r.is_me); const el=$('#d-rank');
-    if(me&&el) el.innerHTML=`<div class="badge gold">${icon('i-trophy')}<span>You're #${me.place} in ${esc(g?g.name:'Everyone')} this week, with ${me.minutes} minutes.</span></div>`;
+    if(me&&el) el.innerHTML=`<div class="badge gold">${icon('i-trophy')}<span>You're #${me.place} ${g?'in '+esc(g.name):'Worldwide'} this week, with ${me.minutes} minutes.</span></div>`;
     refreshRanks();
   }catch(e){}
 }
 
 /* ================= YOUR RANKS (Today strip + welcome card) =================
    Three numbers, all from the server: this week's minutes rank in your group (the one last viewed on
-   the Rank tab, else your first group), this week's minutes rank on Everyone, and your streak rank
-   (in that group, else Everyone). Kept for the day so Today can show them at once. */
+   the Rank tab, else your first group), this week's minutes rank Worldwide, and your streak rank
+   (in that group, else Worldwide). Kept for the day so Today can show them at once. */
 const RANKS = 'wod.lb.ranks', WKEY = 'wod.welcomeDay';
 let RS = store.get(RANKS,null), RSerr = false, welcomeAtStart = true;
 const freshRS = () => RS && RS.day===dayKey() ? RS : null;
@@ -2141,7 +2141,7 @@ async function refreshRanks(){
       RS={day:dayKey(),at:Date.now(),nick:LB.profile.nickname,
         group:g?{name:g.name,place:gw?gw.place:null,minutes:gw?gw.minutes:0}:null,
         everyone:{place:ew?ew.place:null,minutes:ew?ew.minutes:0},
-        streak:{where:g?g.name:'Everyone',place:sk?sk.place:null,days:sk?sk.streak:0}};
+        streak:{where:g?g.name:'Worldwide',place:sk?sk.place:null,days:sk?sk.streak:0}};
       RSerr=false; store.set(RANKS,RS); return RS;
     }catch(e){ RSerr=true; return null; }
     finally{ refreshRanks._p=null; renderRankStrip(); fillWelcomeRanks(); }
@@ -2161,9 +2161,9 @@ function rankParts(r){
   const out=[];
   if(r.group) out.push({p:r.group.minutes?r.group.place:null, where:r.group.name, small:`in ${esc(r.group.name)} this week`,
     detail:r.group.minutes?`This week, ${r.group.minutes} min`:'No minutes yet this week'});
-  out.push({p:r.everyone.minutes?r.everyone.place:null, where:'Everyone', small:'on Everyone this week',
+  out.push({p:r.everyone.minutes?r.everyone.place:null, where:'Worldwide', small:'Worldwide this week',
     detail:r.everyone.minutes?`This week, ${r.everyone.minutes} min`:'No minutes yet this week'});
-  out.push({p:r.streak.days?r.streak.place:null, where:`Streak, ${r.streak.where}`, small:`streak in ${esc(r.streak.where)}`,
+  out.push({p:r.streak.days?r.streak.place:null, where:`Streak, ${r.streak.where}`, small:r.streak.where==='Worldwide'?'Worldwide streak':`streak in ${esc(r.streak.where)}`,
     detail:r.streak.days?`${r.streak.days} day${r.streak.days===1?'':'s'} in a row`:'No streak yet on the board', streak:true});
   return out;
 }
