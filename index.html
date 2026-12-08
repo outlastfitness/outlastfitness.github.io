@@ -293,6 +293,19 @@ dialog::backdrop{background:rgba(23,25,27,.55);animation:fade .2s}
 .inapp p{color:var(--ink);margin:0 0 var(--s3);font-size:var(--t-sm)}
 .inapp .btn{width:100%}
 .fine-print{font-size:var(--t-xs);color:var(--muted);margin:var(--s3) 0 0}
+/* Report a problem */
+.field.area{min-height:132px;padding:12px 14px;line-height:1.45;resize:vertical;display:block}
+.rp-count{display:block;text-align:right;font-size:var(--t-xs);color:var(--muted);margin-top:4px}
+.rp-safe{margin:0 0 var(--s4);padding:var(--s4);border:2px solid var(--red);border-radius:10px;background:var(--red-soft);color:var(--ink);font-size:var(--t-sm)}
+.rp-safe b{display:flex;align-items:center;gap:6px;color:var(--red-ink);margin-bottom:4px}
+.rp-safe p{margin:6px 0 0}
+.rp-safe[hidden]{display:none}
+.rp-err{margin:var(--s2) 0 0}
+.fine-print a{color:var(--ink);text-decoration:underline}
+#rpSend{margin-top:var(--s4)}
+.rp-err[hidden]{display:none}
+.sheet-body .hero-art{display:grid;place-items:center;margin:var(--s3) 0 0}
+.sheet-body .hero-art .m{width:72px;height:86px;--mr:#D4371C;--mf:#FFC629;--ms:#D9A300}
 .field{width:100%;min-height:52px;border:2px solid var(--line);border-radius:8px;padding:0 14px;font:inherit;font-size:var(--t-md);background:var(--surface);color:var(--ink)}
 .field:focus{outline:none;border-color:var(--ink)}
 .code-in{text-transform:uppercase;letter-spacing:.15em;font-family:var(--display);font-weight:900;font-size:24px}
@@ -529,6 +542,7 @@ dialog.intro[open]{animation:fade .3s}
   <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></symbol>
   <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></symbol>
   <symbol id="i-learn" viewBox="0 0 24 24"><path d="M12 6.5C10 5 7 4.5 3 5v13c4-.5 7 0 9 1.5 2-1.5 5-2 9-1.5V5c-4-.5-7 0-9 1.5z"/><path d="M12 6.5v13"/></symbol>
+  <symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></symbol>
   <symbol id="i-warn" viewBox="0 0 24 24"><path d="M10.3 3.9L2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></symbol>
   <symbol id="i-snow" viewBox="0 0 24 24"><path d="M12 2v20M3.3 7l17.4 10M20.7 7L3.3 17M9 4l3 2 3-2M9 20l3-2 3 2M4 10.5l2.7-.3-.9-2.7M20 13.5l-2.7.3.9 2.7M4 13.5l2.7.3-.9 2.7M20 10.5l-2.7-.3.9-2.7"/></symbol>
   <symbol id="i-trophy" viewBox="0 0 24 24"><path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H4v1a3 3 0 0 0 4 3M16 6h4v1a3 3 0 0 1-4 3M12 13v4M8 21h8M9 17h6v4H9z"/></symbol>
@@ -1492,6 +1506,7 @@ function openCustomize(){
       <button class="switch" id="tendon" role="switch" aria-checked="${settings.tendon}" aria-label="Tendon prep"></button></div>
     <button class="btn" id="basicsOpen">${icon('i-learn')} Learn the basics</button>
     <button class="btn" id="redoCheck">${icon('i-shield')} Health check</button>
+    <button class="btn" id="reportOpen">${icon('i-flag')} Report a problem</button>
     <button class="btn primary" data-close>Done</button>`, b=>{
       // Style only applies to Mixed; Strength builds its own plan. Nudge Strength users to tick weights.
       const sync=()=>{b.querySelector('#styleGroup').hidden=settings.focus==='strength';
@@ -1505,10 +1520,95 @@ function openCustomize(){
       b.querySelector('#tendon').onclick=e=>{settings.tendon=!settings.tendon;saveSettings();e.currentTarget.setAttribute('aria-checked',settings.tendon);};
       b.querySelector('#redoCheck').onclick=()=>{closeSheet();showScreen();};
       b.querySelector('#basicsOpen').onclick=()=>{buzz(8);openBasics();};
+      b.querySelector('#reportOpen').onclick=()=>{buzz(8);openReport();};
       const dok=b.querySelector('#doctorOk'); if(dok) dok.onclick=()=>{doctorOk();closeSheet();};
       b.querySelector('[data-close]').onclick=closeSheet;
       sync();
     });
+}
+
+/* ================= REPORT A PROBLEM =================
+   Reports go to Supabase through submit_feedback() (see 2026-12-08-outlast-feedback-schema.sql).
+   Signing in is not needed. Offline reports wait on the phone (FBQ) and go out later. */
+const APP_VER = '17';
+const FBQ = 'wod.feedback.queue';
+const FB_KINDS = [{id:'bug',label:"Something's broken"},{id:'complaint',label:'Complaint'},{id:'idea',label:'Suggestion'},{id:'unsafe',label:'Unsafe or painful'}];
+function deviceInfo(){
+  const u=navigator.userAgent||'';
+  const os=/iPhone/.test(u)?'iPhone':/iPad/.test(u)?'iPad':/Android/.test(u)?'Android':/Mac OS X/.test(u)?'Mac':/Windows/.test(u)?'Windows':'Other';
+  const ver=(u.match(/OS (\d+)[_.](\d+)/)||[]).slice(1).join('.')||(u.match(/Android (\d+(?:\.\d+)?)/)||[])[1]||'';
+  const br=inAppName()||(/EdgA?\//.test(u)?'Edge':/SamsungBrowser/.test(u)?'Samsung Internet':/CriOS|Chrome\//.test(u)?'Chrome':/FxiOS|Firefox\//.test(u)?'Firefox':/Safari\//.test(u)?'Safari':'Browser');
+  const inst=(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone;
+  return [os+(ver?' '+ver:''), br, inst?'home-screen app':'in browser'].join(', ');
+}
+const FB = {
+  add(r){ const q=store.get(FBQ,[]); q.push(r); store.set(FBQ,q.slice(-20)); },
+  /* sends waiting reports; returns 'sent' | 'queued' | 'limit' for the newest one */
+  async flush(){
+    if(!LB.on()) return 'queued';
+    if(this._p) return this._p;
+    this._p=(async()=>{
+      let q=store.get(FBQ,[]), last='sent';
+      while(q.length){
+        const r=q[0]; let res;
+        try{ const sb=await LB.client();
+          const {data,error}=await sb.rpc('submit_feedback',{p_client_id:r.id,p_kind:r.kind,p_message:r.msg,p_email:r.email||null,p_app_version:r.ver,p_device:r.dev,p_screen:r.screen});
+          if(error){ if(/bad type|too short|bad id/.test(error.message||'')) res='drop'; else throw error; }
+          else res=data;
+        }catch(e){ last='queued'; break; }
+        last=res==='limit'?'limit':'sent';
+        q=q.slice(1); store.set(FBQ,q);
+      }
+      return last;
+    })().finally(()=>{this._p=null;});
+    return this._p;
+  }
+};
+function openReport(){
+  let kind='';
+  openSheet(`<h2>Report a problem</h2>
+    <p class="lede">Tell us what went wrong or what would make Outlast better. We read every report.</p>
+    <div class="opt-group"><h3>What's it about?</h3><div class="chips" role="group" aria-label="Report type">${FB_KINDS.map(k=>`<button class="chip press" data-kind="${k.id}" aria-pressed="false">${k.id==='unsafe'?icon('i-warn'):''}${esc(k.label)}</button>`).join('')}</div></div>
+    <div class="rp-safe" id="rpSafe" hidden role="note"><b>${icon('i-warn')} Your safety first</b>
+      <p>Stop the workout and rest. If you have chest pain, dizziness, trouble breathing or sharp pain, <b style="display:inline;color:inherit">call 911 now</b>.</p>
+      <p>If the pain is still there after a few days, see a doctor. Ingat po!</p>
+      <p>Tell us which move and what you felt. Please leave out medical details we don't need.</p></div>
+    <div class="opt-group"><h3><label for="rpMsg">What happened?</label></h3>
+      <textarea class="field area" id="rpMsg" maxlength="1000" placeholder="e.g. The timer stopped talking after the warm-up." aria-describedby="rpCount"></textarea>
+      <small class="rp-count" id="rpCount">0 / 1000</small></div>
+    <div class="opt-group"><h3><label for="rpEmail">Your email (optional)</label></h3>
+      <input class="field" id="rpEmail" type="email" inputmode="email" autocomplete="email" maxlength="200" placeholder="you@email.com" aria-describedby="rpEmHint">
+      <small class="rp-count" id="rpEmHint" style="text-align:left">So we can reply. Leave blank to stay anonymous.</small></div>
+    <p class="fine-print">We also send the app version and your phone type (Outlast ${APP_VER}; ${esc(deviceInfo())}). Nothing else from your phone. <a href="privacy.html" target="_blank" rel="noopener">Privacy notice</a></p>
+    <p class="note rp-err" id="rpErr" hidden></p>
+    <button class="btn primary" id="rpSend">Send report</button>
+    <button class="btn" data-close style="margin-top:var(--s2)">Cancel</button>`, b=>{
+      const msg=b.querySelector('#rpMsg'), em=b.querySelector('#rpEmail'), err=b.querySelector('#rpErr');
+      const say=t=>{err.textContent=t;err.hidden=!t;};
+      b.querySelectorAll('[data-kind]').forEach(x=>x.onclick=()=>{buzz(8);kind=x.dataset.kind;
+        b.querySelectorAll('[data-kind]').forEach(y=>y.setAttribute('aria-pressed',y===x));
+        b.querySelector('#rpSafe').hidden=kind!=='unsafe'; say('');});
+      msg.oninput=()=>{b.querySelector('#rpCount').textContent=msg.value.length+' / 1000';};
+      b.querySelector('[data-close]').onclick=closeSheet;
+      b.querySelector('#rpSend').onclick=async e=>{
+        const text=msg.value.trim(), mail=em.value.trim();
+        if(!kind) return say("Pick what it's about first.");
+        if(text.length<3) return say('Tell us a little more about what happened.');
+        if(mail&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail)) return say('Check your email address, or leave it blank.');
+        say(''); const btn=e.currentTarget; btn.disabled=true; btn.textContent='Sending…';
+        FB.add({id:'r'+uid()+uid(),kind,msg:text,email:mail,ver:APP_VER,dev:deviceInfo(),screen:'settings',at:new Date().toISOString()});
+        const res=navigator.onLine===false?'queued':await FB.flush();
+        reportDone(res,kind);
+      };
+    });
+}
+function reportDone(res,kind){
+  const body=res==='limit'?`<h2>Ay, sorry!</h2><p class="lede">We've had too many reports today, so this one didn't go through. Please try again tomorrow.</p>`
+    :res==='queued'?`<h2>Saved, salamat!</h2><p class="lede">You seem to be offline. Your report is saved on your phone and will send by itself when you're back online.</p>`
+    :`<h2>Salamat!</h2><p class="lede">Got your report. We read every one${kind==='bug'?' and fix what we can':''}.</p>`;
+  openSheet(`<div class="hero-art"><svg class="m" aria-hidden="true"><use href="#medal"/></svg></div>${body}
+    ${kind==='unsafe'&&res!=='limit'?`<p class="fine-print">Remember: rest, and see a doctor if the pain stays.</p>`:''}
+    <button class="btn primary" data-close>Done</button>`, b=>b.querySelector('[data-close]').onclick=closeSheet);
 }
 
 /* ================= WORKOUT VIEW ================= */
@@ -2465,7 +2565,8 @@ applyFreezes();renderHome();setDock();
   if(LB.on()&&(back||had)) LB.init().then(()=>{ if(back){ history.replaceState(null,'',location.pathname); showTab('rank'); onSignedIn(); } });
   if(LB.on()&&(back||had)) refreshRanks();
   welcomeAtStart=!back;   // coming back from Google's page: onSignedIn shows the card
-  window.addEventListener('online',()=>{ if(LB.user) LB.flush(); });
+  window.addEventListener('online',()=>{ if(LB.user) LB.flush(); FB.flush(); });
+  if(store.get(FBQ,[]).length) setTimeout(()=>FB.flush(),3000);   // reports written offline go out on the next open
 })();
 if(!store.get(KEY.intro,false)&&$('#intro').showModal) showIntro(0);
 else if(!screenState()&&$('#intro').showModal) showScreen();   // existing users see the health check once
