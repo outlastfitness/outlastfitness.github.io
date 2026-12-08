@@ -285,6 +285,13 @@ dialog::backdrop{background:rgba(23,25,27,.55);animation:fade .2s}
 .signin p{color:var(--muted);margin:0 0 var(--s5)}
 .gbtn{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;min-height:56px;border:2px solid var(--line);border-radius:8px;background:#fff;color:#24282C;font-weight:700;font-size:var(--t-md);cursor:pointer}
 .gbtn .g{width:22px;height:22px}
+.gbtn[hidden]{display:none}
+.gbtn.quiet{min-height:48px;border-style:dashed;background:transparent;color:var(--muted);font-weight:600;font-size:var(--t-sm)}
+.gsi{display:flex;justify-content:center;min-height:44px}
+.gsi:empty{min-height:0}
+.inapp{text-align:left;margin:0 0 var(--s4);padding:var(--s4);border:2px dashed var(--red);border-radius:10px;background:var(--surface)}
+.inapp p{color:var(--ink);margin:0 0 var(--s3);font-size:var(--t-sm)}
+.inapp .btn{width:100%}
 .fine-print{font-size:var(--t-xs);color:var(--muted);margin:var(--s3) 0 0}
 .field{width:100%;min-height:52px;border:2px solid var(--line);border-radius:8px;padding:0 14px;font:inherit;font-size:var(--t-md);background:var(--surface);color:var(--ink)}
 .field:focus{outline:none;border-color:var(--ink)}
@@ -1712,6 +1719,21 @@ document.addEventListener('visibilitychange',()=>{if(T&&document.visibilityState
    Only a nickname and a short record of each workout (day, minutes, type) leave the phone. */
 const LB_LIB = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js';
 const LBQ = 'wod.lb.queue', LBJOIN = 'wod.lb.join', LBSCOPE = 'wod.lb.scope';
+/* Google's own sign-in button (Google Identity Services). Client ID is public by design. */
+const G_LIB = 'https://accounts.google.com/gsi/client';
+const G_CLIENT = '824028922640-7j160u08fmm87fqtl45rrltcd8rdjp6s.apps.googleusercontent.com';
+/* Messenger, Facebook, Instagram, Viber, LINE, WeChat and other in-app browsers: Google often blocks or
+   half-supports sign-in there, and they don't share the phone's Google login. */
+const inAppName = () => { const u=navigator.userAgent||'';
+  if(/FBAN\/Messenger|MessengerForiOS|Orca-Android|MessengerLite/i.test(u)) return 'Messenger';
+  if(/FBAN|FBAV|FB_IAB|FBIOS/i.test(u)) return 'Facebook';
+  if(/Instagram/i.test(u)) return 'Instagram';
+  if(/Viber/i.test(u)) return 'Viber';
+  if(/\bLine\//i.test(u)) return 'LINE';
+  if(/MicroMessenger/i.test(u)) return 'WeChat';
+  if(/TikTok|musical_ly|BytedanceWebview/i.test(u)) return 'TikTok';
+  return ''; };
+const appLink = () => { const j=store.get(LBJOIN,null); return location.origin+location.pathname+(j?`?join=${j}`:''); };
 const LB = {
   sb:null, user:null, profile:null, groups:[], board:'week', scope:store.get(LBSCOPE,'public'), state:'idle', err:'',
   on(){ return !!(window.__LB_MOCK || (LB_URL && LB_KEY)); },
@@ -1743,9 +1765,28 @@ const LB = {
     if(error) throw error;
     this.profile={nickname:nickname.trim(),is_public:isPublic};
   },
+  /* Fallback: Supabase's redirect sign-in (Google's screen names the supabase.co address). */
   async signIn(){
     const sb=await this.client();
     await sb.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname}});
+  },
+  /* Main path: Google's own button. Google's window names this site, not supabase.co.
+     The raw nonce goes to Supabase; Google gets its SHA-256 hash. */
+  async gsi(){
+    if(!G_CLIENT||!window.crypto||!crypto.subtle) throw new Error('no-gsi');
+    if(!(window.google&&google.accounts&&google.accounts.id)) await new Promise((ok,bad)=>{
+      const s=document.createElement('script'); s.src=G_LIB; s.async=true; s.onload=ok; s.onerror=()=>bad(new Error('no-gsi'));
+      setTimeout(()=>bad(new Error('no-gsi')),8000); document.head.appendChild(s); });
+    const raw=[...crypto.getRandomValues(new Uint8Array(16))].map(b=>b.toString(16).padStart(2,'0')).join('');
+    const hash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(raw)))].map(b=>b.toString(16).padStart(2,'0')).join('');
+    google.accounts.id.initialize({client_id:G_CLIENT, nonce:hash, auto_select:false, itp_support:true, use_fedcm_for_button:true,
+      callback:async r=>{
+        try{ const sb=await this.client();
+          const {error}=await sb.auth.signInWithIdToken({provider:'google',token:r.credential,nonce:raw});
+          if(error) throw error;
+          this.state='idle'; renderRank();
+        }catch(e){ toast('Sign-in failed. Try again.'); renderRank(); } } });
+    return google.accounts.id;
   },
   async signOut(){ const sb=await this.client(); await sb.auth.signOut(); this.user=null; this.profile=null; this.groups=[]; this.scope='public'; store.set(LBSCOPE,'public'); },
   async deleteAccount(){ const sb=await this.client(); const {error}=await sb.rpc('delete_my_account'); if(error) throw error; await this.signOut(); },
@@ -1799,14 +1840,32 @@ async function renderRank(){
     $('#lbRetry').onclick=()=>{LB.state='idle';renderRank();}; return;
   }
   if(!LB.user){
+    const inApp=inAppName();
     el.innerHTML=head()+`<div class="signin">
         <svg class="podium" viewBox="0 0 120 70" aria-hidden="true"><rect x="40" y="18" width="40" height="52" rx="3" fill="var(--red)"/><rect x="2" y="34" width="38" height="36" rx="3" fill="var(--asphalt-soft)"/><rect x="80" y="44" width="38" height="26" rx="3" fill="var(--asphalt-soft)"/><text x="60" y="52" text-anchor="middle" fill="#fff">1</text><text x="21" y="60" text-anchor="middle" fill="var(--bg)">2</text><text x="99" y="64" text-anchor="middle" fill="var(--bg)">3</text></svg>
         <h2>Race your barkada</h2>
         <p>Weekly leaderboards with friends, family or your office, plus one board for everyone. Ranked by minutes moved, so beginners can win too.</p>
-        <button class="gbtn press" id="lbIn">${G_LOGO}Sign in with Google</button>
+        ${inApp?`<div class="inapp" role="note">
+          <p><b>Open Outlast in ${/iPhone|iPad|iPod/i.test(navigator.userAgent)?'Safari':'Chrome'} to sign in.</b> ${esc(inApp)}'s built-in browser doesn't work well with Google sign-in.</p>
+          <p>Tap <b>•••</b> at the top, then <b>Open in browser</b>. Or copy the link and paste it there.</p>
+          <button class="btn primary press" id="lbCopy">Copy link</button>
+        </div>`:''}
+        <div id="gsiBtn" class="gsi" aria-live="polite"></div>
+        <button class="gbtn press" id="lbIn" ${inApp?'':'hidden'}>${G_LOGO}${inApp?'Try signing in here anyway':'Sign in with Google'}</button>
         <p class="fine-print">Only for leaderboards. Your workouts stay on your phone either way. <button class="link" data-help="lbprivacy">What we store</button></p>
       </div>`;
-    $('#lbIn').onclick=async()=>{ try{ await LB.signIn(); LB.state='idle'; renderRank(); }catch(e){ toast('Sign-in failed. Try again.'); } };
+    const fallback=$('#lbIn');
+    fallback.onclick=async()=>{ try{ await LB.signIn(); LB.state='idle'; renderRank(); }catch(e){ toast('Sign-in failed. Try again.'); } };
+    if(inApp){
+      $('#lbCopy').onclick=async()=>{ buzz(8); try{ await navigator.clipboard.writeText(appLink()); toast('Link copied. Paste it in Safari or Chrome.'); }catch(e){ toast(appLink()); } };
+      fallback.classList.add('quiet');
+      return;
+    }
+    try{
+      const id=await LB.gsi(); const box=$('#gsiBtn'); if(!box) return;
+      const dark=matchMedia('(prefers-color-scheme: dark)').matches;
+      id.renderButton(box,{type:'standard',theme:dark?'filled_black':'outline',size:'large',shape:'pill',text:'signin_with',logo_alignment:'left',width:Math.min(320,Math.max(220,box.clientWidth||300))});
+    }catch(e){ fallback.hidden=false; }
     return;
   }
   if(!LB.profile){ openNickname(); el.innerHTML=head()+`<p class="muted-line">Pick a nickname to start.</p>`; return; }
