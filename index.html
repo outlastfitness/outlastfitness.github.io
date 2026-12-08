@@ -401,6 +401,18 @@ dialog.intro[open]{animation:fade .3s}
 .intro .hero-art .shield{width:84px;height:84px;color:var(--green)}
 .intro h2{margin:0 0 var(--s2);font-family:var(--display);font-weight:800;font-size:38px;line-height:1}
 .intro p{margin:0 0 var(--s5);color:var(--muted)}
+.intro{max-height:calc(100dvh - 32px);overflow:auto}
+.intro .screen{text-align:left}
+.intro .screen h2{text-align:center}.intro .screen>p{text-align:center;margin-bottom:var(--s4)}
+.intro .screen h3{margin:var(--s4) 0 var(--s2);font-size:var(--t-md);display:flex;align-items:center;gap:4px}
+.chk-row{display:flex;gap:12px;align-items:flex-start;width:100%;text-align:left;padding:12px;border:2px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);margin:0 0 8px;font:inherit;cursor:pointer}
+.chk-row[aria-pressed=true]{border-color:var(--red)}
+.chk-box{width:24px;height:24px;flex:none;border:2px solid var(--muted);border-radius:4px;display:grid;place-items:center;color:var(--on-red)}
+.chk-box .ico{width:16px;height:16px;visibility:hidden}
+.chk-row[aria-pressed=true] .chk-box{background:var(--red);border-color:var(--red)}
+.chk-row[aria-pressed=true] .chk-box .ico{visibility:visible}
+.screen .btn{margin-top:var(--s3)}
+.linkish{background:none;border:0;padding:0;color:var(--red-ink);font:inherit;font-weight:700;text-decoration:underline;cursor:pointer}
 .intro .dots{display:flex;gap:6px;justify-content:center;margin-bottom:var(--s4)}
 .intro .dots i{width:8px;height:8px;border-radius:2px;background:var(--line);transition:width .2s}
 .intro .dots i.on{width:24px;background:var(--red)}
@@ -454,6 +466,8 @@ dialog.intro[open]{animation:fade .3s}
   <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
   <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V3M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></symbol>
   <!-- move-type pictograms for demo placeholders -->
+  <symbol id="p-balance" viewBox="0 0 48 48"><circle cx="24" cy="7" r="4"/><path d="M24 11v15M24 26v15M24 26l9 3-1 7M10 16l14 1 14-1M14 41h20"/></symbol>
+  <symbol id="p-calf" viewBox="0 0 48 48"><circle cx="24" cy="6" r="4"/><path d="M24 10v16M24 15l-7 8M24 15l7 8M24 26l-3 12 3 3M24 26l3 12 3 3M10 44h28"/></symbol>
   <symbol id="p-squat" viewBox="0 0 48 48"><circle cx="22" cy="8" r="4"/><path d="M22 12l-4 12 10 2-1 12h4M20 15l13 2M10 41h28"/></symbol>
   <symbol id="p-lunge" viewBox="0 0 48 48"><circle cx="24" cy="7" r="4"/><path d="M24 11v14l9 3v10M24 25l-9 5-4 8h-2M24 15l-6 8M24 15l6 8M6 41h36"/></symbol>
   <symbol id="p-hinge" viewBox="0 0 48 48"><circle cx="35" cy="13" r="4"/><path d="M31 16l-14 8 2 15M17 24l-3 15M28 18v12M25 30h6v4h-6zM8 41h34"/></symbol>
@@ -521,8 +535,11 @@ const LB_URL = 'https://afebksiunshefhumpthk.supabase.co';
 const LB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFmZWJrc2l1bnNoZWZodW1wdGhrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY2NDk1ODUsImV4cCI6MjExMjIyNTU4NX0.E4rLVZm5IrzXL1hYnHy-PMzwv9z59N3tEng8cGSTyIg';
 
 /* ================= OPTIONS ================= */
-const LV = {first:0, beginner:1, returning:2};
-const LEVELS = [{id:'first',label:'First-timer'},{id:'beginner',label:'Beginner'},{id:'returning',label:'Returning 40+'}];
+/* Levels describe FITNESS, not age (WHO 2020: older adults set effort relative to their own fitness).
+   Age is a separate, optional band that adds balance work and keeps intervals gentler. */
+const LV = {first:0, beginner:1, regular:2, returning:2};   // 'returning' = old saved value of 'regular'
+const LEVELS = [{id:'first',label:'First-timer'},{id:'beginner',label:'Beginner'},{id:'regular',label:'Regular'}];
+const AGES = [{id:'u40',label:'Under 40'},{id:'40',label:'40–59'},{id:'60',label:'60+'}];
 const MINS = [5,10,15,20,30];
 const EQUIP = [
   {id:'none',label:'Bodyweight',long:'Bodyweight (nothing)'},{id:'db',label:'Dumbbells'},{id:'kb',label:'Kettlebell'},
@@ -543,12 +560,12 @@ const REASONS = [
 const SPLIT = {5:{w:1,m:3,c:1},10:{w:3,m:5,c:2},15:{w:3,m:9,c:3},20:{w:4,m:12,c:4},30:{w:5,m:20,c:5}};
 
 /* ================= MOVES =================
-   M(plain name, gym name, pattern, equipment, unit, [first-timer, beginner, returning 40+],
+   M(plain name, gym name, pattern, equipment, unit, [first-timer, beginner, regular],
      easier version, [how-to steps], where you feel it, what to avoid, options)
    Demo for each move (optional): videos/<id>.mp4 first, then images/<id>.png, else a placeholder. */
 const slug = s => s.toLowerCase().replace(/&/g,'and').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
 function M(name,gym,pattern,equip,unit,reps,easier,steps,feel,avoid,o={}){
-  return {id:slug(name),name,gym,pattern,equip,unit,reps,easier,steps,feel,avoid,each:!!o.each,jf:o.jf!==false,floor:!!o.floor};}
+  return {id:slug(name),name,gym,pattern,equip,unit,reps,easier,steps,feel,avoid,each:!!o.each,jf:o.jf!==false,floor:!!o.floor,spring:!!o.spring};}
 const MOVES = [
   // ---- Bodyweight
   M("Squat to Sit","Air squat","squat","none","reps",[8,12,15],"Sit all the way down on a chair, then stand up",
@@ -623,6 +640,39 @@ const MOVES = [
   M("Jump Squat","Squat jump","squat","none","reps",[4,6,8],"Do the Squat to Sit and rise onto your toes",
     ["Squat down.","Jump straight up.","Land softly and sink into the next squat."],
     "Thighs and heart rate","Landing with straight legs",{jf:false}),
+  // ---- Balance (WHO 2020 multicomponent activity; Cochrane 2019: balance work cuts falls ~24% in 60+)
+  M("One-Leg Stand","Single-leg balance","balance","none","sec",[15,20,30],"Keep a fingertip on the wall",
+    ["Stand next to a wall or sturdy chair.","Lift one foot a little off the floor and stand tall.","Hold steady, then switch legs. Touch the wall whenever you need to."],
+    "Ankles, hips and balance","Standing away from a wall or chair",{each:true}),
+  M("Heel-to-Toe Walk","Tandem walk","balance","none","sec",[20,30,40],"Keep your feet a little apart and a hand on the wall",
+    ["Stand beside a wall.","Walk forward placing your heel right in front of your other foot's toes.","Look ahead, not down. Turn around and walk back."],
+    "Balance and ankles","Rushing the steps"),
+  M("Walk Backward","Backward walk","balance","none","sec",[20,30,40],"Walk slower with a hand on the wall",
+    ["Clear the floor behind you.","Walk backward slowly, reaching back with your toes first.","Stand tall. Walk forward again when you run out of room."],
+    "Balance and back of thighs","Clutter or steps behind you"),
+  M("Clock Reach","Single-leg clock reach","balance","none","reps",[3,4,5],"Tap the floor lightly with the reaching foot",
+    ["Stand on one leg near a wall, knee soft.","Reach your other foot forward, then to the side, then behind, like clock hands.","That's one. Finish the reps, then switch legs."],
+    "Hips, ankles and balance","Locking your standing knee",{each:true}),
+  M("Step-Up and Hold","Step-up with balance hold","balance","none","reps",[4,5,6],"Use a lower step and hold the rail",
+    ["Step up onto a sturdy step with one foot.","Stand up and lift your other knee; hold for 2 seconds.","Step down slowly. Finish all reps, then switch legs."],
+    "Thighs, buttocks and balance","A step that wobbles",{each:true}),
+  // ---- Tendon strength (Bohm 2015: load size drives tendon adaptation; holds and slow lifts both work)
+  M("Split-Squat Hold","Split squat isometric","lunge","none","sec",[20,30,40],"Bend your knees less and hold a wall",
+    ["Stand with one foot forward, one back; hold a wall or chair.","Lower until both knees are bent, front heel down.","Hold still and push the floor hard. Switch legs."],
+    "Front of thighs and knee tendons","Front knee caving inward",{each:true}),
+  M("Calf-Raise Hold","Calf raise isometric","calf","none","sec",[20,30,40],"Rise only halfway on both feet",
+    ["Hands on a wall, feet hip-width apart.","Rise up onto the balls of your feet.","Hold high and still. Keep breathing."],
+    "Calves and Achilles","Rolling onto the outside of your feet"),
+  M("Slow One-Leg Calf Raise","Single-leg calf raise","calf","none","reps",[5,8,10],"Use both feet",
+    ["Hold a wall and stand on one foot.","Rise up slowly for 3 counts.","Lower slowly for 3 counts. Finish all reps, then switch."],
+    "Calves and Achilles","Bouncing at the bottom",{each:true}),
+  // ---- Springy (energy storage). Only for fit, younger users with 4+ weeks of history: see springOK()
+  M("Pogo Hop","Pogo jumps","cardio","none","reps",[10,15,20],"Do quick calf raises without leaving the floor",
+    ["Stand tall, knees almost straight.","Make small, quick hops on the balls of your feet.","Stay light and quiet, like a bouncing ball."],
+    "Calves and Achilles","Landing on your heels or hopping high",{jf:false,spring:true}),
+  M("Skip in Place","Jump rope (no rope)","cardio","none","sec",[20,30,40],"March fast instead",
+    ["Stand tall, elbows bent.","Hop lightly from foot to foot as if skipping rope.","Small hops, soft landings."],
+    "Calves and heart rate","Landing flat-footed and loud",{jf:false,spring:true}),
   // ---- Dumbbells
   M("Squat Holding a Dumbbell","Goblet squat (dumbbell)","squat","db","reps",[6,8,12],"Do the Squat to Sit without weight",
     ["Hold one dumbbell upright at your chest with both hands.","Push your hips back and bend your knees to squat.","Stand up by pushing through your heels."],
@@ -695,6 +745,9 @@ const MOVES = [
   M("Band Anti-Twist Press","Pallof press","core","band","reps",[6,8,10],"Step closer to where the band is tied",
     ["Tie the band at chest height. Stand sideways and hold it at your chest.","Press your hands straight out without letting the band twist you.","Bring them back. Finish the reps, then face the other way."],
     "Stomach","Letting your body turn",{each:true}),
+  M("Band Spanish Squat","Spanish squat","squat","band","sec",[20,30,40],"Sit back less",
+    ["Loop a strong band around a post at knee height and behind both knees.","Step back until the band is tight.","Sit back with your shins upright and hold."],
+    "Front of thighs and knee tendons","A band or post that can slip"),
   // ---- Pull-up bar
   M("Hang from the Bar","Dead hang","pull","bar","sec",[10,15,20],"Keep your feet on a box or the floor",
     ["Grab the bar with hands shoulder-width apart.","Let your body hang, feet off the floor or lightly on a box.","Relax and breathe."],
@@ -734,6 +787,13 @@ const WARMUPS = [
   W("Half Squats","Squat halfway down and back up, slow and easy."),
   W("Wall Arm Slides","Back against a wall, arms in a 'W' shape; slide your arms up and down the wall."),
 ];
+/* 40+: one balance move goes into the warm-up */
+const WARM_BAL = [
+  W("One-Leg Stand","Hold a wall; lift one foot and stand tall. Switch halfway."),
+  W("Heel-to-Toe Walk","Walk along a wall, heel right in front of your toes. Look ahead, not down."),
+];
+/* Tendon prep holds (after the warm-up). Heavy-feeling holds load tendons (Bohm 2015). */
+const PREP_IDS = ['wall-sit','split-squat-hold','calf-raise-hold','band-spanish-squat'];
 const COOLDOWNS = [
   W("Deep Breathing","Breathe in for 4 counts, out for 6. Let your shoulders drop."),
   W("Kneeling Rest Stretch","Kneel, sit back on your heels and reach your arms forward on the floor. (Gym name: child's pose)",true),
@@ -766,13 +826,15 @@ const CHEERS = ["Kaya mo 'yan!","Dahan-dahan lang, pero tuloy-tuloy.","Laban lan
 
 const HELP = {
   wod:{t:'What is a "WOD"?',b:'<p>Gym talk for <b>Workout of the Day</b>. The app makes a new one each time.</p>'},
-  level:{t:'Which level am I?',b:'<p><b>First-timer:</b> new, or haven\'t moved in a long time.</p><p><b>Beginner:</b> you exercise sometimes.</p><p><b>Returning 40+:</b> you used to train.</p><p>Not sure? Pick <b>First-timer</b>.</p>'},
+  level:{t:'Which level am I?',b:'<p><b>First-timer:</b> new, or haven\'t moved in a long time.</p><p><b>Beginner:</b> you exercise sometimes.</p><p><b>Regular:</b> you work out most weeks.</p><p>Pick by how fit you are now, not your age. Not sure? Pick <b>First-timer</b>. The app makes workouts a little harder as you keep showing up.</p>'},
+  age:{t:'Why ask my age?',b:'<p>From 40, balance training helps prevent falls, so the app adds a balance move. From 60, it adds one to every workout and keeps the work-and-rest timing gentler.</p><p>Your age group stays on your phone. It is never sent to the leaderboard.</p>'},
+  tendon:{t:'Tendon prep',b:'<p>Two or three strong holds after the warm-up, like a wall sit or a calf-raise hold.</p><p>Tendons get stronger from steady, heavy-feeling load, built up over weeks. Push hard but keep breathing.</p><p>Already have tendon pain? See a physio first.</p>'},
   styles:{t:'Workout styles',b:'<p><b>Every Minute</b> <small>(EMOM)</small> — each minute, do one move. Rest the leftover time.</p><p><b>Work &amp; Rest</b> <small>(Intervals)</small> — move for a set time, then rest.</p><p><b>Max Rounds</b> <small>(AMRAP)</small> — repeat the list until time\'s up. Count your rounds.</p><p><b>Own Pace</b> <small>(Circuit)</small> — go through the list a few times, your speed.</p>'},
   focus:{t:'Mixed or Strength?',b:'<p><b>Mixed</b> — a bit of everything: legs, upper body, core and cardio, done as a circuit.</p><p><b>Strength</b> — weight training with dumbbells or a kettlebell. Do a few sets of each lift with rest in between, then a short finisher.</p><p><b>How heavy?</b> Pick a weight you could lift 2–3 more times. If the last reps feel easy, go a bit heavier next time.</p>'},
-  jf:{t:'Joint-friendly',b:'<p>No jumping and no heavy weights overhead — easier on knees, hips, back and shoulders.</p><p>Leave it <b>on</b> if unsure.</p>'},
+  jf:{t:'Joint-friendly',b:'<p>No jumping and no heavy weights overhead — easier on knees, hips, back and shoulders.</p><p>Leave it <b>on</b> if unsure. With it off, Regular users under 60 with 4+ weeks of workouts may also get light, springy hops.</p>'},
   streak:{t:'Your streak',b:'<p>🔥 Counts the days in a row you did <b>any</b> workout — even 5 minutes. Stopping early counts after 3 minutes.</p><p>❄️ Every 7 days in a row you earn a <b>streak freeze</b> (keep up to 2). Miss a day and one is used automatically.</p>'},
   lbprivacy:{t:'What leaderboards store',b:'<p>Your <b>nickname</b>, your <b>Google email</b> (for sign-in) and one short line per finished workout: the <b>date, minutes and type</b> (mixed, strength or gentle).</p><p>No health data, no weights, no location. Groups only see nicknames and totals.</p><p>You can delete it all anytime under Rank, then your account. Data Privacy Act of 2012 (RA 10173).</p>'},
-  safety:{t:'Stay safe',b:'<p>This is not medical advice. Check with your doctor before starting, especially if you have a heart, blood-pressure, joint or other health condition.</p><p>Go at a pace where you can still talk. <b>Stop if you feel pain, dizziness or chest discomfort.</b></p><p><b>Dahan-dahan lang, pero tuloy-tuloy.</b></p>'},
+  safety:{t:'Stay safe',b:'<p>This is not medical advice. Check with your doctor before starting, especially if you have a heart, blood-pressure, joint or other health condition.</p><p>Go at a pace where you can still talk. <b>Stop if you feel sharp pain, dizziness, chest discomfort or unusual shortness of breath.</b></p><p>A muscle burn during a set and some soreness the next day are normal.</p><p><b>Dahan-dahan lang, pero tuloy-tuloy.</b></p>'},
 };
 
 /* ================= UTILITIES ================= */
@@ -786,7 +848,7 @@ const store = {
   get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d;}catch(e){return d;}},
   set(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}}
 };
-const KEY = {settings:'wod.settings',saved:'wod.saved',hist:'wod.history',intro:'wod.introSeen',streak:'wod.streak',reasons:'wod.reasons'};
+const KEY = {screen:'wod.screen',settings:'wod.settings',saved:'wod.saved',hist:'wod.history',intro:'wod.introSeen',streak:'wod.streak',reasons:'wod.reasons'};
 const icon = (id,cls='') => `<svg class="ico ${cls}" aria-hidden="true"><use href="#${id}"/></svg>`;
 const buzz = p => { try{ if(navigator.vibrate) navigator.vibrate(p); }catch(e){} };
 const reduceMotion = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -894,8 +956,11 @@ function doseText(m,v){
   if(m.unit==='cal') return v+' calories (shown on the machine)';
   return v+' times'+each;
 }
+/* GEN holds per-workout facts the generator works out once (progression, interval cap). */
+let GEN={prog:1,gentleInt:false};
 function dose(m,level,factor=1){
-  let v=m.reps[LV[level]]*factor;
+  const L=LV[level]??0, cap=(L<2?m.reps[L+1]:m.reps[2]*1.2)*factor;
+  let v=Math.min(cap,m.reps[L]*factor*GEN.prog);
   v = m.unit==='sec' ? Math.max(10,Math.round(v/5)*5) : Math.max(3,Math.round(v));
   return doseText(m,v);
 }
@@ -912,6 +977,8 @@ function pickMoves(pool,k,preferEquip){
 const item = (m,d) => ({id:m.id,name:m.name,gym:m.gym,pattern:m.pattern,dose:d,easier:m.easier,steps:m.steps,feel:m.feel,avoid:m.avoid});
 const workSeg = (it,secs,d,sub,note) => ({kind:'work',secs,id:it.id,pattern:it.pattern,title:it.name,gym:it.gym,dose:d,sub,note,steps:it.steps});
 
+/* timed moves that stay still (plank, wall sit) vs. timed moves that keep moving (march, walks, carries) */
+const isHold = m => m.unit==='sec' && !['cardio','carry'].includes(m.pattern) && !/walk/.test(m.id);
 function buildMain(fmt,moves,min,level,f=1,easyIntervals=false){
   const segs=[]; let title,desc,short,items,rounds=null;
   if(fmt==='gentle'){
@@ -930,13 +997,15 @@ function buildMain(fmt,moves,min,level,f=1,easyIntervals=false){
     short='Each minute, do one move. Rest the leftover time.';
     desc=`When each new minute starts, do the move below. Finished early? Rest until the next minute begins. Keep going down the list until ${min} minutes are up.`;
   } else if(fmt==='intervals'){
-    const [w,r] = (level==='first'||easyIntervals)?[20,40]:level==='beginner'?[30,30]:[40,20];
-    rounds=Math.max(1,Math.floor(min*60/(moves.length*(w+r))));
-    items = moves.map(m=>item(m, m.unit==='sec'?`Hold for ${w} seconds`:`${w} seconds, steady pace`));
-    for(let rd=1;rd<=rounds;rd++) items.forEach((it,i)=>{
-      segs.push(workSeg(it,w,it.dose,`Round ${rd} of ${rounds}`));
-      if(!(rd===rounds && i===items.length-1)) segs.push({kind:'rest',secs:r,title:'Rest',sub:'Breathe and shake it out'});
-    });
+    const [w,r] = (level==='first'||easyIntervals)?[20,40]:(level==='beginner'||GEN.gentleInt)?[30,30]:[40,20];
+    // fill the whole main block: full rounds, then a partial last round if time is left (no rest after the last move)
+    let count=0, used=0; while(used+(count?r:0)+w<=min*60){used+=(count?r:0)+w;count++;}
+    count=Math.max(1,count); rounds=Math.ceil(count/moves.length);
+    items = moves.map(m=>item(m, isHold(m)?`Hold for ${w} seconds`:`${w} seconds, steady pace`));
+    for(let k=0;k<count;k++){ const it=items[k%items.length];
+      segs.push(workSeg(it,w,it.dose,`Round ${Math.floor(k/items.length)+1} of ${rounds}`));
+      if(k<count-1) segs.push({kind:'rest',secs:r,title:'Rest',sub:'Breathe and shake it out'});
+    }
     title=`Work & Rest`;
     short=`Move ${w}s, rest ${r}s${rounds>1?`, ${rounds} rounds`:''}. The timer tells you when.`;
     desc=`Do each move for ${w} seconds, then rest for ${r} seconds. Go down the list in order${rounds>1?`, ${rounds} times through`:''}.`;
@@ -961,8 +1030,29 @@ function recentMoveNames(n=3){
   store.get(KEY.hist,[]).slice(0,n).forEach(e=>(e.wod.items||[]).forEach(i=>names.add(i.name)));
   return names;
 }
+/* ================= SCIENCE RULES (see Project doc 2026-12-08-outlast-science-audit.md) ================= */
+const DAY=864e5;
+const lvlKey = l => l==='returning'?'regular':(l||'first');
+const histAll = () => store.get(KEY.hist,[]);
+const finishedSince = days => {const t=Date.now()-days*DAY;return histAll().filter(e=>e.done>=t&&!e.partial);};
+function weeksActive(){const h=histAll();if(!h.length)return 0;return Math.floor((Date.now()-Math.min(...h.map(e=>e.done)))/(7*DAY));}
+const atLevel = (level,days=28) => finishedSince(days).filter(e=>lvlKey(e.wod&&e.wod.settings&&e.wod.settings.level)===lvlKey(level)).length;
+/* A2 progression: +10% after 8 finished workouts at this level in 4 weeks, +20% after 16 (capped in dose()) */
+const progFactor = level => { const n=atLevel(level); return n>=16?1.2:n>=8?1.1:1; };
+/* Step-up prompt: 12+ finished workouts at First-timer/Beginner in 4 weeks */
+const nextLevel = level => ({first:'beginner',beginner:'regular'})[lvlKey(level)]||null;
+const readyToStepUp = level => !!nextLevel(level) && atLevel(level)>=12;
+/* T4 springy moves: Regular, joint-friendly off, under 60, 4+ weeks of history, 6+ workouts in the last 4 weeks */
+const springOK = s => lvlKey(s.level)==='regular' && !s.jf && s.age!=='60' && !s.light && weeksActive()>=4 && finishedSince(28).length>=6;
+/* A1/A8 gentler intervals: 60+, 40-59 with fewer than 8 workouts, or the health check's moderate/light mode */
+const gentleIntervals = s => s.age==='60' || (s.age==='40'&&finishedSince(3650).length<8) || !!s.light;
+const screenState = () => store.get(KEY.screen,null);
 function effective(base,reasons){
   const R=new Set(reasons), s={...base,equip:[...base.equip]};
+  s.level=lvlKey(s.level);
+  const sc=screenState();
+  if(sc&&sc.mode==='clear'&&!sc.cleared){ s.level='first'; s.jf=true; s.light='clear'; }
+  else if(sc&&sc.mode==='moderate'&&!sc.cleared){ s.light='moderate'; }
   if(R.has('busy')) s.mins=5;
   if(R.has('desk')){ s.equip=['none']; s.jf=true; }
   if(R.has('sore')) s.jf=true;
@@ -976,62 +1066,82 @@ const STR_SPLIT = {5:{w:1,m:3,c:1},10:{w:2,m:6,c:2},15:{w:3,m:10,c:2},20:{w:3,m:
 const STR_LIFTS = {5:1,10:1,15:2,20:2,30:3};
 const STR_SETS  = {5:3,10:3,15:3,20:4,30:4};
 const STR_WORK  = 40;                                       // seconds given for each set
-const STR_REPS  = {first:8,beginner:10,returning:8};        // reps per set with weights
-const REST_ONE  = {first:50,beginner:45,returning:40};      // one lift: rest between its sets
-const REST_ALT  = {first:40,beginner:35,returning:30};      // 2-3 lifts taking turns
+const SLOW_WORK = 45;                                       // slow-and-heavy sets: 6 reps at 3 s down, 3 s up
+const STR_REPS  = {first:8,beginner:10,regular:8};          // reps per set with weights
+const REST_ONE  = {first:60,beginner:60,regular:60};        // one lift: rest between its sets
+const REST_ALT  = {first:40,beginner:35,regular:30};        // 2-3 lifts taking turns
 const STR_SKIP  = new Set(['jump-squat','dumbbell-pull-to-shoulders','one-arm-dumbbell-swing-up','kettlebell-swing','squat-and-press']); // fast/power moves: not used as lifts
 const LOWER=['squat','lunge','hinge'], UPPER=['push','pull'];
 const LOAD_TIP  = 'Pick a weight you could lift 2–3 more times. Last reps easy? Go a bit heavier next time.';
-const LOAD_HINT = {first:'Start light — learning the move comes first.',beginner:'Keep every rep smooth. No jerking.',returning:'Go lighter than you used to for the first 2 weeks.'};
+const SLOW_HEAVY_TIP = 'Slow and heavy: 3 seconds down, 3 seconds up. Pick a weight you could lift 2–3 more times at this speed.';
+const LOAD_HINT = {first:'Start light — learning the move comes first.',beginner:'Keep every rep smooth. No jerking.',regular:'Hit the top reps on every set? Go heavier next time.'};
+const AGE_HINT  = 'New to lifting or coming back after a break? Start lighter than you think for the first 2 weeks.';
 const SLOW_TIP  = 'No weights today, so go slow: 3 seconds down, 1 second up.';
+const lastStrength = () => histAll().find(e=>e.wod&&e.wod.fmt==='strength');
 
-function strengthDay(s,R,ok){
-  const sp=STR_SPLIT[s.mins], M=sp.m*60, lvl=s.level, tired=R.has('tired');
+function strengthDay(s,R,ok,prepMin=0){
+  const sp=STR_SPLIT[s.mins], M=(sp.m-prepMin)*60, lvl=s.level, tired=R.has('tired');
   const weighted=hasWeights(s.equip);
+  // T2/A7: Beginner and Regular with weights alternate normal days with slow-and-heavy days (heavy slow resistance)
+  const last=lastStrength();
+  const slow = weighted && lvl!=='first' && !(last&&last.wod.str&&last.wod.str.slow);
+  const heavy4 = slow && lvl==='regular' && weeksActive()>=4;       // 4 x 6 heavier for experienced lifters
   const liftEquip = weighted ? s.equip.filter(e=>e==='db'||e==='kb') : ['none',...s.equip.filter(e=>e==='band'||e==='bar')];
   let pool=MOVES.filter(m=>liftEquip.includes(m.equip)&&m.unit==='reps'&&[...LOWER,...UPPER].includes(m.pattern)&&!STR_SKIP.has(m.id)&&(!s.jf||m.jf)&&ok(m));
   if(R.has('bored')){const recent=recentMoveNames();const fresh=pool.filter(m=>!recent.has(m.name));if(fresh.length>=4)pool=fresh;}
+  const n=STR_LIFTS[s.mins];
+  // A6: don't repeat yesterday's exact lifts when there are other choices
+  if(last&&Date.now()-last.done<36*3600e3){const prev=new Set((last.wod.items||[]).slice(0,last.wod.str?last.wod.str.lifts:0).map(i=>i.id));
+    const fresh=pool.filter(m=>!prev.has(m.id)); if(fresh.length>=n+1) pool=fresh;}
+  // slow days: one-side lifts would take too long, so prefer two-sided ones
+  if(slow){const both=pool.filter(m=>!m.each); if(both.length>=n+1) pool=both;}
   pool=shuffle(pool);
-  const n=STR_LIFTS[s.mins], lifts=[];
+  const lifts=[];
   const take=f=>{const m=pool.find(x=>!lifts.includes(x)&&f(x));if(m)lifts.push(m);return m;};
   const newPattern=m=>!lifts.some(l=>l.pattern===m.pattern);
   take(m=>LOWER.includes(m.pattern)) || take(()=>true);
   if(n>=2) take(m=>UPPER.includes(m.pattern)) || take(newPattern);
   if(n>=3) take(m=>LOWER.includes(m.pattern)&&newPattern(m)) || take(newPattern);
   while(lifts.length<n && take(()=>true));
+  const W=slow?SLOW_WORK:STR_WORK;
   const baseRest = s.mins===5 ? 30 : lifts.length>1 ? REST_ALT[lvl] : REST_ONE[lvl];
-  const normSets=STR_SETS[s.mins], normN=normSets*lifts.length;
-  const normFin=Math.floor((M-normN*STR_WORK-(normN-1)*baseRest-10)/60);   // finisher minutes on a normal day
-  const sets=Math.max(2,normSets-(tired?1:0)), nSets=sets*lifts.length, work=nSets*STR_WORK;
+  let normSets=heavy4?Math.max(4,STR_SETS[s.mins]):STR_SETS[s.mins];
+  // time guard: drop a set while the lifts don't fit with at least 30 s rest
+  while(normSets>2 && normSets*lifts.length*W+(normSets*lifts.length-1)*30>M) normSets--;
+  const normN=normSets*lifts.length;
+  const normFin=Math.floor((M-normN*W-(normN-1)*baseRest-10)/60);   // finisher minutes on a normal day
+  const sets=Math.max(2,normSets-(tired?1:0)), nSets=sets*lifts.length, work=nSets*W;
   let rest=baseRest;
   // Tired: one set fewer, same-size finisher, and the spare time becomes longer rests.
   // No room for a finisher: spread the spare time into the rests. (Rest capped at 2 min.)
-  if(normFin<2) rest=Math.min(120,Math.floor((M-work)/(nSets-1)));
-  else if(tired) rest=Math.min(120,Math.floor((M-work-10-normFin*60)/(nSets-1)/5)*5);
-  const reps=m=>{ const base = weighted ? (m.each?STR_REPS[lvl]*0.75:STR_REPS[lvl]) : m.reps[LV[lvl]];
-    return Math.max(3,Math.round(base*(tired?0.8:1))); };
+  if(normFin<2) rest=Math.min(120,Math.max(20,Math.floor((M-work)/Math.max(1,nSets-1))));
+  else if(tired) rest=Math.min(120,Math.max(20,Math.floor((M-work-10-normFin*60)/(nSets-1)/5)*5));
+  const reps=m=>{ const base = slow ? (m.each?5:6) : weighted ? (m.each?STR_REPS[lvl]*0.75:STR_REPS[lvl]) : Math.min(m.reps[LV[lvl]]*GEN.prog, m.reps[Math.min(2,LV[lvl]+1)]*(LV[lvl]<2?1:1.2));
+    return Math.max(3,Math.round(base*(tired&&!slow?0.8:1))); };
   const each=m=>m.each?' each side':'';
-  const tip = weighted ? `${LOAD_TIP} ${LOAD_HINT[lvl]}` : SLOW_TIP;
+  const tip = (slow ? SLOW_HEAVY_TIP : weighted ? `${LOAD_TIP} ${LOAD_HINT[lvl]}` : SLOW_TIP) + (weighted&&(s.age==='40'||s.age==='60')&&weeksActive()<2?' '+AGE_HINT:'');
   const liftItems=lifts.map(m=>({...item(m,`${sets} sets of ${reps(m)} times${each(m)}`),load:tip}));
   const segs=[];
   for(let k=1;k<=sets;k++) lifts.forEach((m,i)=>{
     const d=`${reps(m)} times${each(m)}`;
-    segs.push({...workSeg(liftItems[i],STR_WORK,d,`Set ${k} of ${sets}`,'Done early? Rest till the beep.'),str:true});
+    segs.push({...workSeg(liftItems[i],W,d,`Set ${k} of ${sets}`,slow?'Slow: 3 seconds down, 3 seconds up':'Done early? Rest till the beep.'),str:true,tempo:slow});
     if(!(k===sets&&i===lifts.length-1)) segs.push({kind:'rest',secs:rest,title:'Rest',
       sub:k===1&&weighted?'Too easy? Go a bit heavier next set.':'Breathe and shake it out'});
   });
   const block=segs.reduce((a,x)=>a+x.secs,0);
   let finMin=Math.floor((M-block-10)/60), finFmt=null, finTitle='', finItems=[];
   if(finMin>=2){
-    // finisher: carries, swings, core, cardio — weighted ones first, one per pattern
-    const fpool=shuffle(MOVES.filter(m=>(m.equip==='none'||s.equip.includes(m.equip))&&(['core','cardio','carry'].includes(m.pattern)||m.id==='kettlebell-swing')
-      &&(!s.jf||m.jf)&&ok(m)&&!lifts.includes(m)));
-    const ordered=[...fpool.filter(m=>m.equip!=='none'),...fpool.filter(m=>m.equip==='none')];
+    // finisher: carries, swings, core, cardio, calves — weighted ones first, one per pattern. 60+: a balance move first.
+    const fpool=shuffle(MOVES.filter(m=>(m.equip==='none'||s.equip.includes(m.equip))&&(['core','cardio','carry','calf'].includes(m.pattern)||m.id==='kettlebell-swing')
+      &&(!s.jf||m.jf)&&(!m.spring||springOK(s))&&ok(m)&&!lifts.includes(m)));
+    const bal=s.age==='60'?shuffle(MOVES.filter(m=>m.pattern==='balance'&&ok(m))).slice(0,1):[];
+    const ordered=[...bal,...fpool.filter(m=>m.equip!=='none'),...fpool.filter(m=>m.equip==='none')];
     const k=finMin>=4?3:2, fm=[], used=new Set();
     for(const m of ordered){if(fm.length>=k)break;if(!used.has(m.pattern)){fm.push(m);used.add(m.pattern);}}
     for(const m of ordered){if(fm.length>=k)break;if(!fm.includes(m))fm.push(m);}
     if(fm.length){
       finFmt = tired||finMin<3 ? 'emom' : 'amrap';
+      if(s.light) finFmt='emom';
       const fin=buildMain(finFmt,shuffle(fm),finMin,lvl,tired?0.7:1,tired);
       finItems=fin.items; finTitle=finFmt==='emom'?'Every Minute':'Max Rounds';
       let readySecs=M-block-finMin*60;
@@ -1041,52 +1151,91 @@ function strengthDay(s,R,ok){
     } else finMin=0;
   } else finMin=0;
   const L=lifts.length;
-  const short=`${L} lift${L>1?'s':''}, ${sets} sets each${L>1?' (take turns)':''}, rest ${rest}s${finMin?`, then a ${finMin}-min finisher`:''}.`
+  const short=(slow?'Slow and heavy day. ':'')+`${L} lift${L>1?'s':''}, ${sets} sets each${L>1?' (take turns)':''}, rest ${rest}s${finMin?`, then a ${finMin}-min finisher`:''}.`
     + (weighted?'':' Tick dumbbells or kettlebell for a real strength day.');
-  const desc=`Do ${sets} sets of each lift${L>1?', taking turns between them':''}. You get ${STR_WORK} seconds for each set, then ${rest} seconds rest. ${weighted?LOAD_TIP:SLOW_TIP}${finMin?` Then a ${finMin}-minute ${finTitle} finisher.`:''}`;
-  return {sp,main:{title:'Strength Day',desc,short,items:[...liftItems,...finItems],segs},
-    str:{lifts:L,sets,rest,weighted,finMin,finFmt,finTitle}};
+  const desc=`Do ${sets} sets of each lift${L>1?', taking turns between them':''}. You get ${W} seconds for each set, then ${rest} seconds rest. ${slow?SLOW_HEAVY_TIP:weighted?LOAD_TIP:SLOW_TIP}${finMin?` Then a ${finMin}-minute ${finTitle} finisher.`:''}`;
+  return {sp,main:{title:slow?'Slow & Heavy Day':'Strength Day',desc,short,items:[...liftItems,...finItems],segs},
+    str:{lifts:L,sets,rest,weighted,finMin,finFmt,finTitle,slow}};
+}
+
+/* T1 Tendon prep: 2-3 strong holds after the warm-up (15+ min Mixed, 20+ min Strength). Takes 2-3 min from the main block. */
+const PREP_HOLD = {first:30,beginner:40,regular:45}, PREP_REST=20;
+function tendonPrep(s,R,ok){
+  const strength=s.focus==='strength';
+  if(!s.tendon || R.has('sore') || s.mins<(strength?20:15)) return null;
+  const min = s.mins>=30?3:2, H=PREP_HOLD[s.level], total=min*60;
+  const pool=shuffle(PREP_IDS.map(id=>MOVE_BY_ID[id]).filter(m=>m&&(m.equip==='none'||s.equip.includes(m.equip))&&ok(m)));
+  // one-side holds count twice; keep adding holds while they fit
+  const picked=[]; let t=0, holds=0;
+  for(const m of pool){ const h=m.each?2:1, add=h*H+(holds?h:h-1)*PREP_REST;
+    if(holds && t+add>total-10) continue; picked.push(m); t+=add; holds+=h; if(picked.length>=3) break; }
+  if(!picked.length) return null;
+  const items=picked.map(m=>item(m,m.each?`${H} seconds each side`:`Hold for ${H} seconds`));
+  const segs=[]; let k=0;
+  items.forEach((it,i)=>{ const sides=picked[i].each?['Left leg','Right leg']:[''];
+    sides.forEach(side=>{ k++;
+      if(segs.length) segs.push({kind:'rest',secs:PREP_REST,title:'Rest',sub:'Shake it out',phase:'Tendon prep'});
+      segs.push({...workSeg(it,H,`Hold for ${H} seconds`,`${side?side+'. ':''}Hold ${k} of ${holds}`,''),phase:'Tendon prep',prep:true});
+    });});
+  const used=segs.reduce((a,x)=>a+x.secs,0);
+  segs.unshift({kind:'ready',secs:Math.max(10,total-used),title:'Tendon prep',sub:`${holds} strong holds, ${min} minutes`,phase:'Tendon prep'});
+  return {min,items,segs,ids:new Set(picked.map(m=>m.id))};
 }
 
 function generate(base,reasons=[]){
   const R=new Set(reasons), s=effective(base,reasons);
+  GEN={prog:progFactor(s.level),gentleInt:gentleIntervals(s)};
   let sp=SPLIT[s.mins], str=null;
   const ok = x => !(R.has('desk') && x.floor);
+  const prep=tendonPrep(s,R,ok), pm=prep?prep.min:0;
+  const notPrep = m => !(prep&&prep.ids.has(m.id));
   let fmt, main;
   if(R.has('sore')){
     fmt='gentle';
     main=buildMain('gentle',shuffle(GENTLE.filter(ok)).slice(0,Math.max(3,Math.min(8,Math.floor(sp.m*60/45)))),sp.m,s.level);
   } else if(s.focus==='strength'){
-    const d=strengthDay(s,R,ok); sp=d.sp; main=d.main; str=d.str; fmt='strength';
+    const d=strengthDay(s,R,m=>ok(m)&&notPrep(m),pm); sp=d.sp; main=d.main; str=d.str; fmt='strength';
   } else {
-    let pool=MOVES.filter(m=>(m.equip==='none'||s.equip.includes(m.equip))&&(!s.jf||m.jf)&&ok(m));
-    const k = sp.m<=5?2:sp.m<=12?3:4;
+    const mm=sp.m-pm;
+    let pool=MOVES.filter(m=>(m.equip==='none'||s.equip.includes(m.equip))&&(!s.jf||m.jf)&&(!m.spring||springOK(s))&&ok(m)&&notPrep(m));
+    const k = mm<=5?2:mm<=12?3:4;
     if(R.has('bored')){const recent=recentMoveNames();const fresh=pool.filter(m=>!recent.has(m.name));if(fresh.length>=k+2)pool=fresh;}
-    const allowed = R.has('tired')?['emom','intervals','rounds']:['emom','intervals','amrap','rounds'];
+    // the health check's light/moderate modes and 60+ skip all-out Max Rounds
+    const allowed = R.has('tired')||s.light||s.age==='60'?['emom','intervals','rounds']:['emom','intervals','amrap','rounds'];
     fmt = (s.format==='any'||!allowed.includes(s.format)) ? pick(allowed) : s.format;
     const moves = pickMoves(pool,k,s.equip.some(e=>e!=='none'));
-    main = buildMain(fmt,moves,sp.m,s.level,R.has('tired')?0.7:1,R.has('tired'));
+    // A3: 60+ always gets one balance move in the main workout (replaces core/cardio/carry/calf, else added)
+    if(s.age==='60' && !moves.some(m=>m.pattern==='balance')){
+      const b=pick(pool.filter(m=>m.pattern==='balance'));
+      if(b){const ix=moves.findIndex(m=>['core','cardio','carry','calf'].includes(m.pattern)); if(ix>=0)moves[ix]=b; else moves.push(b);}
+    }
+    main = buildMain(fmt,moves,mm,s.level,R.has('tired')?0.7:1,R.has('tired'));
   }
-  const warm = shuffle(WARMUPS.filter(ok)).slice(0,sp.w*2);
+  const mMin = fmt==='gentle' ? sp.m : sp.m-pm;
+  let warm = shuffle(WARMUPS.filter(ok)).slice(0,sp.w*2);
+  // A3: 40+ get one balance move in the warm-up
+  if((s.age==='40'||s.age==='60') && warm.length>=2) warm[warm.length-1]=pick(WARM_BAL);
   const cool = shuffle(COOLDOWNS.filter(ok)).slice(0,sp.c*2);
   const segments=[
-    ...warm.map((t,i)=>({kind:'warm',secs:30,id:t.id,pattern:'stretch',title:t.name,sub:`Warm-up ${i+1} of ${warm.length}`,how:t.how})),
-    {kind:'ready',secs:10,title:'Get ready',sub:`${main.title}, ${sp.m} minutes`},
+    ...warm.map((t,i)=>({kind:'warm',secs:30,id:t.id,pattern:t.id.includes('stand')||t.id.includes('walk')?'balance':'stretch',title:t.name,sub:`Warm-up ${i+1} of ${warm.length}`,how:t.how})),
+    ...(prep&&fmt!=='gentle'?prep.segs:[]),
+    {kind:'ready',secs:10,title:'Get ready',sub:`${main.title}, ${mMin} minutes`},
     ...main.segs,
     ...cool.map((t,i)=>({kind:'cool',secs:30,id:t.id,pattern:'stretch',title:t.name,sub:`Cool-down ${i+1} of ${cool.length}`,how:t.how})),
   ];
   return {id:uid(),created:Date.now(),settings:{...s,equip:[...s.equip]},reasons:[...R],fmt,fmtGym:FORMAT_GYM[fmt],title:main.title,desc:main.desc,short:main.short,
-    items:main.items,warm,cool,w:sp.w,c:sp.c,m:sp.m,segments,cheer:pick(CHEERS),str};
+    items:main.items,warm,cool,w:sp.w,c:sp.c,m:mMin,p:prep&&fmt!=='gentle'?pm:0,prep:prep&&fmt!=='gentle'?prep.items:[],segments,cheer:pick(CHEERS),str};
 }
 
 /* ================= STATE ================= */
-let settings = Object.assign({mins:15,level:'first',equip:['none'],format:'any',focus:'mixed',jf:true,voice:true}, store.get(KEY.settings,{}));
+let settings = Object.assign({mins:15,level:'first',equip:['none'],format:'any',focus:'mixed',jf:true,voice:true,tendon:true,age:''}, store.get(KEY.settings,{}));
+settings.level=lvlKey(settings.level);   // 'Returning 40+' became 'Regular' (same doses)
 if(!settings.equip.includes('none')) settings.equip.unshift('none');
 if(settings.voice===undefined) settings.voice=true;
 if(!settings.focus) settings.focus='mixed';
 const saveSettings=()=>store.set(KEY.settings,settings);
 let current=null, tab='gen';
-const levelLabel = id => (LEVELS.find(l=>l.id===id)||{}).label||id;
+const levelLabel = id => (LEVELS.find(l=>l.id===lvlKey(id))||{}).label||id;
 
 /* ================= HOME ================= */
 function renderHome(){
@@ -1128,7 +1277,7 @@ function renderSummary(){
   const rs=todayReasons(), s=effective(settings,rs);
   const fx=REASONS.filter(r=>rs.includes(r.id)&&r.id!=='busy').map(r=>`<b class="adj">${esc(r.effect)}</b>`);
   $('#summary').innerHTML=bibInner({num:s.mins,unit:'minutes',name:esc(levelLabel(s.level)),
-    rows:[s.focus==='strength'&&!rs.includes('sore')?'<b class="adj">Strength</b>':'', esc(equipSummary(s.equip)), s.jf?'Joint-friendly':'', ...fx], change:true});
+    rows:[s.focus==='strength'&&!rs.includes('sore')?'<b class="adj">Strength</b>':'', esc(equipSummary(s.equip)), s.jf?'Joint-friendly':'', s.light?'<b class="adj">Light mode</b>':'', ...fx], change:true});
   setDock();
 }
 
@@ -1184,11 +1333,16 @@ function openCustomize(){
     <div class="opt-group"><h3>Minutes</h3>${seg('mins',MINS.map(m=>({id:m,label:m+''})),settings.mins).replace('class="seg"','class="seg nums"')}</div>
     <div class="opt-group"><h3>Focus <button class="icon-btn" data-help="focus" aria-label="Mixed or Strength?">${icon('i-help')}</button></h3>${seg('focus',FOCUS,settings.focus)}
       <p class="note" id="strNote" hidden>Tick Dumbbells or Kettlebell below for a real strength day.</p></div>
-    <div class="opt-group"><h3>Level <button class="icon-btn" data-help="level" aria-label="Which level am I?">${icon('i-help')}</button></h3>${seg('level',LEVELS,settings.level)}</div>
+    <div class="opt-group"><h3>Level <button class="icon-btn" data-help="level" aria-label="Which level am I?">${icon('i-help')}</button></h3>${seg('level',LEVELS,settings.level)}
+      ${lightNote()}</div>
+    <div class="opt-group"><h3>Age group <button class="icon-btn" data-help="age" aria-label="Why ask my age?">${icon('i-help')}</button></h3>${seg('age',AGES,settings.age)}</div>
     <div class="opt-group"><h3>Equipment</h3><div class="chips">${EQUIP.map(e=>`<button class="chip press" data-eq="${e.id}" aria-pressed="${settings.equip.includes(e.id)}" ${e.id==='none'?'disabled':''}>${icon('e-'+e.id)}${esc(e.label)}</button>`).join('')}</div></div>
     <div class="opt-group" id="styleGroup"><h3>Style <button class="icon-btn" data-help="styles" aria-label="Workout styles explained">${icon('i-help')}</button></h3><div class="chips" role="group">${FORMATS.map(o=>`<button class="chip press" data-k="format" data-v="${o.id}" aria-pressed="${o.id===settings.format}">${esc(o.label)}</button>`).join('')}</div></div>
     <div class="switch-row"><div><b>Joint-friendly</b> <button class="icon-btn" style="width:36px;height:36px;display:inline-grid;vertical-align:middle" data-help="jf" aria-label="What is joint-friendly?">${icon('i-help')}</button><small>No jumping, no heavy overhead</small></div>
       <button class="switch" id="jf" role="switch" aria-checked="${settings.jf}" aria-label="Joint-friendly"></button></div>
+    <div class="switch-row"><div><b>Tendon prep</b> <button class="icon-btn" style="width:36px;height:36px;display:inline-grid;vertical-align:middle" data-help="tendon" aria-label="What is tendon prep?">${icon('i-help')}</button><small>Strong holds after the warm-up (15+ min)</small></div>
+      <button class="switch" id="tendon" role="switch" aria-checked="${settings.tendon}" aria-label="Tendon prep"></button></div>
+    <button class="btn" id="redoCheck">${icon('i-shield')} Health check</button>
     <button class="btn primary" data-close>Done</button>`, b=>{
       // Style only applies to Mixed; Strength builds its own plan. Nudge Strength users to tick weights.
       const sync=()=>{b.querySelector('#styleGroup').hidden=settings.focus==='strength';
@@ -1199,6 +1353,9 @@ function openCustomize(){
         settings.equip=settings.equip.includes(id)?settings.equip.filter(e=>e!==id):[...settings.equip,id];saveSettings();
         x.setAttribute('aria-pressed',settings.equip.includes(id));sync();renderSummary();});
       b.querySelector('#jf').onclick=e=>{settings.jf=!settings.jf;saveSettings();e.currentTarget.setAttribute('aria-checked',settings.jf);renderSummary();};
+      b.querySelector('#tendon').onclick=e=>{settings.tendon=!settings.tendon;saveSettings();e.currentTarget.setAttribute('aria-checked',settings.tendon);};
+      b.querySelector('#redoCheck').onclick=()=>{closeSheet();showScreen();};
+      const dok=b.querySelector('#doctorOk'); if(dok) dok.onclick=()=>{doctorOk();closeSheet();};
       b.querySelector('[data-close]').onclick=closeSheet;
       sync();
     });
@@ -1216,11 +1373,11 @@ function renderWod(w,el){
   const isSaved=store.get(KEY.saved,[]).some(x=>x.id===w.id);
   const adj=(w.reasons||[]).map(r=>REASONS.find(x=>x.id===r)).filter(Boolean);
   const warm=(w.warm||[]).map(wc), cool=(w.cool||[]).map(wc);
-  const st=w.str, nl=st?st.lifts:-1;
+  const st=w.str, nl=st?st.lifts:-1, prep=w.prep||[], L0=prep.length?1:0;
   const name=`${esc(String(w.title).replace(/ · .*$/,''))}<button class="icon-btn" data-help="${st?'focus':'styles'}" aria-label="How this style works">${icon('i-help')}</button>`;
   el.innerHTML=`<button class="back press" data-act="back">${icon('i-back')} Today</button>
     <div class="bib">${bibInner({num:s.mins,unit:'minutes',name,
-      rows:[esc(levelLabel(s.level)), esc(eq.length?eq.join(', '):'No equipment'), s.jf?'Joint-friendly':'', ...adj.map(r=>`<b class="adj">${icon(r.icon)}${esc(r.label)}</b>`)]})}</div>
+      rows:[esc(levelLabel(s.level)), esc(eq.length?eq.join(', '):'No equipment'), s.jf?'Joint-friendly':'', s.light?'<b class="adj">Light mode</b>':'', ...adj.map(r=>`<b class="adj">${icon(r.icon)}${esc(r.label)}</b>`)]})}</div>
     <p class="lede">${esc(w.short||FMT_SHORT[w.fmt]||'')}</p>
     <div class="tools">
       <button class="tool press ${isSaved?'on':''}" data-act="save">${icon('i-star')}<span>${isSaved?'Saved':'Save'}</span></button>
@@ -1231,14 +1388,19 @@ function renderWod(w,el){
       <button class="split-head" aria-expanded="false" data-toggle="warm"><span class="lane">1</span><span><b>Warm-up</b><small>${warm.length} easy moves, ${w.w} min</small></span>${icon('i-chev','chev')}</button>
       <ul class="mini" id="warm" hidden>${warm.map(t=>`<li>${esc(t.name)}</li>`).join('')}</ul>
     </section>
+    ${prep.length?`<section class="split">
+      <div class="split-head"><span class="lane">2</span><span><b>Tendon prep <button class="icon-btn" style="width:32px;height:32px;display:inline-grid;vertical-align:middle" data-help="tendon" aria-label="What is tendon prep?">${icon('i-help')}</button></b><small>${prep.length} strong holds, ${w.p} min</small></span></div>
+      ${prep.map((i,ix)=>{const d=shortDose(i.dose);return `<button class="move-row" data-prep="${ix}">${demoHtml(i.id,patternOf(i.id,i.pattern),'sm')}
+        <span class="mname">${nameHtml(i)}</span><span class="dose"><b>${esc(d.big)}</b>${d.small?`<small>${esc(d.small)}</small>`:''}</span>${icon('i-chev','chev')}</button>`;}).join('')}
+    </section>`:''}
     <section class="split">
-      <div class="split-head"><span class="lane main">2</span><span><b>Main workout</b><small>${w.m} min. Tap a move to see how.</small></span></div>
+      <div class="split-head"><span class="lane main">${2+L0}</span><span><b>Main workout</b><small>${w.m} min. Tap a move to see how.</small></span></div>
       ${st?`<div class="sub-head">${icon('e-db')}Lifts, ${st.rest}s rest between sets</div>`:''}
       ${w.items.map((i,ix)=>{const d=shortDose(i.dose);return (ix===nl?`<div class="sub-head">${icon('i-repeat')}Finisher: ${esc(st.finTitle)}, ${st.finMin} min</div>`:'')+`<button class="move-row" data-move="${ix}">${demoHtml(i.id,patternOf(i.id,i.pattern),'sm')}
         <span class="mname">${nameHtml(i)}</span><span class="dose"><b>${esc(d.big)}</b>${d.small?`<small>${esc(d.small)}</small>`:''}</span>${icon('i-chev','chev')}</button>`;}).join('')}
     </section>
     <section class="split">
-      <button class="split-head" aria-expanded="false" data-toggle="cool"><span class="lane">3</span><span><b>Cool-down</b><small>${cool.length} stretches, ${w.c} min</small></span>${icon('i-chev','chev')}</button>
+      <button class="split-head" aria-expanded="false" data-toggle="cool"><span class="lane">${3+L0}</span><span><b>Cool-down</b><small>${cool.length} stretches, ${w.c} min</small></span>${icon('i-chev','chev')}</button>
       <ul class="mini" id="cool" hidden>${cool.map(t=>`<li>${esc(t.name)}</li>`).join('')}</ul>
     </section>
     <p class="cheer">${esc(w.cheer)}</p>`;
@@ -1246,6 +1408,7 @@ function renderWod(w,el){
   el.querySelector('[data-act=back]').onclick=backHome;
   el.querySelectorAll('[data-toggle]').forEach(b=>b.onclick=()=>{const open=b.getAttribute('aria-expanded')!=='true';b.setAttribute('aria-expanded',open);el.querySelector('#'+b.dataset.toggle).hidden=!open;});
   el.querySelectorAll('[data-move]').forEach(b=>b.onclick=()=>openMove(w.items[+b.dataset.move]));
+  el.querySelectorAll('[data-prep]').forEach(b=>b.onclick=()=>openMove(prep[+b.dataset.prep]));
   el.querySelector('[data-act=save]').onclick=e=>{
     const b=e.currentTarget; let sv=store.get(KEY.saved,[]);
     if(sv.some(x=>x.id===w.id)){sv=sv.filter(x=>x.id!==w.id);toast('Removed from Saved');}
@@ -1260,10 +1423,12 @@ function wodText(w){
     ? [`2. Main workout (${w.m} min): ${w.desc}`,...w.items.slice(0,st.lifts).map(line),
        ...(st.finMin?['',`Finisher — ${st.finTitle}, ${st.finMin} min:`,...w.items.slice(st.lifts).map(line)]:[])]
     : [`2. Main workout: ${w.desc}`,...w.items.map(line)];
+  const prep=w.prep||[], n=prep.length?1:0;
   return [`${APP_NAME} — ${w.title} (${levelLabel(w.settings.level)}, ${w.settings.mins} min)`,'',
     `1. Warm-up (${w.w} min, 30 seconds each): ${w.warm.map(t=>wc(t).name).join(', ')}`,'',
-    ...main,'',
-    `3. Cool-down (${w.c} min): ${w.cool.map(t=>wc(t).name).join(', ')}`,'',`${w.cheer} 💪`].join('\n');
+    ...(n?[`2. Tendon prep (${w.p} min, strong holds, 20 seconds rest between):`,...prep.map(line),'']:[]),
+    ...main.map(x=>n?x.replace(/^2\. Main/,'3. Main'):x),'',
+    `${3+n}. Cool-down (${w.c} min): ${w.cool.map(t=>wc(t).name).join(', ')}`,'',`${w.cheer} 💪`].join('\n');
 }
 async function copyWod(w){
   const text=wodText(w);
@@ -1322,7 +1487,7 @@ function showTab(t){
 /* ================= FIRST-TIME WALKTHROUGH (2 screens) ================= */
 const INTRO=[
   {ic:'medal',cls:'',h:TAGLINE,b:'A short, safe workout every day. The timer tells you what to do.',next:'Next'},
-  {ic:'i-shield',cls:'teal',h:'Safety first',b:'Health condition? Ask your doctor first. Stop if anything hurts.',next:'Tara na!'},
+  {ic:'i-shield',cls:'teal',h:'Safety first',b:'Next, 3 quick health questions. Stop if you feel sharp pain, dizziness or chest discomfort.',next:'Tara na!'},
 ];
 function showIntro(i=0){
   const p=INTRO[i], last=i===INTRO.length-1;
@@ -1331,8 +1496,52 @@ function showIntro(i=0){
     <h2>${esc(p.h)}</h2><p>${esc(p.b)}</p>
     <button class="btn primary" id="introNext">${esc(p.next)}</button>`;
   if(!$('#intro').open)$('#intro').showModal();
-  $('#introNext').onclick=()=>{if(last){store.set(KEY.intro,true);$('#intro').close();}else showIntro(i+1);};
+  $('#introNext').onclick=()=>{if(last){store.set(KEY.intro,true);if(!screenState())showScreen();else $('#intro').close();}else showIntro(i+1);};
 }
+
+/* ================= HEALTH CHECK (ACSM 2015 preparticipation screening; answers stay on this phone) ================= */
+const SCREEN_Q=[
+  {id:'cond',t:'A doctor has told me I have a heart condition, high blood pressure, diabetes or kidney disease'},
+  {id:'symp',t:'I get chest pain, fainting, dizziness or unusual shortness of breath when I am active'},
+  {id:'inactive',t:"I don't exercise regularly right now (30 minutes, 3 days a week, for the last 3 months)"},
+];
+/* clear = see a doctor first (symptoms, or a condition while inactive); moderate = active with a condition: no all-out styles */
+const screenMode = a => a.symp||(a.cond&&a.inactive) ? 'clear' : a.cond ? 'moderate' : 'ok';
+function showScreen(){
+  const prev=screenState(), a={...((prev&&prev.answers)||{})}; let age=settings.age||'';
+  const draw=()=>{
+    $('#introBody').innerHTML=`<div class="screen"><div class="hero-art"><svg class="ico shield" aria-hidden="true"><use href="#i-shield"/></svg></div>
+      <h2>Quick health check</h2><p>Tap any that apply to you. Your answers stay on this phone.</p>
+      ${SCREEN_Q.map(q=>`<button class="chk-row" data-q="${q.id}" aria-pressed="${!!a[q.id]}"><span class="chk-box">${icon('i-check')}</span><span>${esc(q.t)}</span></button>`).join('')}
+      <h3>Your age group <button class="icon-btn" data-help="age" aria-label="Why ask my age?">${icon('i-help')}</button></h3>
+      <div class="seg" role="group">${AGES.map(o=>`<button data-age="${o.id}" aria-pressed="${o.id===age}">${esc(o.label)}</button>`).join('')}</div>
+      <button class="btn primary" id="scNext">Continue</button></div>`;
+    const sc0=$('#introBody .screen'); sc0.tabIndex=-1; sc0.style.outline='none'; setTimeout(()=>sc0.focus({preventScroll:true}),0);
+    $('#introBody').querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{buzz(8);a[b.dataset.q]=!a[b.dataset.q];b.setAttribute('aria-pressed',!!a[b.dataset.q]);});
+    $('#introBody').querySelectorAll('[data-age]').forEach(b=>b.onclick=()=>{buzz(8);age=b.dataset.age;$('#introBody').querySelectorAll('[data-age]').forEach(y=>y.setAttribute('aria-pressed',y===b));});
+    $('#scNext').onclick=()=>{
+      const mode=screenMode(a), cleared=!!(prev&&prev.cleared&&prev.mode===mode);
+      store.set(KEY.screen,{mode,answers:a,cleared,date:Date.now()});
+      settings.age=age; if(mode==='clear'&&!cleared){settings.jf=true;} saveSettings();
+      if(mode==='ok'||cleared){$('#intro').close();renderHome();return;}
+      result(mode);
+    };
+  };
+  const result=mode=>{
+    $('#introBody').innerHTML=`<div class="screen"><div class="hero-art"><svg class="ico shield" aria-hidden="true"><use href="#i-shield"/></svg></div>
+      ${mode==='clear'
+        ?`<h2>Check with your doctor first</h2><p>Your answers mean a doctor should OK exercise for you before you start. Until then, Outlast keeps it light: First-timer level, joint-friendly, at a pace where you can still talk.</p>`
+        :`<h2>Keep it moderate</h2><p>With that condition, moderate exercise is usually fine, but ask your doctor before going harder. Until then, Outlast skips the all-out styles and keeps the work-and-rest timing gentle.</p>`}
+      <button class="btn primary" id="scOk">OK, keep it light</button>
+      <button class="btn" id="scDoc">My doctor said OK</button></div>`;
+    $('#scOk').onclick=()=>{$('#intro').close();renderHome();};
+    $('#scDoc').onclick=()=>{doctorOk();$('#intro').close();};
+  };
+  draw(); if(!$('#intro').open)$('#intro').showModal();
+}
+function doctorOk(){const sc=screenState();if(!sc)return;sc.cleared=true;store.set(KEY.screen,sc);toast('Light mode off. Build up slowly.');renderHome();}
+function lightNote(){const sc=screenState();if(!sc||sc.cleared||sc.mode==='ok')return '';
+  return `<p class="note">${sc.mode==='clear'?'Light mode is on from your health check, so workouts stay at First-timer.':'Moderate mode is on from your health check.'} <button class="linkish" id="doctorOk">My doctor said OK</button></p>`;}
 
 /* ================= VOICE + SOUND ================= */
 let actx=null, wake=null, voice=null;
@@ -1367,11 +1576,11 @@ function startTimer(w){
   T.int=setInterval(tick,200);
 }
 function announce(s){
-  if(s.kind==='work')say(`${nameSay(s)}. ${s.str&&s.sub?s.sub+'. ':''}${s.dose?spokenDose(s.dose):''}`);
+  if(s.kind==='work')say(`${nameSay(s)}. ${(s.str||s.prep)&&s.sub?s.sub+'. ':''}${s.dose?spokenDose(s.dose):''}${s.tempo?'. Slow. Three down, three up.':''}${s.prep?'. Push hard, keep breathing.':''}`);
   else if(s.kind==='rest'){const nx=T.segs[T.i+1];say(`Rest. ${nx?'Next, '+nameSay(nx):''}`);}
   else if(s.kind==='warm')say(T.i===0?`Let's go! Warm-up. ${s.title}.`:s.title);
   else if(s.kind==='cool')say(T.segs[T.i-1]&&T.segs[T.i-1].kind!=='cool'?`Great work. Cool-down. ${s.title}.`:s.title);
-  else if(s.kind==='ready')say(`${s.title==='Finisher next'?'Lifts done. Finisher next':'Get ready'}. ${String(s.sub||'').replace(' · ',', ').replace(/ min$/,' minutes')}.`);
+  else if(s.kind==='ready')say(`${s.title==='Finisher next'?'Lifts done. Finisher next':s.title==='Tendon prep'?'Tendon prep':'Get ready'}. ${String(s.sub||'').replace(' · ',', ').replace(/ min$/,' minutes')}.`);
   else if(s.kind==='amrap')say('Max rounds. Go!');
   else if(s.kind==='rounds')say('Your pace. Go!');
 }
@@ -1398,7 +1607,7 @@ function renderSeg(){
   tm.innerHTML=`<div class="t-wrap">
     <div class="t-top"><button class="t-ico" id="t-sound" aria-label="${settings.voice?'Turn voice off':'Turn voice on'}">${icon(settings.voice?'i-vol':'i-mute')}</button>
       <div class="t-prog" aria-hidden="true"><i id="t-prog"></i></div><span class="t-left" id="t-left"></span></div>
-    <div class="t-phase" aria-live="polite">${PHASE[s.kind]}</div>
+    <div class="t-phase" aria-live="polite">${s.phase&&s.kind!=='ready'?esc(s.phase):PHASE[s.kind]}</div>
     ${stage}${head}
     <div class="track"><svg viewBox="0 0 200 100" aria-hidden="true"><path class="bg" d="${TRACK}"/><path class="lane2" d="${TRACK2}"/><path class="start" d="M50 0V24"/><path class="fg" id="t-ring" d="${TRACK}" pathLength="100"/><circle class="runner" id="t-run" r="7" cx="50" cy="6"/></svg><div class="t-clock" id="t-clock" role="timer">0:00</div></div>
     ${howBtn}${list}${roundsUi}${nextChip}
@@ -1461,6 +1670,10 @@ function finish(partial=false){
   const r=recordSession(T.w,hasRounds?T.rounds:null,partial,secs);
   LB.queue({client_id:uid(),minutes:Math.max(1,Math.round(secs/60)),planned:T.w.settings.mins,kind:T.w.fmt==='strength'?'strength':T.w.fmt==='gentle'?'gentle':'mixed',done_at:new Date().toISOString()});
   const from = r.firstToday ? Math.max(0,r.n-1) : r.n;
+  // A2: offer the next level once, after 12+ finished workouts at this level in 4 weeks (not while light mode is on)
+  const asked=store.get('wod.stepAsked',{}), lv=lvlKey(T.w.settings.level);
+  const step = !partial && !T.w.settings.light && lvlKey(settings.level)===lv && readyToStepUp(lv) && !asked[lv] ? nextLevel(lv) : null;
+  if(step){asked[lv]=true;store.set('wod.stepAsked',asked);}
   say(partial?'Nice! That still counts.':`Tapos na! Great job. ${r.n} day streak.`);
   const tm=$('#timer'); tm.className='ph-done';
   tm.innerHTML=`<div class="t-wrap"><div class="done">
@@ -1470,6 +1683,7 @@ function finish(partial=false){
       <h2>${partial?'Counts pa rin!':'Tapos na!'}</h2>
       <p class="vs">You beat yesterday's you.</p>
       ${r.milestone?`<div class="badge">${icon('i-trophy')}<span>${r.n}-day milestone! Grabe, ang galing mo!</span></div>`:''}
+      ${step?`<div class="badge">${icon('i-trophy')}<span>${atLevel(T.w.settings.level)} workouts in 4 weeks. Ready for ${esc(levelLabel(step))}? <button class="linkish" id="stepUp">Step up</button></span></div>`:''}
       ${r.earned?`<div class="badge ice">${icon('i-snow')}<span>You earned a streak freeze. It saves your streak if you miss a day.</span></div>`:''}
       <div id="d-rank"></div>
       <div class="stats">
@@ -1481,6 +1695,7 @@ function finish(partial=false){
     </div><div class="t-space"></div>
     <button class="cta" id="t-close" style="max-width:520px">Done</button></div>`;
   $('#t-close').onclick=()=>{closeTimer();backHome();};
+  const su=$('#stepUp'); if(su) su.onclick=()=>{settings.level=step;saveSettings();su.parentNode.textContent=`Level set to ${levelLabel(step)}. Kaya mo 'yan!`;};
   rankAfterFinish();
   if(r.firstToday&&from!==r.n) setTimeout(()=>{const n=$('#d-n');if(n){n.textContent=r.n;n.classList.add('bump');}},reduceMotion()?0:1100);
 }
@@ -1705,6 +1920,7 @@ applyFreezes();renderHome();setDock();
   window.addEventListener('online',()=>{ if(LB.user) LB.flush(); });
 })();
 if(!store.get(KEY.intro,false)&&$('#intro').showModal) showIntro(0);
+else if(!screenState()&&$('#intro').showModal) showScreen();   // existing users see the health check once
 if('serviceWorker' in navigator && location.protocol.startsWith('http')){
   navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
