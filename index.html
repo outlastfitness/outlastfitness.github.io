@@ -404,6 +404,10 @@ body.timing #toast{bottom:calc(24px + env(safe-area-inset-bottom))}
 .t-dose{margin:4px 0 0;font-family:var(--display);font-weight:900;font-size:34px;text-align:center;line-height:1}
 .t-dose small{font-family:var(--body);font-weight:600;font-size:var(--t-sm);opacity:.85}
 .t-sub{margin:4px 0 0;font-size:var(--t-sm);text-align:center;opacity:.85;max-width:420px}
+.t-fc{display:flex;align-items:center;justify-content:center;gap:6px;margin:var(--s2) auto 0;max-width:420px;padding:5px 12px;border-radius:999px;background:rgba(255,255,255,.16);font-size:var(--t-sm);font-weight:700;line-height:1.25;text-align:left}
+.t-fc .ico{flex:none;width:18px;height:18px;stroke-width:3;color:var(--yellow)}
+.t-fc-li{display:flex;align-items:flex-start;gap:4px;margin-top:3px;font-size:12px;font-weight:600;opacity:.85;line-height:1.25}
+.t-fc-li .ico{flex:none;width:13px;height:13px;stroke-width:3;margin-top:1px;color:var(--yellow)}
 .track{position:relative;width:min(84vw,340px,46vh);aspect-ratio:2/1;margin:var(--s3) 0 0}
 .track svg{width:100%;height:100%;overflow:visible}
 .track path{fill:none}
@@ -431,13 +435,14 @@ body.timing #toast{bottom:calc(24px + env(safe-area-inset-bottom))}
 .t-plus{min-height:56px;border:0;border-radius:8px;background:#fff;color:var(--ph);font-family:var(--display);font-weight:900;font-size:26px;padding:0 22px;cursor:pointer;box-shadow:0 4px 0 rgba(0,0,0,.25)}
 .t-plus:active{transform:translateY(3px);box-shadow:0 1px 0 rgba(0,0,0,.25)}
 .t-space{flex:1;min-height:var(--s3)}
+@media (max-height:700px){.t-stage .demo{max-height:18vh}.track{width:min(84vw,280px,40vh)}}   /* short phones: smaller demo and track make room for the form check */
 .t-controls{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;width:100%;max-width:360px;gap:var(--s3);margin-top:var(--s2);position:sticky;bottom:0;background:var(--ph);padding-top:6px;transition:background-color .4s}
 .t-ctrl{display:flex;flex-direction:column;align-items:center;gap:4px;border:0;background:none;color:#fff;font-weight:700;font-size:13px;cursor:pointer;min-height:64px;justify-content:center}
 .t-ctrl .c{width:56px;height:56px;border-radius:50%;background:rgba(255,255,255,.16);display:grid;place-items:center}
 .t-ctrl.big .c{width:80px;height:80px;background:#fff;color:var(--ph)}
 .t-ctrl.big .ico{width:34px;height:34px}
 .t-ctrl.armed .c{background:var(--yellow);color:#24282C}
-@media (max-height:780px){.t-name{font-size:32px;margin-top:var(--s2)}.t-dose{font-size:28px}.t-sub{font-size:var(--t-xs)}.t-ctrl.big .c{width:68px;height:68px}.t-ctrl .c{width:50px;height:50px}.t-next{margin-top:var(--s2)}}
+@media (max-height:780px){.t-fc{font-size:var(--t-xs);padding:4px 10px}.t-fc span{display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}.t-name{font-size:32px;margin-top:var(--s2)}.t-dose{font-size:28px}.t-sub{font-size:var(--t-xs)}.t-ctrl.big .c{width:68px;height:68px}.t-ctrl .c{width:50px;height:50px}.t-next{margin-top:var(--s2)}}
 
 /* ===== Finish: the medal ceremony ===== */
 .done{text-align:center;width:100%;max-width:460px;margin:auto 0;padding-top:var(--s4)}
@@ -844,6 +849,74 @@ const MOVES = [
     "Heart rate going up","Going all-out on the first try"),
 ];
 const MOVE_BY_ID = Object.fromEntries(MOVES.map(m=>[m.id,m]));
+/* FORM CHECK: one self-test per main move, shown on the timer. "Yes" means good form. */
+const FORM_CHECK = {
+  'squat-to-sit':"Can you still see your toes past your knees?",
+  'wide-stance-squat':"Are your knees pointing the same way as your toes?",
+  'wall-sit':"Is your whole back touching the wall?",
+  'step-back-lunge':"Is your front heel flat on the floor?",
+  'step-up':"Is your whole foot on the step, heel included?",
+  'hip-lift':"Do you feel it in your buttocks, not your lower back?",
+  'one-leg-hip-lift':"Are both hips level, like a flat table?",
+  'bow-forward':"Is your back flat, like a tabletop?",
+  'superman-hold':"Are your eyes on the floor, neck long?",
+  'wall-push-up':"Do your hips move together with your chest?",
+  'table-push-up':"Is your body straight from head to heels?",
+  'knee-push-up':"Is your body straight from knees to head?",
+  'chair-dip':"Are your shoulders staying away from your ears?",
+  'plank':"Could a broomstick lie flat along your back?",
+  'side-plank':"Are your head, hips and feet in one line?",
+  'lying-arm-and-leg-reach':"Is your lower back pressed into the floor?",
+  'hands-and-knees-reach':"Could a glass of water stay on your back?",
+  'slow-knee-drive':"Are your hips level with your shoulders?",
+  'fast-march':"Are you standing tall, knees up toward hip height?",
+  'step-jack':"Is one foot always on the floor?",
+  'shadow-boxing':"Are your elbows soft at the end of each punch?",
+  'get-down-get-up':"Is your body straight when your feet are back?",
+  'jumping-jack':"Are you landing softly on the balls of your feet?",
+  'jump-squat':"Are you landing quietly, with bent knees?",
+  'one-leg-stand':"Is your standing knee soft, not locked?",
+  'heel-to-toe-walk':"Are your eyes ahead, not on your feet?",
+  'walk-backward':"Are your toes touching down before your heels?",
+  'clock-reach':"Is your standing knee over your middle toes?",
+  'step-up-and-hold':"Are you steady at the top for 2 full seconds?",
+  'split-squat-hold':"Is your front knee over your middle toes?",
+  'calf-raise-hold':"Is your weight over your big toes, ankles straight?",
+  'slow-one-leg-calf-raise':"Are you rising straight up, ankle not rolling out?",
+  'pogo-hop':"Are your heels staying off the floor between hops?",
+  'skip-in-place':"Are your hops small, just off the floor?",
+  'squat-holding-a-dumbbell':"Is the dumbbell staying against your chest?",
+  'bend-forward-with-dumbbells':"Are the weights sliding close to your legs?",
+  'lift-dumbbells-from-the-floor':"Is your chest up and back flat as you lift?",
+  'bent-over-dumbbell-pull':"Are your elbows brushing past your sides?",
+  'lying-dumbbell-press':"Are your wrists stacked over your elbows?",
+  'step-back-lunge-with-dumbbells':"Are your shoulders level, weights hanging straight down?",
+  'walk-holding-dumbbells':"Are you walking tall, shoulders down and back?",
+  'dumbbell-pull-to-shoulders':"Are the weights staying close to your body?",
+  'dumbbell-overhead-press':"Are your ribs down, with no leaning back?",
+  'squat-and-press':"Do your heels stay down until you're standing?",
+  'one-arm-dumbbell-swing-up':"Is the weight travelling close to your body?",
+  'lift-the-kettlebell':"Is the bell between your feet, back flat?",
+  'kettlebell-swing':"Is your hip snap lifting the bell, not your arms?",
+  'squat-holding-a-kettlebell':"Are your elbows inside your knees at the bottom?",
+  'one-side-weight-walk':"Are your shoulders level, not leaning toward the weight?",
+  'one-arm-kettlebell-pull':"Is your back flat and still while you pull?",
+  'kettlebell-circle-around-head':"Is your stomach tight, body not swaying?",
+  'band-stretch-apart':"Are your arms straight and shoulders down?",
+  'band-pull':"Are your shoulder blades squeezing together?",
+  'band-pull-to-face':"Are your elbows higher than your hands?",
+  'band-push-forward':"Are your hands moving straight out from your chest?",
+  'band-bow-forward':"Is your back flat while your hips go back?",
+  'band-anti-twist-press':"Are your hips and chest still facing forward?",
+  'band-spanish-squat':"Are your shins staying upright against the band?",
+  'hang-from-the-bar':"Is your grip firm and your breathing steady?",
+  'shoulder-pull-down-on-the-bar':"Are your arms straight while your shoulders pull down?",
+  'pull-up-with-foot-help':"Are your shoulders down, away from your ears?",
+  'hanging-knee-lift':"Are you lifting your knees without swinging?",
+  'jump-assisted-pull-up':"Are you lowering slowly, not dropping?",
+  'bike-or-rowing-machine':"Can you still talk in short sentences?"
+};
+const formCheck = id => FORM_CHECK[id]||'';
 
 /* Warm-up, cool-down and gentle moves: W(name, how, on the floor?) */
 function W(name,how,floor=false){return {id:slug(name),name,how,floor};}
@@ -1676,8 +1749,9 @@ function renderSeg(){
   const head = s.list ? '' : s.kind==='rest'
       ? `<h2 class="t-name">Pahinga</h2><p class="t-sub">${nx?'Next up: <b>'+nameHtml(nx)+'</b>':'Breathe'}${s.sub&&s.sub!=='Breathe and shake it out'?'<br>'+esc(s.sub):''}</p>`
       : `<h2 class="t-name">${nameHtml(s)}</h2>${sd?`<p class="t-dose">${esc(sd.big)}${sd.small?` <small>${esc(sd.small)}</small>`:''}</p>`:''}
-         ${s.kind==='warm'||s.kind==='cool'?`<p class="t-sub">${esc(s.how||'')}</p>`:s.sub?`<p class="t-sub">${esc(s.sub)}${s.str&&s.note?'. '+esc(s.note):''}</p>`:''}`;
-  const list = s.list?`<div class="t-list">${s.list.map((i,ix)=>{const d=shortDose(i.dose);return `<button data-li="${ix}">${demoHtml(i.id,patternOf(i.id,i.pattern),'sm')}<b>${nameHtml(i)}</b><em>${esc(d.big)}</em></button>`;}).join('')}</div>`:'';
+         ${s.kind==='warm'||s.kind==='cool'?`<p class="t-sub">${esc(s.how||'')}</p>`:s.sub?`<p class="t-sub">${esc(s.sub)}${s.str&&s.note?'. '+esc(s.note):''}</p>`:''}
+         ${s.kind==='work'&&formCheck(s.id)?`<p class="t-fc">${icon('i-check')}<span>${esc(formCheck(s.id))}</span></p>`:''}`;
+  const list = s.list?`<div class="t-list">${s.list.map((i,ix)=>{const d=shortDose(i.dose);return `<button data-li="${ix}">${demoHtml(i.id,patternOf(i.id,i.pattern),'sm')}<b>${nameHtml(i)}${formCheck(i.id)?`<small class="t-fc-li">${icon('i-check')}${esc(formCheck(i.id))}</small>`:''}</b><em>${esc(d.big)}</em></button>`;}).join('')}</div>`:'';
   const roundsUi = s.list?`<div class="t-rounds"><div><div class="count" id="t-r">${T.rounds}</div><small>${s.target?'of '+s.target+' rounds':'rounds'}</small></div><button class="t-plus" id="t-plus">+1 round</button></div>`:'';
   const howBtn = s.kind==='work'&&s.steps?`<button class="t-howbtn" id="t-howbtn">${icon(T.how?'i-x':'i-help')}${T.how?'Close':'How?'}</button>`:'';
   const nextChip = nx && s.kind!=='rest' ? `<div class="t-next">${nx.id?demoHtml(nx.id,patternOf(nx.id,nx.pattern),'sm'):''}<span>Next:</span> ${nx.kind==='rest'?'Rest':nameHtml(nx)}</div>` : (!nx?`<div class="t-next"><span>Last one.</span> Finish strong!</div>`:'');
