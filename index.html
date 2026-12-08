@@ -322,6 +322,41 @@ dialog::backdrop{background:rgba(23,25,27,.55);animation:fade .2s}
 .rankstrip.join b{display:block;font-size:var(--t-sm)}
 .rankstrip.join small{display:block;color:var(--muted);font-size:var(--t-xs);font-weight:600}
 .rankstrip.join .chev{margin-left:auto;color:var(--muted);width:20px;height:20px}
+/* ===== Basics (learn the 7 foundation moves) ===== */
+.rankstrip.join.basics .ico:first-child{color:var(--green-ink)}
+.intro .hero-art .learn{width:84px;height:84px;color:var(--green)}
+.intro .b-skip{margin-top:var(--s2)}
+.b-lead{color:var(--muted);margin:0 0 var(--s4)}
+.b-center{text-align:center}
+.b-prog{display:flex;align-items:center;gap:var(--s3);margin-bottom:var(--s3);font-size:var(--t-sm);font-weight:600;color:var(--muted)}
+.b-prog b{font-family:var(--display);font-weight:900;font-size:24px;color:var(--ink)}
+.b-bar{flex:1;height:8px;border-radius:4px;background:var(--sunk);overflow:hidden}
+.b-bar i{display:block;height:100%;background:var(--green);border-radius:4px}
+.b-list{margin-bottom:var(--s4)}
+.b-row{display:flex;align-items:center;gap:var(--s3);width:100%;border:0;border-top:1px solid var(--line);background:none;color:inherit;text-align:left;padding:var(--s2) 0;min-height:64px;cursor:pointer}
+.b-row:last-child{border-bottom:1px solid var(--line)}
+.b-row .demo{width:84px;flex:none}
+.b-txt{flex:1;min-width:0}
+.b-txt b{display:block;font-size:var(--t-md);font-weight:700;line-height:1.2}
+.b-txt b .pname{font-size:13px}
+.b-txt small{display:block;color:var(--muted);font-size:var(--t-xs);font-weight:600;margin-top:2px}
+.b-row .chev{color:var(--muted);width:20px;height:20px;flex:none}
+.b-ok{flex:none;width:28px;height:28px;border-radius:50%;background:var(--green);color:#fff;display:grid;place-items:center}
+.b-ok .ico{width:18px;height:18px;stroke-width:3}
+.b-top{display:flex;align-items:center;justify-content:space-between;font-size:var(--t-xs);font-weight:700;color:var(--muted)}
+.b-back{display:inline-flex;align-items:center;gap:2px;min-height:44px}
+.b-back .ico{width:18px;height:18px}
+.b-dots{display:flex;gap:6px;margin:0 0 var(--s3)}
+.b-dots i{flex:1;height:6px;border-radius:2px;background:var(--line)}
+.b-dots i.ok{background:var(--green)}
+.b-dots i.on{background:var(--red)}
+.b-learned{display:inline-flex;align-items:center;gap:4px;margin-top:var(--s2);font-size:var(--t-xs);font-weight:700;color:var(--green-ink)}
+.b-learned .ico{width:16px;height:16px;stroke-width:3}
+.b-why{margin:var(--s3) 0 0;font-size:var(--t-md);font-weight:600}
+.b-btns{display:grid;gap:var(--s2)}
+.b-hero{display:grid;place-items:center;margin:var(--s3) 0 var(--s2)}
+.b-hero .m{width:90px;height:108px;--mr:#D4371C;--mf:#FFC629;--ms:#D9A300}
+.b-note{margin:var(--s2) 0 0;font-size:var(--t-xs);font-weight:600;opacity:.75;text-align:center}
 .w-hi{margin:var(--s2) 0 0;font-family:var(--display);font-weight:800;font-size:32px;line-height:1}
 .w-streak{cursor:default;margin-top:var(--s3)}
 .w-line{margin:var(--s3) 0 var(--s2);font-weight:700;font-size:var(--t-sm)}
@@ -487,6 +522,8 @@ dialog.intro[open]{animation:fade .3s}
   <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.3a2.6 2.6 0 1 1 3.6 2.4c-.7.3-1.1.9-1.1 1.6v.4M12 17h.01"/></symbol>
   <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/></symbol>
   <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></symbol>
+  <symbol id="i-learn" viewBox="0 0 24 24"><path d="M12 6.5C10 5 7 4.5 3 5v13c4-.5 7 0 9 1.5 2-1.5 5-2 9-1.5V5c-4-.5-7 0-9 1.5z"/><path d="M12 6.5v13"/></symbol>
   <symbol id="i-warn" viewBox="0 0 24 24"><path d="M10.3 3.9L2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></symbol>
   <symbol id="i-snow" viewBox="0 0 24 24"><path d="M12 2v20M3.3 7l17.4 10M20.7 7L3.3 17M9 4l3 2 3-2M9 20l3-2 3 2M4 10.5l2.7-.3-.9-2.7M20 13.5l-2.7.3.9 2.7M4 13.5l2.7.3-.9 2.7M20 10.5l-2.7-.3.9-2.7"/></symbol>
   <symbol id="i-trophy" viewBox="0 0 24 24"><path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H4v1a3 3 0 0 0 4 3M16 6h4v1a3 3 0 0 1-4 3M12 13v4M8 21h8M9 17h6v4H9z"/></symbol>
@@ -535,7 +572,8 @@ dialog.intro[open]{animation:fade .3s}
       <div class="chips" id="reasons" role="group" aria-label="Anything in the way today?"></div>
       <button class="streak" id="streak" aria-label="How your streak works"></button>
       <button class="rankstrip press" id="rankStrip" hidden aria-label="Your leaderboard ranks. Open the Rank tab"></button>
-      <p class="fine"><button class="link" id="safetyBtn">Safety &amp; disclaimer</button></p>
+      <button class="rankstrip join basics press" id="basicsRow" hidden aria-label="Learn the basic moves"></button>
+      <p class="fine"><button class="link" id="basicsBtn">Learn the basics</button> <button class="link" id="safetyBtn">Safety &amp; disclaimer</button></p>
     </section>
     <section id="view-wod" hidden></section>
   </main>
@@ -1279,7 +1317,7 @@ function renderHome(){
   $('#greet').textContent = h<12?'Magandang umaga!':h<18?'Magandang hapon!':'Magandang gabi!';
   const n=currentStreak(), doneToday=doneDays().has(dayKey());
   $('#hero').textContent = doneToday ? 'Done today. Ayos!' : n ? `Keep your ${n}-day streak going` : 'Start your streak today';
-  renderStreakCard(); renderReasons(); renderSummary();
+  renderStreakCard(); renderReasons(); renderSummary(); renderBasicsRow();
 }
 const todayLabel = () => new Date().toLocaleDateString(undefined,{month:'short',day:'numeric'});
 /* The race bib: big number, a name line, and a tear-off strip of details */
@@ -1379,6 +1417,7 @@ function openCustomize(){
       <button class="switch" id="jf" role="switch" aria-checked="${settings.jf}" aria-label="Joint-friendly"></button></div>
     <div class="switch-row"><div><b>Tendon prep</b> <button class="icon-btn" style="width:36px;height:36px;display:inline-grid;vertical-align:middle" data-help="tendon" aria-label="What is tendon prep?">${icon('i-help')}</button><small>Strong holds after the warm-up (15+ min)</small></div>
       <button class="switch" id="tendon" role="switch" aria-checked="${settings.tendon}" aria-label="Tendon prep"></button></div>
+    <button class="btn" id="basicsOpen">${icon('i-learn')} Learn the basics</button>
     <button class="btn" id="redoCheck">${icon('i-shield')} Health check</button>
     <button class="btn primary" data-close>Done</button>`, b=>{
       // Style only applies to Mixed; Strength builds its own plan. Nudge Strength users to tick weights.
@@ -1392,6 +1431,7 @@ function openCustomize(){
       b.querySelector('#jf').onclick=e=>{settings.jf=!settings.jf;saveSettings();e.currentTarget.setAttribute('aria-checked',settings.jf);renderSummary();};
       b.querySelector('#tendon').onclick=e=>{settings.tendon=!settings.tendon;saveSettings();e.currentTarget.setAttribute('aria-checked',settings.tendon);};
       b.querySelector('#redoCheck').onclick=()=>{closeSheet();showScreen();};
+      b.querySelector('#basicsOpen').onclick=()=>{buzz(8);openBasics();};
       const dok=b.querySelector('#doctorOk'); if(dok) dok.onclick=()=>{doctorOk();closeSheet();};
       b.querySelector('[data-close]').onclick=closeSheet;
       sync();
@@ -1742,7 +1782,7 @@ function closeTimer(){
   $('#timer').hidden=true;$('#timer').innerHTML='';document.body.style.overflow='';document.body.classList.remove('timing');
   if(!$('#view-home').hidden)renderHome();
 }
-document.addEventListener('visibilitychange',()=>{if(T&&document.visibilityState==='visible')keepAwake(true);});
+document.addEventListener('visibilitychange',()=>{if((T||P)&&document.visibilityState==='visible')keepAwake(true);});
 
 /* ================= LEADERBOARDS (optional; needs Supabase) =================
    The app works fully without this. Sign-in is only for leaderboards.
@@ -2070,7 +2110,7 @@ function renderRankStrip(){
 const welcomeDue = () => store.get(WKEY,'')!==dayKey();
 function maybeWelcome(force){
   if(!force&&!welcomeDue())return;
-  if(T||$('#intro').open||$('#sheet').open)return;          // never on top of the timer or another panel
+  if(T||P||$('#intro').open||$('#sheet').open)return;     // never on top of the timer, practice or another panel
   if(!store.get(KEY.intro,false)||!screenState())return;   // walkthrough / health check first
   store.set(WKEY,dayKey()); openWelcome();
 }
@@ -2111,6 +2151,226 @@ function openWelcome(){
   if(rankStatus()==='loading'||(freshRS()&&Date.now()-RS.at>5*60*1000)) refreshRanks();
 }
 
+/* ================= BASICS: the 7 foundation moves (offered once after the health check; always on Today and in Today's bib) =================
+   Progress stays on this phone. Practice uses the timer screen but never counts as a workout (no streak, no history, no leaderboard). */
+const BKEY='wod.basics';
+const basicsState = () => Object.assign({offered:false,done:[]}, store.get(BKEY,{}));
+const saveBasics = b => store.set(BKEY,b);
+/* support version: First-timer, 60+, or Light mode from the health check */
+const basicsSupport = () => { const sc=screenState();
+  return lvlKey(settings.level)==='first' || settings.age==='60' || !!(sc&&sc.mode==='clear'&&!sc.cleared); };
+const BASICS=[
+  {key:'squat', id:'squat-to-sit', short:'Getting up from a chair',
+    why:'This is how you get up from a chair or a toilet.',
+    cues:['Feet shoulder-width apart, toes slightly out.',"Push your hips back, like you're sitting on a chair.",'Push the floor away with your whole foot, heels down.'],
+    mistake:'Knees caving inward', easier:'Sit all the way down onto a chair, then stand.', harder:'Goblet squat, Wall sit',
+    tr:{secs:30, sub:'Slow squats to a chair: 3 seconds down, 1 second up.',
+      say:['Slow squats to a chair. Hips back.','Dahan-dahan. Push the floor away.','Last few. Heels down.']}},
+  {key:'hinge', id:'bow-forward', short:'Picking things up safely',
+    why:'This is how you pick things up off the floor without straining your back.',
+    cues:['Knees soft.','Push your hips back, like closing a car door with your behind.','Back flat, chest proud.'],
+    mistake:'Rounding your back', easier:'Hands on your thighs, and bend less far.', harder:'Glute bridge, Romanian deadlift',
+    tr:{secs:30, sub:'Slow bows. Stop when you feel a stretch behind your thighs.',
+      say:['Slow bows. Hips back, back flat.','Feel the stretch behind your thighs.','Chest proud. Last few.'],
+      sup:{sub:'Hands on your thighs. Bow only a little.'}}},
+  {key:'lunge', id:'step-back-lunge', short:'Stairs and getting up off the floor',
+    why:'Stairs, and getting up off the floor.',
+    cues:['Hold a wall or chair.','Take a long step back, back heel up.','Bend both knees, front heel down, then push up through the front heel.'],
+    mistake:'Front knee caving in, or back knee banging the floor', easier:'Take a smaller step, holding a chair.', harder:'Step-up, Split-squat hold',
+    tr:{secs:30, sub:'Alternate legs, holding a chair.',
+      say:['Hold a chair. Step back and bend both knees.','Front heel down. Kaya mo yan.','Switch legs each time. Last few.']}},
+  {key:'push', id:'push-up-ladder', demo:'table-push-up', pattern:'push', gym:'Push-up ladder', name:'Wall, Table, Knee', short:'Pushing yourself up',
+    why:'Pushing yourself up from the floor, and opening heavy doors.',
+    cues:['Hands slightly wider than your shoulders.','Body straight, like a plank.','Elbows angled back, not straight out to the sides.'],
+    mistake:'Hips sagging or sticking up',
+    easierT:'Pick your rung', easier:'The lowest rung where you can do 8 good reps: wall, then table, then knees.', harder:'Move one rung down.',
+    tr:{secs:30, move:'wall-push-up', sub:'Wall push-ups at your own pace.',
+      say:['Wall push-ups. Body straight like a plank.','Elbows angled back. Ayos!','Last few. Push the wall away.'],
+      end:'Ayos! If that felt easy, try the table next time.'}},
+  {key:'plank', id:'plank', short:'Protects your back',
+    why:'Protects your back in everything you do.',
+    cues:['Elbows under your shoulders.','Straight line from head to heels.',"Tighten your stomach like you're about to cough, and keep breathing."],
+    mistake:'Hips sagging, or holding your breath', easier:'From your knees, or hands on a table.', harder:'Side plank, longer holds',
+    tr:{secs:20, sub:'Forearms and toes. Straight line, head to heels.',
+      say:['Hold. Straight line, head to heels.','Hinga lang. Keep breathing.','Almost there. Stomach tight.'],
+      sup:{sub:'From your knees. Straight line, head to knees.',say0:'Hold, from your knees. Straight line.'}}},
+  {key:'bridge', id:'hip-lift', short:'Strong hips, happier back',
+    why:'Strong hips for walking, and a happier lower back.',
+    cues:['Feet flat, close to your hips.','Squeeze your buttocks first, then lift.','Straight line from knees to shoulders, ribs down.'],
+    mistake:'Arching your lower back', easier:'Lift only halfway.', harder:'Single-leg glute bridge',
+    tr:{secs:30, sub:'Lift, pause, then lower over 2 seconds.',
+      say:['Lie down. Squeeze, then lift.','Pause at the top. Lower slowly.','Ribs down. Last few.']}},
+  {key:'balance', id:'one-leg-stand', short:'Fewer falls',
+    why:'Balance practice is one of the best ways to prevent falls.',
+    cues:['Stand next to a wall.','Stand tall, eyes on one spot ahead.','Lift your foot just a little, standing knee soft.'],
+    mistake:'Standing away from support', easier:'Keep a fingertip on the wall.', harder:'Heel-to-toe walk, Clock reach',
+    tr:{secs:30, sub:'15 seconds on each leg, next to a wall.',
+      say:['Next to a wall. Lift one foot a little.','Switch legs.','Stand tall. Eyes on one spot.'],
+      sup:{sub:'Hand on the wall. 15 seconds on each leg.',say0:'Hand on the wall. Lift one foot a little.'}}},
+];
+const bMove = x => MOVE_BY_ID[x.id] || {id:x.id, name:x.name, gym:x.gym, pattern:x.pattern};
+const bDemo = x => x.demo || x.id;
+const bPattern = x => x.pattern || bMove(x).pattern;
+function bTry(x){ const t=x.tr, s=basicsSupport()&&t.sup;
+  return {...t, sub:s&&s.sub||t.sub, say:[s&&s.say0||t.say[0], t.say[1], t.say[2]]}; }
+const bIndexOf = key => BASICS.findIndex(x=>x.key===key);
+const bAllDone = () => BASICS.every(x=>basicsState().done.includes(x.key));
+function markLearned(key){ const b=basicsState(); if(!b.done.includes(key)) b.done.push(key); saveBasics(b); renderBasicsRow(); }
+
+/* Today: a dashed row until all 7 are learned (the small link under it stays) */
+function renderBasicsRow(){
+  const el=$('#basicsRow'); if(!el)return;
+  const n=basicsState().done.length;
+  if(bAllDone()){ el.hidden=true; return; }
+  el.hidden=false;
+  el.innerHTML=`${icon('i-learn')}<span><b>Learn the basics</b><small>${n?`${n} of 7 moves learned`:'7 moves every workout is built on'}</small></span>${icon('i-chev','chev')}`;
+}
+
+/* the list of 7 */
+function openBasics(){
+  const b=basicsState(), n=b.done.length, all=bAllDone();
+  openSheet(`<h2>Learn the basics</h2>
+    <p class="b-lead">Most Outlast moves are versions of these 7. About a minute each, with a short guided try.</p>
+    <div class="b-prog" aria-label="${n} of 7 learned"><div class="b-bar"><i style="width:${100*n/7}%"></i></div><span><b>${n}</b> of 7 learned</span></div>
+    <div class="b-list">${BASICS.map((x,i)=>{const ok=b.done.includes(x.key);
+      return `<button class="b-row press" data-i="${i}">${demoHtml(bDemo(x),bPattern(x),'sm')}
+        <span class="b-txt"><b>${nameHtml(bMove(x))}</b><small>${esc(x.short)}</small></span>
+        ${ok?`<span class="b-ok" aria-label="Learned">${icon('i-check')}</span>`:icon('i-chev','chev')}</button>`;}).join('')}</div>
+    <button class="btn primary" id="bGo">${all?'Review from the start':n?'Continue':'Start'}</button>
+    <button class="btn" data-close>Close</button>`, body=>{
+      body.querySelectorAll('[data-i]').forEach(r=>r.onclick=()=>{buzz(8);openLesson(+r.dataset.i);});
+      body.querySelector('#bGo').onclick=()=>{buzz(8);const k=BASICS.findIndex(x=>!b.done.includes(x.key));openLesson(k<0?0:k);};
+      body.querySelector('[data-close]').onclick=closeSheet;
+    });
+}
+
+/* one lesson */
+function openLesson(i){
+  const x=BASICS[i], m=bMove(x), t=bTry(x), done=basicsState().done.includes(x.key), last=i===BASICS.length-1;
+  const nextBtn=`<button class="btn ${done?'primary':''}" id="bNext">${last?'Finish':'Next lesson'}</button>`;
+  const tryBtn=`<button class="btn ${done?'':'primary'}" id="bTry">${icon('i-play')}${done?'Try it again':`Try it for ${t.secs} seconds`}</button>`;
+  openSheet(`<div class="b-top"><button class="linkish b-back" id="bList">${icon('i-back')}All basics</button><span>Lesson ${i+1} of 7</span></div>
+    <div class="b-dots" aria-hidden="true">${BASICS.map((y,j)=>`<i class="${j===i?'on':''} ${basicsState().done.includes(y.key)?'ok':''}"></i>`).join('')}</div>
+    ${demoHtml(bDemo(x),bPattern(x))}
+    <h2>${nameHtml(m)}</h2>
+    ${done?`<span class="b-learned">${icon('i-check')}Learned</span>`:''}
+    <p class="b-why">${esc(x.why)}</p>
+    <ol class="steps">${x.cues.map(c=>`<li>${esc(c)}</li>`).join('')}</ol>
+    <div class="facts">
+      <div class="fact warn">${icon('i-warn')}<div><b>Common mistake</b>${esc(x.mistake)}</div></div>
+      <div class="fact">${icon('i-down')}<div><b>${esc(x.easierT||'Easier')}</b>${esc(x.easier)}</div></div>
+      <div class="fact">${icon('i-up')}<div><b>Harder</b>${esc(x.harder)}</div></div>
+    </div>
+    <div class="b-btns">${done?nextBtn+tryBtn:tryBtn+nextBtn}</div>`, body=>{
+      body.querySelector('#bList').onclick=()=>{buzz(8);openBasics();};
+      body.querySelector('#bTry').onclick=()=>{buzz(10);startPractice(i);};
+      body.querySelector('#bNext').onclick=()=>{buzz(8); if(!last) openLesson(i+1); else if(bAllDone()) openBasicsDone(); else openBasics();};
+    });
+}
+
+/* all 7 learned */
+function openBasicsDone(){
+  openSheet(`<div class="b-hero"><svg class="m" aria-hidden="true"><use href="#medal"/></svg></div>
+    <h2 class="b-center">Ready ka na!</h2>
+    <p class="b-lead b-center">You know the 7 basics. Every Outlast workout is built from these moves.</p>
+    <button class="btn primary" id="bWod">Get today's workout</button>
+    <button class="btn" data-close>Back to Today</button>`, body=>{
+      body.querySelector('[data-close]').onclick=closeSheet;
+      body.querySelector('#bWod').onclick=()=>{closeSheet();showTab('gen');current=generate(settings,todayReasons());showWod(current);};
+    });
+}
+
+/* one-time offer after the walkthrough and health check (new users), or on the next open (existing users) */
+function maybeBasicsOffer(){
+  const b=basicsState();
+  if(b.offered||T||P||$('#intro').open||$('#sheet').open)return false;
+  if(!store.get(KEY.intro,false)||!screenState())return false;
+  b.offered=true; saveBasics(b);
+  $('#introBody').innerHTML=`<div class="hero-art"><svg class="ico learn" aria-hidden="true"><use href="#i-learn"/></svg></div>
+    <h2>Learn the basics</h2>
+    <p>7 moves that most workouts are built on. About a minute each, with a short guided try.</p>
+    <button class="btn primary" id="bStart">Start</button>
+    <button class="btn b-skip" id="bSkip">Skip for now</button>`;
+  $('#intro').showModal();
+  $('#bStart').onclick=()=>{$('#intro').close();openLesson(0);};
+  $('#bSkip').onclick=()=>{$('#intro').close();toast('Find them anytime on Today: Learn the basics.');};
+  return true;
+}
+
+/* ----- guided practice on the timer screen ----- */
+var P=null;
+function startPractice(i){
+  const x=BASICS[i], t=bTry(x), mv=t.move?MOVE_BY_ID[t.move]:bMove(x);
+  closeSheet();
+  P={i,x,t,mv,phase:'ready',secs:5,end:Date.now()+5000,said:{},cue:t.sub,paused:false,remain:0,lastBeep:null};
+  $('#toast').classList.remove('show');$('#timer').hidden=false;document.body.style.overflow='hidden';document.body.classList.add('timing');
+  keepAwake(true); beep(880,.3); say(`Get ready. ${nameSay(mv)}.`);
+  renderPractice(); P.int=setInterval(pTick,200); pTick();
+}
+function renderPractice(){
+  const tm=$('#timer'), ready=P.phase==='ready';
+  tm.className=ready?'ph-ready':'ph-work';
+  tm.innerHTML=`<div class="t-wrap">
+    <div class="t-top"><button class="t-ico" id="t-sound" aria-label="${settings.voice?'Turn voice off':'Turn voice on'}">${icon(settings.voice?'i-vol':'i-mute')}</button>
+      <div class="t-prog" aria-hidden="true"><i id="t-prog"></i></div><span class="t-left" id="t-left"></span></div>
+    <div class="t-phase" aria-live="polite">${ready?'Get ready':'Practice'}</div>
+    <div class="t-stage">${demoHtml(P.mv.id||bDemo(P.x),P.mv.pattern||bPattern(P.x))}</div>
+    <h2 class="t-name">${nameHtml(P.mv)}</h2>
+    <p class="t-sub" id="p-cue" aria-live="polite">${esc(P.cue)}</p>
+    <div class="track"><svg viewBox="0 0 200 100" aria-hidden="true"><path class="bg" d="${TRACK}"/><path class="lane2" d="${TRACK2}"/><path class="start" d="M50 0V24"/><path class="fg" id="t-ring" d="${TRACK}" pathLength="100"/><circle class="runner" id="t-run" r="7" cx="50" cy="6"/></svg><div class="t-clock" id="t-clock" role="timer">0:00</div></div>
+    <p class="b-note">Practice only. It doesn't count toward your streak.</p>
+    <div class="t-space"></div>
+    <div class="t-controls">
+      <button class="t-ctrl" id="t-end"><span class="c">${icon('i-x')}</span>Close</button>
+      <button class="t-ctrl big" id="t-pause" aria-label="${P.paused?'Resume':'Pause'}"><span class="c">${icon(P.paused?'i-play':'i-pause')}</span></button>
+      <button class="t-ctrl" id="t-skip"><span class="c">${icon('i-check')}</span>Done</button>
+    </div></div>`;
+  hydrateDemos(tm);
+  $('#t-end').onclick=()=>{buzz(10);practiceEnd(false);};
+  $('#t-skip').onclick=()=>{buzz(10);practiceEnd(true);};
+  $('#t-pause').onclick=pTogglePause;
+  $('#t-sound').onclick=()=>{settings.voice=!settings.voice;saveSettings();if(!settings.voice&&'speechSynthesis' in window)speechSynthesis.cancel();else say('Voice on');renderPractice();pTick();};
+}
+function pCue(text){ P.cue=text; const c=$('#p-cue'); if(c)c.textContent=text; say(text); }
+function pTick(){
+  if(!P)return;
+  const ms=P.paused?P.remain:P.end-Date.now(), left=Math.max(0,Math.ceil(ms/1000));
+  const c=$('#t-clock'); if(!c)return;
+  c.textContent=mmss(left);
+  const frac=Math.min(1,Math.max(0,1-Math.max(0,ms)/(P.secs*1000))), ring=$('#t-ring'), run=$('#t-run');
+  ring.style.strokeDashoffset=100*(1-frac);
+  try{const L=ring.getTotalLength(), pt=ring.getPointAtLength(L*frac);run.setAttribute('cx',pt.x);run.setAttribute('cy',pt.y);}catch(e){}
+  const total=5+P.t.secs, rest=(P.phase==='ready'?P.t.secs:0)+left;
+  $('#t-left').textContent=mmss(rest); $('#t-prog').style.width=(100*(1-rest/total))+'%';
+  if(P.paused)return;
+  if(P.phase==='work'){ const el=P.secs-ms/1000;
+    if(el>=P.secs/2&&!P.said.mid){P.said.mid=1;pCue(P.t.say[1]);buzz(80);}
+    else if(el>=P.secs*.75&&!P.said.late){P.said.late=1;pCue(P.t.say[2]);} }
+  if(left<=3&&left>0&&P.lastBeep!==left){P.lastBeep=left;beep(660,.12);c.classList.remove('pulse');void c.offsetWidth;c.classList.add('pulse');}
+  if(ms<=0){
+    if(P.phase==='ready'){P.phase='work';P.secs=P.t.secs;P.end=Date.now()+P.secs*1000;P.said={};P.lastBeep=null;P.cue=P.t.sub;
+      beep(880,.3);buzz(200);renderPractice();say(P.t.say[0]);pTick();}
+    else practiceEnd(true);
+  }
+}
+function pTogglePause(){
+  buzz(10);
+  if(P.paused){P.paused=false;P.end=Date.now()+P.remain;say('Resume');}
+  else{P.paused=true;P.remain=P.end-Date.now();if('speechSynthesis' in window)speechSynthesis.cancel();}
+  const b=$('#t-pause');b.innerHTML=`<span class="c">${icon(P.paused?'i-play':'i-pause')}</span>`;b.setAttribute('aria-label',P.paused?'Resume':'Pause');
+}
+function practiceEnd(learned){
+  if(!P)return;
+  const {i,x,t}=P; clearInterval(P.int); P=null; keepAwake(false);
+  if('speechSynthesis' in window)speechSynthesis.cancel();
+  $('#timer').hidden=true;$('#timer').innerHTML='';document.body.style.overflow='';document.body.classList.remove('timing');
+  if(!learned){openLesson(i);return;}
+  markLearned(x.key); beep(1200,.15); buzz([80,60,80]);
+  say(t.end||'Ayos! Nice work.');
+  if(bAllDone()&&!basicsState().celebrated){const b=basicsState();b.celebrated=true;saveBasics(b);openBasicsDone();return;}
+  openLesson(i); toast(`${gymOf(bMove(x))||bMove(x).name} learned. Ayos!`);
+}
+
 /* ================= INIT ================= */
 document.title=APP_NAME;
 $('#appName').textContent=SHORT_NAME.toUpperCase();
@@ -2120,6 +2380,8 @@ $('#streak').onclick=()=>showHelp('streak');
 $('#rankStrip').onclick=()=>{buzz(8);showTab('rank');};
 $('#helpBtn').onclick=()=>showIntro(0);
 $('#safetyBtn').onclick=()=>showHelp('safety');
+$('#basicsRow').onclick=()=>{buzz(8);openBasics();};
+$('#basicsBtn').onclick=()=>{buzz(8);openBasics();};
 applyFreezes();renderHome();setDock();
 /* leaderboard start-up: invite links (?join=CODE) and the return from Google sign-in (?code=...) */
 (function(){ const q=new URLSearchParams(location.search), j=q.get('join');
@@ -2135,10 +2397,12 @@ if(!store.get(KEY.intro,false)&&$('#intro').showModal) showIntro(0);
 else if(!screenState()&&$('#intro').showModal) showScreen();   // existing users see the health check once
 /* welcome card: first open of the day; waits for the walkthrough / health check (skipped on the very first day) */
 const firstRun=!store.get(KEY.intro,false);
+/* Basics offer: once, right after the walkthrough / health check closes (the welcome card waits behind it) */
+$('#intro').addEventListener('close',()=>setTimeout(maybeBasicsOffer,0));
 $('#intro').addEventListener('close',()=>{ if(firstRun&&!store.get(WKEY,'')){store.set(WKEY,dayKey());return;} setTimeout(maybeWelcome,350); });
-if(welcomeAtStart) setTimeout(maybeWelcome,350);
+if(welcomeAtStart) setTimeout(()=>{ if(!maybeBasicsOffer()) maybeWelcome(); },350);   // existing users: Basics offer once, then the welcome card
 /* phones often reopen the app without reloading it: treat a new day as a new open */
-document.addEventListener('visibilitychange',()=>{ if(document.visibilityState!=='visible'||T)return;
+document.addEventListener('visibilitychange',()=>{ if(document.visibilityState!=='visible'||T||P)return;
   if(welcomeDue()){ applyFreezes(); if(!$('#view-home').hidden)renderHome(); refreshRanks(); setTimeout(maybeWelcome,350); }
   else if(RS&&Date.now()-RS.at>15*60*1000) refreshRanks(); });
 if('serviceWorker' in navigator && location.protocol.startsWith('http')){
