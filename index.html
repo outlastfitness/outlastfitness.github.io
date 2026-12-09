@@ -1826,7 +1826,7 @@ function startTimer(w){
   T.int=setInterval(tick,200);
 }
 function announce(s){
-  if(s.kind==='work')say(`${nameSay(s)}. ${(s.str||s.prep)&&s.sub?s.sub+'. ':''}${s.dose?spokenDose(s.dose):''}${s.tempo?'. Slow. Three down, three up.':''}${s.prep?'. Push hard, keep breathing.':''}`);
+  if(s.kind==='work')say(`${nameSay(s)}. ${(s.str||s.prep)&&s.sub?s.sub+'. ':''}${s.dose?spokenDose(s.dose):''}${formCheck(s.id)?'. '+formCheck(s.id):''}${s.tempo?'. Slow. Three down, three up.':''}${s.prep?'. Push hard, keep breathing.':''}`);
   else if(s.kind==='rest'){const nx=T.segs[T.i+1];say(`Rest. ${nx?'Next, '+nameSay(nx):''}`);}
   else if(s.kind==='warm')say(T.i===0?`Let's go! Warm-up. ${s.title}.`:s.title);
   else if(s.kind==='cool')say(T.segs[T.i-1]&&T.segs[T.i-1].kind!=='cool'?`Great work. Cool-down. ${s.title}.`:s.title);
