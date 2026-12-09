@@ -1530,7 +1530,7 @@ function openCustomize(){
 /* ================= REPORT A PROBLEM =================
    Reports go to Supabase through submit_feedback() (see 2026-12-08-outlast-feedback-schema.sql).
    Signing in is not needed. Offline reports wait on the phone (FBQ) and go out later. */
-const APP_VER = '18';
+const APP_VER = '19';
 const FBQ = 'wod.feedback.queue';
 const FB_KINDS = [{id:'bug',label:"Something's broken"},{id:'complaint',label:'Complaint'},{id:'idea',label:'Suggestion'},{id:'unsafe',label:'Unsafe or painful'}];
 function deviceInfo(){
@@ -1826,7 +1826,7 @@ function startTimer(w){
   T.int=setInterval(tick,200);
 }
 function announce(s){
-  if(s.kind==='work')say(`${nameSay(s)}. ${(s.str||s.prep)&&s.sub?s.sub+'. ':''}${s.dose?spokenDose(s.dose):''}${formCheck(s.id)?'. '+formCheck(s.id):''}${s.tempo?'. Slow. Three down, three up.':''}${s.prep?'. Push hard, keep breathing.':''}`);
+  if(s.kind==='work')say(`${nameSay(s)}. ${(s.str||s.prep)&&s.sub?s.sub+'. ':''}${s.dose?spokenDose(s.dose):''}${s.tempo?'. Slow. Three down, three up.':''}${s.prep?'. Push hard, keep breathing.':''}`);
   else if(s.kind==='rest'){const nx=T.segs[T.i+1];say(`Rest. ${nx?'Next, '+nameSay(nx):''}`);}
   else if(s.kind==='warm')say(T.i===0?`Let's go! Warm-up. ${s.title}.`:s.title);
   else if(s.kind==='cool')say(T.segs[T.i-1]&&T.segs[T.i-1].kind!=='cool'?`Great work. Cool-down. ${s.title}.`:s.title);
@@ -1888,7 +1888,11 @@ function tick(){
   $('#t-left').textContent=mmss(rest);
   $('#t-prog').style.width=(100*(1-rest/T.total))+'%';
   if(T.paused)return;
-  if(s.kind==='work'&&!s.str&&s.secs>=40&&!T.half&&ms<=s.secs*500){T.half=true;say('Halfway. Keep going.');}
+  if(s.kind==='work'&&!T.half&&ms<=s.secs*500){
+    const fc=formCheck(s.id);
+    if(fc){T.half=true;say(fc);}
+    else if(!s.str&&s.secs>=40){T.half=true;say('Halfway. Keep going.');}
+  }
   if(left<=3&&left>0&&T.lastBeep!==left){T.lastBeep=left;beep(660,.12);c.classList.remove('pulse');void c.offsetWidth;c.classList.add('pulse');}
   if(ms<=0)nextSeg();
 }
