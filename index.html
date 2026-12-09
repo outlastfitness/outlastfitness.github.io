@@ -586,6 +586,7 @@ dialog.intro[open]{animation:fade .3s}
       </header>
       <p class="greet" id="greet"></p>
       <h1 class="hero" id="hero"></h1>
+      <button class="rankstrip join press" id="resumeRow" hidden aria-label="Resume your unfinished workout"></button>
       <button class="bib" id="summary" aria-label="Change workout settings"></button>
       <h2 class="label">Anything in the way today?</h2>
       <div class="chips" id="reasons" role="group" aria-label="Anything in the way today?"></div>
@@ -1404,7 +1405,7 @@ function renderHome(){
   $('#greet').textContent = h<12?'Magandang umaga!':h<18?'Magandang hapon!':'Magandang gabi!';
   const n=currentStreak(), doneToday=doneDays().has(dayKey());
   $('#hero').textContent = doneToday ? 'Done today. Ayos!' : n ? `Keep your ${n}-day streak going` : 'Start your streak today';
-  renderStreakCard(); renderReasons(); renderSummary(); renderBasicsRow();
+  renderStreakCard(); renderReasons(); renderSummary(); renderBasicsRow(); renderResumeRow();
 }
 const todayLabel = () => new Date().toLocaleDateString(undefined,{month:'short',day:'numeric'});
 /* The race bib: big number, a name line, and a tear-off strip of details */
@@ -1530,7 +1531,7 @@ function openCustomize(){
 /* ================= REPORT A PROBLEM =================
    Reports go to Supabase through submit_feedback() (see 2026-12-08-outlast-feedback-schema.sql).
    Signing in is not needed. Offline reports wait on the phone (FBQ) and go out later. */
-const APP_VER = '19';
+const APP_VER = '20';
 const FBQ = 'wod.feedback.queue';
 const FB_KINDS = [{id:'bug',label:"Something's broken"},{id:'complaint',label:'Complaint'},{id:'idea',label:'Suggestion'},{id:'unsafe',label:'Unsafe or painful'}];
 function deviceInfo(){
@@ -1834,7 +1835,7 @@ function announce(s){
   else if(s.kind==='amrap')say('Max rounds. Go!');
   else if(s.kind==='rounds')say('Your pace. Go!');
 }
-function startSeg(){const s=T.segs[T.i];T.end=Date.now()+s.secs*1000;T.lastBeep=null;T.half=false;T.how=false;renderSeg();announce(s);tick();}
+function startSeg(){const s=T.segs[T.i];T.end=Date.now()+s.secs*1000;T.lastBeep=null;T.half=false;T.how=false;renderSeg();announce(s);tick();saveResume();}
 function renderSeg(){
   const s=T.segs[T.i], nx=T.segs[T.i+1], tm=$('#timer');
   tm.className='ph-'+s.kind;
@@ -1872,7 +1873,7 @@ function renderSeg(){
   $('#t-pause').onclick=togglePause;$('#t-skip').onclick=()=>{buzz(10);nextSeg();};$('#t-end').onclick=endEarly;
   $('#t-sound').onclick=()=>{settings.voice=!settings.voice;saveSettings();if(!settings.voice&&'speechSynthesis' in window)speechSynthesis.cancel();else say('Voice on');renderSeg();tick();};
   const hb=$('#t-howbtn'); if(hb)hb.onclick=()=>{T.how=!T.how;renderSeg();tick();};
-  const p=$('#t-plus'); if(p)p.onclick=()=>{T.rounds++;$('#t-r').textContent=T.rounds;beep(1200,.08);buzz(20);say(`${T.rounds} round${T.rounds===1?'':'s'}`);};
+  const p=$('#t-plus'); if(p)p.onclick=()=>{T.rounds++;saveResume();$('#t-r').textContent=T.rounds;beep(1200,.08);buzz(20);say(`${T.rounds} round${T.rounds===1?'':'s'}`);};
   tm.querySelectorAll('[data-li]').forEach(b=>b.onclick=()=>openMove(s.list[+b.dataset.li]));
 }
 function tick(){
@@ -1888,6 +1889,7 @@ function tick(){
   $('#t-left').textContent=mmss(rest);
   $('#t-prog').style.width=(100*(1-rest/T.total))+'%';
   if(T.paused)return;
+  if(Date.now()-(T.sv||0)>5000){T.sv=Date.now();saveResume();}
   if(s.kind==='work'&&!T.half&&ms<=s.secs*500){
     const fc=formCheck(s.id);
     if(fc){T.half=true;say(fc);}
@@ -1909,6 +1911,7 @@ function togglePause(){
   if(T.paused){T.paused=false;T.end=Date.now()+T.remain;T.pausedMs+=Date.now()-T.pauseAt;say('Resume');}
   else{T.paused=true;T.remain=T.end-Date.now();T.pauseAt=Date.now();if('speechSynthesis' in window)speechSynthesis.cancel();}
   const b=$('#t-pause');b.innerHTML=`<span class="c">${icon(T.paused?'i-play':'i-pause')}</span>`;b.setAttribute('aria-label',T.paused?'Resume':'Pause');
+  saveResume();
 }
 function activeSecs(){return (Date.now()-T.started-T.pausedMs-(T.paused?Date.now()-T.pauseAt:0))/1000;}
 function endEarly(){
@@ -1919,6 +1922,7 @@ function endEarly(){
   closeTimer(); toast('Stopped. Workouts count after 3 minutes.');
 }
 function finish(partial=false){
+  T.done=true;clearResume();
   clearInterval(T.int);clearTimeout(T.disarm);beep(988,.2);setTimeout(()=>beep(1318,.4),220);buzz([60,40,60,40,160]);
   const secs=Math.round(activeSecs());
   const hasRounds=T.segs.some(s=>s.kind==='amrap'||s.kind==='rounds');
@@ -1955,11 +1959,73 @@ function finish(partial=false){
   if(r.firstToday&&from!==r.n) setTimeout(()=>{const n=$('#d-n');if(n){n.textContent=r.n;n.classList.add('bump');}},reduceMotion()?0:1100);
 }
 function closeTimer(){
+  clearResume();
   if(T){clearInterval(T.int);clearTimeout(T.disarm);}T=null;keepAwake(false);
   if('speechSynthesis' in window)speechSynthesis.cancel();
   $('#timer').hidden=true;$('#timer').innerHTML='';document.body.style.overflow='';document.body.classList.remove('timing');
   if(!$('#view-home').hidden)renderHome();
 }
+/* ================= RESUME: pick up an unfinished workout =================
+   Leaving the app (switching apps, locking the phone, closing it) freezes the timer and saves where you were.
+   On the next open, today only, Today shows a Resume banner and a Resume / Discard prompt. Stays on this phone. */
+const RKEY='wod.resume';
+let RP=false;
+function saveResume(){
+  if(!T||T.done)return;
+  const ms=T.paused?T.remain:Math.max(0,T.end-Date.now());
+  store.set(RKEY,{day:dayKey(),w:T.w,i:T.i,remain:ms,rounds:T.rounds,active:Math.round(activeSecs()),at:Date.now()});
+}
+function clearResume(){ try{localStorage.removeItem(RKEY);}catch(e){} }
+function resumeData(){
+  const r=store.get(RKEY,null); if(!r)return null;
+  if(!r.w||!Array.isArray(r.w.segments)||r.day!==dayKey()||!(r.i>=0)||r.i>=r.w.segments.length){clearResume();return null;}
+  return r;
+}
+function freezeTimer(){
+  if(!T||T.done||T.paused)return;
+  T.paused=true;T.remain=Math.max(0,T.end-Date.now());T.pauseAt=Date.now();
+  try{if('speechSynthesis' in window)speechSynthesis.cancel();}catch(e){}
+  renderSeg();tick();saveResume();
+}
+function resumeLeft(r){ return mmss(r.w.segments.slice(r.i+1).reduce((a,x)=>a+(x.secs||0),0)+r.remain/1000); }
+function resumeTitle(r){ return String(r.w.title||'Your workout').replace(/ · .*$/,''); }
+function resumeTimer(r){
+  if(T||P)return;
+  const now=Date.now(), segs=r.w.segments.map(norm);
+  T={w:r.w,segs,i:r.i,end:now+r.remain,paused:true,remain:r.remain,rounds:r.rounds||0,lastBeep:null,half:r.remain<=segs[r.i].secs*500,int:null,started:now-(r.active||0)*1000,pausedMs:0,pauseAt:now,how:false,stopArmed:0};
+  T.total=segs.reduce((a,x)=>a+x.secs,0);
+  $('#toast').classList.remove('show');$('#timer').hidden=false;document.body.style.overflow='hidden';document.body.classList.add('timing');
+  keepAwake(true);renderSeg();tick();T.int=setInterval(tick,200);
+  toast('Paused. Tap play when you are ready.');
+}
+function renderResumeRow(){
+  const el=$('#resumeRow'); if(!el)return;
+  const r=T||P?null:resumeData();
+  if(!r){el.hidden=true;return;}
+  el.hidden=false;
+  el.innerHTML=`${icon('i-play')}<span><b>Resume your workout</b><small>${esc(resumeTitle(r))} · ${resumeLeft(r)} left</small></span>${icon('i-chev','chev')}`;
+  el.onclick=()=>{buzz(8);openResumePrompt();};
+}
+function openResumePrompt(){
+  const r=resumeData(); if(!r||T||P){renderResumeRow();return;}
+  RP=true;
+  openSheet(`<h2>Resume your workout?</h2>
+    <p class="b-lead">${esc(resumeTitle(r))}. ${resumeLeft(r)} left. It starts paused.</p>
+    <button class="btn primary" id="rGo">Resume</button>
+    <button class="btn danger" id="rDrop" style="margin-top:12px">Discard</button>`,b=>{
+    b.querySelector('#rGo').onclick=()=>{closeSheet();resumeTimer(r);};
+    b.querySelector('#rDrop').onclick=()=>{clearResume();closeSheet();renderResumeRow();toast('Workout discarded');};
+  });
+}
+function maybeResumePrompt(){
+  if(T||P||$('#intro').open||$('#sheet').open)return false;
+  if(!store.get(KEY.intro,false)||!screenState()||!resumeData())return false;
+  openResumePrompt(); return true;
+}
+$('#sheet').addEventListener('close',()=>{ if(!RP)return; RP=false; renderResumeRow(); if(!T)setTimeout(maybeWelcome,350); });
+document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='hidden')freezeTimer(); });
+window.addEventListener('pagehide',freezeTimer);
+
 document.addEventListener('visibilitychange',()=>{if((T||P)&&document.visibilityState==='visible')keepAwake(true);});
 
 /* ================= LEADERBOARDS (optional; needs Supabase) =================
@@ -2579,7 +2645,7 @@ const firstRun=!store.get(KEY.intro,false);
 /* Basics offer: once, right after the walkthrough / health check closes (the welcome card waits behind it) */
 $('#intro').addEventListener('close',()=>setTimeout(maybeBasicsOffer,0));
 $('#intro').addEventListener('close',()=>{ if(firstRun&&!store.get(WKEY,'')){store.set(WKEY,dayKey());return;} setTimeout(maybeWelcome,350); });
-if(welcomeAtStart) setTimeout(()=>{ if(!maybeBasicsOffer()) maybeWelcome(); },350);   // existing users: Basics offer once, then the welcome card
+setTimeout(()=>{ if(maybeResumePrompt())return; if(welcomeAtStart&&!maybeBasicsOffer()) maybeWelcome(); },350);   // existing users: Basics offer once, then the welcome card
 /* phones often reopen the app without reloading it: treat a new day as a new open */
 document.addEventListener('visibilitychange',()=>{ if(document.visibilityState!=='visible'||T||P)return;
   if(welcomeDue()){ applyFreezes(); if(!$('#view-home').hidden)renderHome(); refreshRanks(); setTimeout(maybeWelcome,350); }
