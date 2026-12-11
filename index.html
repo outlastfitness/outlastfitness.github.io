@@ -531,9 +531,15 @@ dialog.intro[open]{animation:fade .3s}
 .cm-tent img{width:64px;height:67px;display:block}
 .cm-pill{position:absolute;transform:translate(-50%,0);background:#fff;color:#24282C;border-radius:10px;padding:4px 10px;font-size:14px;line-height:1.25;box-shadow:0 1px 4px rgba(23,25,27,.35);white-space:nowrap}
 .cm-pill.soft{background:rgba(247,247,244,.88);color:#5C6166;font-weight:600;border-radius:999px;box-shadow:none}
-.cview{position:relative;height:420px;overflow:hidden;border-radius:16px;margin:4px 0 0}.cview.full{height:auto}
+.cview{position:relative;height:340px;overflow:hidden;border-radius:16px;margin:4px 0 0}.cview.full{height:auto}
 .cview .cmap{border-radius:0}
 .c-bar{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;font-size:var(--t-xs);color:var(--muted);margin:8px 2px 4px}
+.cm-runner.hopping,.cm-shadow.hopping{transition:left .8s cubic-bezier(.3,.7,.3,1),top .8s cubic-bezier(.3,.7,.3,1)}
+.cm-runner.hopping{animation:cmHop .8s ease-in-out}
+@keyframes cmHop{0%,100%{margin-top:6px}50%{margin-top:-14px}}
+.cm.done.pop{animation:cmPop .5s 1.1s both}
+@keyframes cmPop{0%{transform:translate(-50%,-50%) scale(0)}70%{transform:translate(-50%,-50%) scale(1.4)}100%{transform:translate(-50%,-50%) scale(1)}}
+.cm-tag.rest{background:#fff;color:#24282C;border-bottom-color:#C9CDD1}.cm-tag.rest .ico{fill:none;stroke:var(--green)}.cm-tag.rest small{color:var(--red-ink);text-decoration:underline}
 .c-chip{position:absolute;bottom:10px;left:10px;background:#fff;color:#24282C;border-radius:999px;padding:5px 12px;font-size:14px;box-shadow:0 1px 4px rgba(23,25,27,.35)}
 .c-note{color:var(--muted);font-size:var(--t-xs);margin:10px 2px 0}
 .c-done-card{margin-top:12px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
@@ -1443,7 +1449,7 @@ function renderHome(){
   const h=new Date().getHours();
   $('#greet').textContent = h<12?'Magandang umaga!':h<18?'Magandang hapon!':'Magandang gabi!';
   const n=currentStreak(), doneToday=doneDays().has(dayKey());
-  $('#hero').textContent = doneToday ? 'Done today. Ayos!' : n ? `Keep your ${n}-day streak going` : 'Start your streak today';
+  $('#hero').textContent = doneToday ? 'Nice work today!' : 'Ready for today?';
   renderHomeCourse(); renderStreakCard(); renderReasons(); renderSummary(); renderBasicsRow(); renderResumeRow();
 }
 const todayLabel = () => new Date().toLocaleDateString(undefined,{month:'short',day:'numeric'});
@@ -1572,7 +1578,7 @@ function openCustomize(){
 /* ================= REPORT A PROBLEM =================
    Reports go to Supabase through submit_feedback() (see 2026-12-08-outlast-feedback-schema.sql).
    Signing in is not needed. Offline reports wait on the phone (FBQ) and go out later. */
-const APP_VER = '21.2';
+const APP_VER = '21.3';
 const FBQ = 'wod.feedback.queue';
 const FB_KINDS = [{id:'bug',label:"Something's broken"},{id:'complaint',label:'Complaint'},{id:'idea',label:'Suggestion'},{id:'unsafe',label:'Unsafe or painful'}];
 function deviceInfo(){
@@ -1817,12 +1823,14 @@ let courseFull=false;
 function renderHomeCourse(){
   const el=$('#homeCourse'); if(!el) return;
   const c=courseState(), p=coursePos(c.count), run=settings.runner||'woman';
+  const doneToday=doneDays().has(dayKey()), mins=effective(settings,todayReasons()).mins;
+  const seen=store.get('wod.courseSeen',c.count), hop=seen===c.count-1&&p.ui<UNITS.length&&p.done>0&&!reduceMotion();
   let map='', ry=CPOS[Math.min(p.done,CPOS.length-1)][1];
   if(p.ui<UNITS.length){
     const u=UNITS[p.ui], nu=UNITS[p.ui+1];
     for(let i=0;i<u.len;i++){
       const [x,y]=CPOS[i], n=p.start+i+1;
-      if(i<p.done) map+=`<span class="cm done" style="${cpx(x,y)}"></span>`;
+      if(i<p.done) map+=`<span class="cm done${hop&&i===p.done-1?' pop':''}" style="${cpx(x,y)}"></span>`;
       else if(i===p.done) continue;
       else if(i<=p.done+2) map+=`<span class="cm next" style="${cpx(x,y)}">${n}</span>`;
       else map+=`<span class="cm ring" style="${cpx(x,y)}"></span>`;
@@ -1833,8 +1841,11 @@ function renderHomeCourse(){
     for(let i=u.len+1;i<CPOS.length;i++) map+=`<span class="cm dim" style="${cpx(...CPOS[i])}"></span>`;
     if(nu&&u.len+3<CPOS.length){const [nx,ny]=CPOS[u.len+3];map+=`<span class="cm-pill soft" style="left:${(nx/3.9).toFixed(2)}%;top:calc(${(ny/6.93).toFixed(2)}% - 40px)">Next: ${esc(nu.name)}</span>`;}
     const [rx]=CPOS[p.done];
-    map+=`<span class="cm-shadow" style="${cpx(rx,ry)};margin-top:2px"></span><img class="cm-runner" src="images/progress/runner-${run}.png" alt="" style="${cpx(rx,ry)};margin-top:6px">`;
-    map+=`<button class="cm-tag" id="courseGo" data-x="${rx}" data-y="${ry}" style="left:0;top:0" aria-label="You are here. Start workout ${c.count+1}">${icon('i-play')}<span><b>Start workout ${c.count+1}</b><small>You are here</small></span></button>`;
+    const [hx,hy]=hop?CPOS[p.done-1]:[rx,ry];
+    map+=`<span class="cm-shadow" id="cmShadow" style="${cpx(hx,hy)};margin-top:2px"></span><img class="cm-runner" id="cmRunner" src="images/progress/runner-${run}.png" alt="" style="${cpx(hx,hy)};margin-top:6px">`;
+    map+=doneToday
+      ? `<button class="cm-tag rest" id="courseGo" data-x="${rx}" data-y="${ry}" style="left:0;top:0" aria-label="Done today. Go again">${icon('i-check')}<span><b>Done today!</b><small>Go again</small></span></button>`
+      : `<button class="cm-tag" id="courseGo" data-x="${rx}" data-y="${ry}" style="left:0;top:0" aria-label="You are here. Start a ${mins}-minute workout, workout ${c.count+1}">${icon('i-play')}<span><b>Start ${mins} min</b><small>Workout ${c.count+1}</small></span></button>`;
   } else {
     CPOS.forEach(([x,y])=>map+=`<span class="cm done" style="${cpx(x,y)}"></span>`);
     ry=346;
@@ -1847,8 +1858,12 @@ function renderHomeCourse(){
     ${p.ui>=UNITS.length?`<div class="c-done-card"><b>You finished all three units.</b> New blocks to pick from open in the next update. Your workouts still count.</div>`:''}${shelf}`;
   const view=el.querySelector('.cview'), mapEl=el.querySelector('.cmap');
   const go=$('#courseGo'); if(go) placeTag(go);
-  if(!courseFull){ const H=mapEl.clientHeight, V=view.clientHeight, y=ry/693*H; mapEl.style.transform=`translateY(${-Math.max(0,Math.min(H-V,y-V*0.55))}px)`; }
+  if(!courseFull){ const H=mapEl.clientHeight, V=view.clientHeight, y=ry/693*H; mapEl.style.transform=`translateY(${-Math.max(0,Math.min(H-V,y-V*0.42))}px)`; }
   if(go) go.onclick=()=>{buzz(10);current=generate(settings,todayReasons());showWod(current);};
+  if(hop){ const [rx2,ry2]=CPOS[p.done]; go&&(go.style.opacity='0');
+    setTimeout(()=>{['#cmRunner','#cmShadow'].forEach(q=>{const r=el.querySelector(q);if(r){r.classList.add('hopping');r.style.left=(rx2/3.9).toFixed(2)+'%';r.style.top=(ry2/6.93).toFixed(2)+'%';}});},450);
+    setTimeout(()=>{const g=$('#courseGo');if(g){g.style.transition='opacity .3s';g.style.opacity='1';}store.set('wod.courseSeen',c.count);},1300); }
+  else store.set('wod.courseSeen',c.count);
   el.querySelectorAll('.cm-tent').forEach(b=>b.onclick=()=>toast(b.getAttribute('aria-label')));
   $('#courseRunner').onclick=pickRunner;
   $('#courseFull').onclick=()=>{buzz(8);courseFull=!courseFull;renderHomeCourse();};
