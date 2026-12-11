@@ -580,9 +580,13 @@ dialog.intro[open]{animation:fade .3s}
 .cm.done.pop{animation:cmPop .5s 1.1s both}
 @keyframes cmPop{0%{transform:translate(-50%,-50%) scale(0)}70%{transform:translate(-50%,-50%) scale(1.4)}100%{transform:translate(-50%,-50%) scale(1)}}
 .cm-tag.rest{background:#fff;color:#24282C;border-bottom-color:#C9CDD1}.cm-tag.rest .ico{fill:none;stroke:var(--green)}.cm-tag.rest small{color:var(--red-ink);text-decoration:underline}
+.c-pickline{margin:8px 2px 0;font-size:var(--t-xs);color:var(--ink);line-height:1.35}
 .cm-road{position:absolute;transform:translate(-50%,-50%);height:32px;display:flex;align-items:center;gap:5px;padding:0 10px;border:2px solid #1F4E99;border-radius:999px;background:#fff;color:#1F4E99;font:700 14px var(--body);box-shadow:0 1px 4px rgba(23,25,27,.35);cursor:pointer}
 .cm-road .ico{width:15px;height:15px}
 .cm-road.off{border:2px dashed #fff;background:rgba(36,40,44,.6);color:#fff;font-weight:600;box-shadow:none}
+.cm-pass{position:absolute;box-sizing:border-box;z-index:3;height:32px;padding:0 12px;border:0;border-radius:999px;background:#fff;color:#24282C;font:600 14px var(--body);box-shadow:0 1px 4px rgba(23,25,27,.35);cursor:pointer}
+.cm-aid{display:flex;align-items:center;gap:8px;text-align:left}
+.cm-aid img{width:23px;height:44px;flex:none}
 .cm-tag.cm-pick{transform:translate(-50%,-50%);width:220px}
 .c-blocks{display:flex;flex-direction:column;gap:8px;margin:12px 0}
 .c-block{display:flex;gap:12px;align-items:center;text-align:left;background:var(--surface);border:2px solid var(--line);border-radius:14px;padding:8px;color:var(--ink);cursor:pointer}
@@ -1732,7 +1736,7 @@ function openCustomize(){
 /* ================= REPORT A PROBLEM =================
    Reports go to Supabase through submit_feedback() (see 2026-12-08-outlast-feedback-schema.sql).
    Signing in is not needed. Offline reports wait on the phone (FBQ) and go out later. */
-const APP_VER = '25';
+const APP_VER = '25.1';
 const FBQ = 'wod.feedback.queue';
 const FB_KINDS = [{id:'bug',label:"Something's broken"},{id:'complaint',label:'Complaint'},{id:'idea',label:'Suggestion'},{id:'unsafe',label:'Unsafe or painful'}];
 function deviceInfo(){
@@ -1950,10 +1954,10 @@ const U_END=UNITS.reduce((a,u)=>a+u.len,0), BLOCK_LEN=12;
 const BLOCKS=[
   {id:'lakas',name:'Lakas',focus:'Strength',desc:'Lifts and slow strength'},
   {id:'tibay',name:'Tibay',focus:'Stamina',desc:'Longer, steady cardio'},
-  {id:'liksi',name:'Liksi',focus:'Quickness',desc:'Quick intervals; sprints when your Sprint road is open'},
+  {id:'liksi',name:'Liksi',focus:'Quickness',desc:'Quick intervals, with hops where allowed'},
   {id:'tatag',name:'Tatag',focus:'Steadiness',desc:'Balance moves and tendon prep'},
   {id:'ahon',name:'Ahon',focus:'Climb',desc:'A tougher mix of everything'}];
-const CPOS=[[230,70],[290,72],[337,120],[250,170],[190,170],[130,170],[55,222],[110,278],[240,278],[340,342],[260,408],[190,408],[120,408],[55,460],[120,512],[200,512],[270,512],[337,572],[220,645]];
+const CPOS=[[230,70],[290,72],[330,121],[250,180],[190,180],[130,180],[60,228],[110,294],[240,294],[330,346],[260,408],[190,406],[120,406],[60,460],[120,525],[200,525],[272,525],[330,574],[220,637]]; // snapped to the painted road's centre line (v25.1)
 const LVORD={first:0,beginner:1,regular:2};
 function courseState(){
   let c=store.get(CKEY,null);
@@ -1991,6 +1995,8 @@ function courseAdd(w){
     c.medals.push({id:bl.id,unit:bl.id+c.block.num,label:medal.mlabel,at:Date.now()}); c.block=null;
   }
   if(w&&w.sprint){ c.sprint.n++; c.sprint.last=Date.now(); }
+  if(w&&w.road&&w.road!=='sprint') c.last[w.road]=Date.now();
+  c.prevRoad=!!(w&&(w.road||w.sprint));
   if(c.comeback){ c.comeback.left--; if(c.comeback.left<=0) c.comeback=null; }
   store.set(CKEY,c); return {count:c.count,medal};
 }
@@ -2032,6 +2038,19 @@ function roadList(c){
   }
   return roads;
 }
+/* Today's pick (v25.1): once in a while the Start button offers a weekly extra (Balance, Sprint or Tendon prep).
+   One tap on "Regular workout instead" goes back to a normal workout. Never twice in a row, never on a comeback route,
+   never in the first 3 workouts, and only for roads that are open for this person today. */
+const PICK_TEXT={balance:{n:'Balance workout',why:'a weekly extra to keep you steady on your feet'},
+  sprint:{n:'Sprint workout',why:'short, hard efforts with long rests, once a week'},
+  tendon:{n:'Tendon workout',why:'strong holds that build tendon strength'}};
+function roadPick(c){
+  if(c.comeback||c.prevRoad||c.count<3||c.pass===dayKey()) return null;
+  const open=new Set(roadList(c).filter(r=>r.state==='open').map(r=>r.id)), now=Date.now();
+  const lastOf=id=>id==='sprint'?(c.sprint.last||0):(c.last[id]||0);
+  const due=['balance','sprint','tendon'].filter(id=>open.has(id)&&now-lastOf(id)>=7*DAY);
+  return due.length?due.reduce((b,id)=>lastOf(id)<lastOf(b)?id:b,due[0]):null;
+}
 /* Sprint road workout: short all-out efforts with long easy recoveries (spec section 9) */
 const SPRINT_STAGES={1:[4,20],2:[5,20],3:[6,30],4:[6,30]};
 const RUN_SPRINT={id:'running-sprint',name:'Running Sprint',gym:'Sprint',pattern:'cardio',easier:'Fast uphill walk instead',
@@ -2051,12 +2070,12 @@ function sprintWorkout(stage){
   const mMin=Math.round((n*W+(n-1)*Rs)/60);
   const segments=[
     ...warm.map((t,i)=>({kind:'warm',secs:30,id:t.id,pattern:'stretch',title:t.name,sub:`Warm-up ${i+1} of ${warm.length}`,how:t.how})),
-    {kind:'ready',secs:10,title:'Get ready',sub:`Sprint road, stage ${stage}`},
+    {kind:'ready',secs:10,title:'Get ready',sub:`Sprint workout, stage ${stage}`},
     ...segs,
     ...cool.map((t,i)=>({kind:'cool',secs:30,id:t.id,pattern:'stretch',title:t.name,sub:`Cool-down ${i+1} of ${cool.length}`,how:t.how})),
   ];
   return {id:uid(),created:Date.now(),settings:{...s,equip:[...s.equip],mins:mMin+6},reasons:[...reasons],fmt:'intervals',fmtGym:'Sprints',
-    title:`Sprint road: stage ${stage}`,short:`${n} all-out efforts of ${W} seconds, ${Rs/60} minutes easy between.`,
+    title:`Sprint workout: stage ${stage}`,short:`${n} all-out efforts of ${W} seconds, ${Rs/60} minutes easy between.`,
     desc:`Warm up well. Then go all-out for ${W} seconds, ${n} times, with ${Rs/60} minutes of easy walking or pedalling in between. Stop if you feel chest pain, dizziness or sharp pain.`,
     items:[it],warm,cool,w:4,c:2,m:mMin,p:0,prep:[],segments,cheer:pick(CHEERS),str:null,sprint:{stage}};
 }
@@ -2071,13 +2090,13 @@ function courseBase(c,road){
     const id=c.block.id;
     if(id==='lakas') s.focus='strength';
     else if(id==='tibay'){ s.focus='mixed'; s.format='rounds'; }
-    else if(id==='liksi'){ s.focus='mixed'; s.format='intervals'; }
+    else if(id==='liksi'){ s.focus='mixed'; s.format='intervals'; s.tilt='springy'; }
     else if(id==='tatag'){ s.focus='mixed'; s.tendon=true; s.tilt='tatag'; }
     else if(id==='ahon'){ s.focus='mixed'; s.format='amrap'; }
   }
   return s;
 }
-const ROAD_TITLE={balance:'Balance road',tendon:'Tendon road',springy:'Springy road'};
+const ROAD_TITLE={balance:'Balance workout',tendon:'Tendon workout',springy:'Springy workout'};
 function startCourse(road){
   const c=courseState(); buzz(10);
   if(road==='sprint'){ current=sprintWorkout(sprintInfo(c).stage); }
@@ -2257,10 +2276,11 @@ function renderHomeCourse(){
   const ld=lastDone();
   if(c.count>0&&ld&&Date.now()-ld>=21*DAY&&!c.comeback&&c.comebackFor!==ld){ c.comeback={left:3}; c.comebackFor=ld; store.set(CKEY,c); }
   const doneToday=doneDays().has(dayKey()), mins=effective(courseBase(c),todayReasons()).mins;
+  const rp=doneToday?null:roadPick(c);
   // the current leg: a unit, a block, or waiting for a block pick
   let leg=null;
-  if(p.ui<UNITS.length){ const u=UNITS[p.ui], nu=UNITS[p.ui+1]; leg={len:u.len,done:p.done,start:p.start,mlabel:u.mlabel,chip:`<b>${esc(u.name)}</b>, ${p.done} of ${u.len}`,next:nu?nu.name:'Blocks'}; }
-  else if(c.block){ const b=blockOf(c.block.id), d=c.count-c.block.start; leg={len:BLOCK_LEN,done:d,start:c.block.start,mlabel:`${b.name} ${c.block.num} medal`,chip:`<b>${b.name} ${c.block.num}</b>: ${esc(b.focus)}, ${d} of ${BLOCK_LEN}`,next:'Your pick'}; }
+  if(p.ui<UNITS.length){ const u=UNITS[p.ui], nu=UNITS[p.ui+1]; leg={len:u.len,done:p.done,start:p.start,mlabel:u.mlabel,medal:u.medal,chip:`<b>${esc(u.name)}</b>, ${p.done} of ${u.len}`,next:nu?nu.name:'Blocks'}; }
+  else if(c.block){ const b=blockOf(c.block.id), d=c.count-c.block.start; leg={len:BLOCK_LEN,done:d,start:c.block.start,mlabel:`${b.name} ${c.block.num} medal`,medal:b.id,chip:`<b>${b.name} ${c.block.num}</b>: ${esc(b.focus)}, ${d} of ${BLOCK_LEN}`,next:'Your pick'}; }
   if(c.comeback&&leg) leg.chip=`<b>Comeback route</b>, ${3-c.comeback.left} of 3. ${leg.chip}`;
   const seen=store.get('wod.courseSeen',c.count), hop=leg&&seen===c.count-1&&leg.done>0&&!reduceMotion();
   let map='', ry=346, rx=195;
@@ -2277,40 +2297,35 @@ function renderHomeCourse(){
     }
     const [ax,ay]=CPOS[leg.len], left=leg.len-leg.done;
     map+=`<button class="cm-tent" style="${cpx(ax,ay)}" aria-label="Aid station: ${esc(leg.mlabel)}, ${left} workouts away"><img src="images/progress/aid-station.png" alt=""></button>`;
-    map+=`<span class="cm-pill" style="left:${(ax/3.9).toFixed(2)}%;top:calc(${(ay/6.93).toFixed(2)}% + 26px)"><b>${esc(leg.mlabel)}</b><br>${left} workout${left===1?'':'s'} away</span>`;
+    map+=`<span class="cm-pill cm-aid" data-x="${ax}" data-y="${ay}" style="left:${(ax/3.9).toFixed(2)}%;top:calc(${(ay/6.93).toFixed(2)}% + 26px)"><img src="images/progress/medal-${leg.medal}.png" alt=""><span><b>${esc(leg.mlabel)}</b><br>${left} workout${left===1?'':'s'} away</span></span>`;
     for(let i=leg.len+1;i<CPOS.length;i++) map+=`<span class="cm dim" style="${cpx(...CPOS[i])}"></span>`;
-    if(leg.len+3<CPOS.length){const [nx,ny]=CPOS[leg.len+3];map+=`<span class="cm-pill soft" style="left:${(nx/3.9).toFixed(2)}%;top:calc(${(ny/6.93).toFixed(2)}% - 40px)">Next: ${esc(leg.next)}</span>`;}
     [rx,ry]=CPOS[leg.done];
     const [hx,hy]=hop?CPOS[leg.done-1]:[rx,ry];
     map+=`<span class="cm-shadow" id="cmShadow" style="${cpx(hx,hy)};margin-top:2px"></span><img class="cm-runner" id="cmRunner" src="images/progress/runner-${run}.png" alt="" style="${cpx(hx,hy)};margin-top:6px">`;
+    const passPill=rp?`<button class="cm-pass" id="coursePass" style="left:0;top:0">Regular workout instead</button>`:'';
     map+=doneToday
       ? `<button class="cm-tag rest" id="courseGo" data-x="${rx}" data-y="${ry}" style="left:0;top:0" aria-label="Done today. Go again">${icon('i-check')}<span><b>Done today!</b><small>Go again</small></span></button>`
-      : `<button class="cm-tag" id="courseGo" data-x="${rx}" data-y="${ry}" style="left:0;top:0" aria-label="You are here. Start a ${mins}-minute workout, workout ${c.count+1}">${icon('i-play')}<span><b>Start ${mins} min</b><small>${c.comeback?'Comeback workout':'Workout '+(c.count+1)}</small></span></button>`;
+      : `<button class="cm-tag" id="courseGo" data-x="${rx}" data-y="${ry}" style="left:0;top:0" aria-label="You are here. Start a ${mins}-minute ${rp?PICK_TEXT[rp].n.toLowerCase():'workout'}, workout ${c.count+1}">${icon('i-play')}<span><b>Start ${mins} min</b><small>${c.comeback?'Comeback workout':rp?PICK_TEXT[rp].n:'Workout '+(c.count+1)}</small></span></button>`+passPill;
   } else {
     CPOS.forEach(([x,y])=>map+=`<span class="cm dim" style="${cpx(x,y)}"></span>`);
     ry=405;
     map+=`<button class="cm-tag cm-pick" id="coursePick" style="${cpx(195,405)}">${icon('i-play')}<span><b>Pick your next block</b><small>Then start workout ${c.count+1}</small></span></button>`;
   }
-  // side-road signs
-  roadList(c).forEach(r=>{
-    const [sx,sy]=r.xy;
-    if(r.state==='open') map+=`<button class="cm-road" data-road="${r.id}" style="${cpx(sx,sy)}" aria-label="${esc(r.why)}">${icon(r.icon)}${esc(r.name)}</button>`;
-    else map+=`<button class="cm-road off" data-why="${esc(r.why)}" style="${cpx(sx,sy)}" aria-label="${esc(r.name)} road. ${esc(r.why)}">${icon(r.state==='doctor'?'i-shield':r.state==='locked'?'i-lock':'i-clock')}${r.state==='locked'?'':esc(r.name)}</button>`;
-  });
   const chip=leg?leg.chip:'<b>All three units done</b>. Pick a block to keep going';
   const shelf=c.medals.length?`<div class="c-shelf" aria-label="Finished: ${c.medals.length} medals"><b>Finished</b>${c.medals.slice().reverse().map(m=>`<img src="images/progress/medal-${m.id}.png" alt="">`).join('')}</div>`:'';
   el.innerHTML=`<div class="cview${courseFull?' full':''}"><div class="cmap" role="img" aria-label="Your course map">${map}</div></div>
+    ${rp?`<div class="c-pickline">Today's pick: <b>${PICK_TEXT[rp].n}</b>, ${PICK_TEXT[rp].why}.</div>`:''}
     <div class="c-bar"><span>${chip}</span><span><button class="link" id="courseFull">${courseFull?'Show less':'See whole course'}</button> <button class="link" id="courseRunner">Change runner</button>${recapStore().list.length?' <button class="link" id="courseRecaps">Recaps</button>':''}</span></div>${shelf}`;
   const view=el.querySelector('.cview'), mapEl=el.querySelector('.cmap');
-  const go=$('#courseGo'); if(go) placeTag(go);
+  el.querySelectorAll('.cm-aid').forEach(placeAid);
+  const go=$('#courseGo'); if(go) placeTag(go,rp?38:0);
   if(!courseFull){ const H=mapEl.clientHeight, V=view.clientHeight, y=ry/693*H; mapEl.style.transform=`translateY(${-Math.max(0,Math.min(H-V,y-V*0.42))}px)`; }
-  const g=$('#courseGo'); if(g) g.onclick=()=>startCourse(null);
+  const g=$('#courseGo'); if(g) g.onclick=()=>startCourse(rp);
+  const ps=$('#coursePass'); if(ps) ps.onclick=()=>{buzz(8);const c2=courseState();c2.pass=dayKey();store.set(CKEY,c2);renderHomeCourse();};
   const pk=$('#coursePick'); if(pk) pk.onclick=()=>{buzz(8);openBlockPicker();};
-  el.querySelectorAll('[data-road]').forEach(b=>b.onclick=()=>startCourse(b.dataset.road));
-  el.querySelectorAll('[data-why]').forEach(b=>b.onclick=()=>toast(b.dataset.why));
-  if(hop){ const [rx2,ry2]=CPOS[leg.done]; if(g) g.style.opacity='0';
+  if(hop){ const [rx2,ry2]=CPOS[leg.done]; if(g) g.style.opacity='0'; const pp0=$('#coursePass'); if(pp0) pp0.style.opacity='0';
     setTimeout(()=>{['#cmRunner','#cmShadow'].forEach(q=>{const r=el.querySelector(q);if(r){r.classList.add('hopping');r.style.left=(rx2/3.9).toFixed(2)+'%';r.style.top=(ry2/6.93).toFixed(2)+'%';}});},450);
-    setTimeout(()=>{const t=$('#courseGo');if(t){t.style.transition='opacity .3s';t.style.opacity='1';}store.set('wod.courseSeen',c.count);},1300); }
+    setTimeout(()=>{const t=$('#courseGo');if(t){t.style.transition='opacity .3s';t.style.opacity='1';} const pp1=$('#coursePass'); if(pp1){pp1.style.transition='opacity .3s';pp1.style.opacity='1';}store.set('wod.courseSeen',c.count);},1300); }
   else store.set('wod.courseSeen',c.count);
   el.querySelectorAll('.cm-tent').forEach(b=>b.onclick=()=>toast(b.getAttribute('aria-label')));
   $('#courseRunner').onclick=pickRunner;
@@ -2318,19 +2333,31 @@ function renderHomeCourse(){
   el.querySelectorAll('[data-recap]').forEach(b=>b.onclick=()=>{const r=recapStore().list.find(x=>x.kind==='m'&&x.m===+b.dataset.recap);if(r)openRecap(r);});
   $('#courseFull').onclick=()=>{buzz(8);courseFull=!courseFull;renderHomeCourse();};
 }
+/* Put the tent label below the tent, or above it when a flag or marker is in the way. */
+function placeAid(p){
+  const m=p.parentNode, W=m.clientWidth, H=m.clientHeight, x=+p.dataset.x/390*W, y=+p.dataset.y/693*H, pw=p.offsetWidth, ph=p.offsetHeight;
+  const mr=m.getBoundingClientRect(), sc=mr.height/H||1;
+  const boxes=[...m.querySelectorAll('.cm-flag,.cm.next')].map(b=>{const r=b.getBoundingClientRect();return [(r.left-mr.left)/sc,(r.top-mr.top)/sc,(r.right-mr.left)/sc,(r.bottom-mr.top)/sc];});
+  const cx=Math.min(Math.max(pw/2+6,x),W-pw/2-6), l=cx-pw/2;
+  const hit=t=>boxes.reduce((n,[a,b,c,d])=>n+Math.max(0,Math.min(l+pw,c+4)-Math.max(l,a-4))*Math.max(0,Math.min(t+ph,d+4)-Math.max(t,b-4)),0);
+  const cand=[y+26,y-0.7*67-ph-4].filter(t=>t>=6&&t+ph<=H-6);
+  const top=cand.find(t=>hit(t)===0)??cand.sort((a,b)=>hit(a)-hit(b))[0]??y+26;
+  p.style.left=cx+'px'; p.style.top=top+'px';
+}
 /* Put the Start tag beside the runner where it fits; otherwise above it (below it near the top edge). */
-function placeTag(t){
-  const m=t.parentNode, W=m.clientWidth, H=m.clientHeight, x=+t.dataset.x/390*W, y=+t.dataset.y/693*H, tw=t.offsetWidth||176, th=t.offsetHeight||48;
+function placeTag(t,extra=0){
+  const m=t.parentNode, W=m.clientWidth, H=m.clientHeight, x=+t.dataset.x/390*W, y=+t.dataset.y/693*H, tw=t.offsetWidth||176, th=(t.offsetHeight||48)+extra;
   // try beside (right, left), then above, then below; skip spots that hit a road sign or flag, or leave the map
   const mr=m.getBoundingClientRect(), sc=mr.height/H||1;
-  const boxes=[...m.querySelectorAll('.cm-road,.cm-flag,.cm.next,.cm-pill')].map(b=>{const r=b.getBoundingClientRect();return [(r.left-mr.left)/sc,(r.top-mr.top)/sc,(r.right-mr.left)/sc,(r.bottom-mr.top)/sc];});
+  const boxes=[...m.querySelectorAll('.cm-road,.cm-flag,.cm.next,.cm-pill,.cm-tent')].map(b=>{const r=b.getBoundingClientRect();return [(r.left-mr.left)/sc,(r.top-mr.top)/sc,(r.right-mr.left)/sc,(r.bottom-mr.top)/sc];});
   const cx=Math.min(Math.max(6,x-tw/2),W-tw-6);
-  const cand=[[x+22,y-th-14],[x-22-tw,y-th-14],[x+22,y+14],[x-22-tw,y+14],[cx,y-64-th-6],[cx,y+30]];
+  const cand=[[x+22,y-th-14],[x-22-tw,y-th-14],[x+22,y+14],[x-22-tw,y+14],[cx,y-64-th-6],[cx,y+30],[cx-24,y+30],[cx+24,y+30],[cx-48,y+30],[cx+48,y+30],[cx-24,y-64-th-6],[cx+24,y-64-th-6],[cx-48,y-64-th-6],[cx+48,y-64-th-6]];
   const inside=([l,tp])=>l>=6&&l+tw<=W-6&&tp>=6&&tp+th<=H-6;
   const hit=([l,tp])=>boxes.reduce((n,[a,b,c,d])=>n+Math.max(0,Math.min(l+tw,c+4)-Math.max(l,a-4))*Math.max(0,Math.min(tp+th,d+4)-Math.max(tp,b-4)),0);
   const ok=cand.filter(inside);
   let pos=ok.find(c=>hit(c)===0) || ok.sort((p,q)=>hit(p)-hit(q))[0] || [cx,Math.max(6,y-64-th-6)];
   t.style.left=pos[0]+'px'; t.style.top=pos[1]+'px';
+  const ps=m.querySelector('#coursePass'); if(ps){ ps.style.width=tw+'px'; ps.style.left=pos[0]+'px'; ps.style.top=(pos[1]+th-extra+6)+'px'; }
 }
 function pickRunner(){
   const cur=settings.runner||'woman';
