@@ -1176,7 +1176,10 @@ const MAX_FREEZES=2, PARTIAL_SECS=180;
 function dayKey(d=new Date()){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
 function addDays(d,n){const x=new Date(d);x.setDate(x.getDate()+n);return x;}
 function streakState(){return Object.assign({freezes:0,frozen:[],awarded:[]},store.get(KEY.streak,{}));}
-function doneDays(){return new Set(store.get(KEY.hist,[]).map(e=>dayKey(new Date(e.done))));}
+function doneDays(){return new Set([...store.get(KEY.hist,[]).map(e=>dayKey(new Date(e.done))),...restoredDays()]);}
+/* days rebuilt from the leaderboard record after a reinstall (see PROGRESS RESTORE AND BACKUP); same day format as dayKey() */
+function restoredDays(){const r=store.get('wod.restored',[]);return Array.isArray(r)?r:[];}
+const restoredTimes=()=>restoredDays().map(d=>Date.parse(d+'T12:00:00')).filter(t=>t>0);
 function coveredDays(st){const s=doneDays();st.frozen.forEach(k=>s.add(k));return s;}
 function applyFreezes(){
   const st=streakState(), set=coveredDays(st), today=new Date();
@@ -1312,7 +1315,7 @@ const DAY=864e5;
 const lvlKey = l => l==='returning'?'regular':(l||'first');
 const histAll = () => store.get(KEY.hist,[]);
 const finishedSince = days => {const t=Date.now()-days*DAY;return histAll().filter(e=>e.done>=t&&!e.partial);};
-function weeksActive(){const h=histAll();if(!h.length)return 0;return Math.floor((Date.now()-Math.min(...h.map(e=>e.done)))/(7*DAY));}
+function weeksActive(){const t=[...histAll().map(e=>e.done),...restoredTimes()];if(!t.length)return 0;return Math.floor((Date.now()-Math.min(...t))/(7*DAY));}
 const atLevel = (level,days=28) => finishedSince(days).filter(e=>lvlKey(e.wod&&e.wod.settings&&e.wod.settings.level)===lvlKey(level)).length;
 /* A2 progression: +10% after 8 finished workouts at this level in 4 weeks, +20% after 16 (capped in dose()) */
 const progFactor = level => { const n=atLevel(level); return n>=16?1.2:n>=8?1.1:1; };
@@ -1692,7 +1695,7 @@ function openCustomize(){
 /* ================= REPORT A PROBLEM =================
    Reports go to Supabase through submit_feedback() (see 2026-12-08-outlast-feedback-schema.sql).
    Signing in is not needed. Offline reports wait on the phone (FBQ) and go out later. */
-const APP_VER = '24';
+const APP_VER = '24.1';
 const FBQ = 'wod.feedback.queue';
 const FB_KINDS = [{id:'bug',label:"Something's broken"},{id:'complaint',label:'Complaint'},{id:'idea',label:'Suggestion'},{id:'unsafe',label:'Unsafe or painful'}];
 function deviceInfo(){
@@ -1881,7 +1884,7 @@ function renderHist(){
     h.map(e=>{const d=new Date(e.done);return `<div class="item">
       <div class="date"><b>${d.getDate()}</b><small>${d.toLocaleDateString(undefined,{month:'short'})}</small></div>
       <div class="item-main"><b>${esc(String(e.wod.title).replace(/ · .*$/,''))}</b><small>${e.wod.settings.mins} min${e.partial?', stopped early':''}${e.rounds?`, ${e.rounds} round${e.rounds===1?'':'s'}`:''}</small></div>
-      <button class="icon-btn press" data-redo="${e.id}" aria-label="Do again">${icon('i-repeat')}</button>
+      ${e.wod.pruned?'':`<button class="icon-btn press" data-redo="${e.id}" aria-label="Do again">${icon('i-repeat')}</button>`}
       <button class="icon-btn press" data-del="${e.id}" aria-label="Delete">${icon('i-trash')}</button></div>`;}).join('')
     : emptyState('medal','Your medals show up here. The first one is waiting. Kaya mo \'yan!'));
   bindEmpty(el);
@@ -1961,8 +1964,8 @@ function courseMedalBadge(u){
 const cpx=(x,y)=>`left:${(x/3.9).toFixed(2)}%;top:${(y/6.93).toFixed(2)}%`;
 
 /* ===== Side roads (spec section 2 and 9) ===== */
-const firstDone = () => { const h=histAll(); return h.length?Math.min(...h.map(e=>e.done)):null; };
-const lastDone = () => { const h=histAll(); return h.length?Math.max(...h.map(e=>e.done)):null; };
+const firstDone = () => { const t=[...histAll().map(e=>e.done),...restoredTimes()]; return t.length?Math.min(...t):null; };
+const lastDone = () => { const t=[...histAll().map(e=>e.done),...restoredTimes()]; return t.length?Math.max(...t):null; };
 const screenBlocked = () => { const sc=screenState(); return !!(sc&&(sc.mode==='clear'||sc.mode==='moderate')&&!sc.cleared); };
 function sprintInfo(c){
   const s=effective(settings,todayReasons()), R=new Set(todayReasons());
@@ -2654,6 +2657,7 @@ const LB = {
       this.user=data&&data.session?data.session.user:null;
       if(this.user){ await this.loadProfile(); if(this.profile){ await this.flush(); await this.loadGroups(); await this.pendingJoin(); } }
       this.state='ready'; this.err='';
+      if(this.user) setTimeout(()=>{ try{ BK.afterLogin().catch(()=>{}); }catch(e){} },0);   // restore after a reinstall; keep the backup current
     }catch(e){ this.state='error'; this.err='offline'; }
   },
   async loadProfile(){
@@ -2690,7 +2694,7 @@ const LB = {
         }catch(e){ toast('Sign-in failed. Try again.'); renderRank(); } } });
     return google.accounts.id;
   },
-  async signOut(){ const sb=await this.client(); await sb.auth.signOut(); clearRanks(); this.user=null; this.profile=null; this.groups=[]; this.scope='public'; store.set(LBSCOPE,'public'); },
+  async signOut(){ const sb=await this.client(); await sb.auth.signOut(); clearRanks(); this.user=null; this.profile=null; this.groups=[]; this.scope='public'; store.set(LBSCOPE,'public'); store.set(BK_ON,false); store.set(BK_SESS,0); store.set(BK_DECL,-1); },
   async deleteAccount(){ const sb=await this.client(); const {error}=await sb.rpc('delete_my_account'); if(error) throw error; await this.signOut(); },
   /* finished workouts wait here until they reach the server (works offline) */
   queue(entry){ if(!this.on())return; const q=store.get(LBQ,[]); q.push(entry); store.set(LBQ,q.slice(-60)); },
@@ -2715,6 +2719,148 @@ const LB = {
   async pendingJoin(){ const c=store.get(LBJOIN,null); if(!c)return; store.set(LBJOIN,null);
     try{ const g=await this.join(c); this.scope=g.id; store.set(LBSCOPE,g.id); toast(`Joined ${g.name}`);}catch(e){ toast('That invite code did not work'); } },
 };
+/* ================= PROGRESS RESTORE AND BACKUP (version 22.1) =================
+   After a reinstall the phone has no progress (it lives in this browser's storage). Two ways back, both only after sign-in:
+   1) Restore from the workout lines the leaderboard already holds: course position, medals and streak.
+   2) Optional backup (OFF until the user switches it on): a JSON copy of progress in the user's own row (table user_state).
+   Never backed up: health-check answers, "feels easier" answers, age group. Stays out of every share card. */
+const BK_ON='wod.bk.on', BK_SESS='wod.bk.sess', BK_DECL='wod.bk.declined', BK_NUDGE='wod.bk.nudge', BK_DAYS='wod.restored';
+const BK_SYNC=new Set([KEY.settings,KEY.saved,KEY.hist,KEY.streak,KEY.intro,CKEY,'wod.basics','wod.recaps',BK_DAYS]);
+/* Left out on purpose: wod.lifts (weights, phone only per the spec), the "feels easier" answers inside wod.recaps, and the health check. */
+const BK_MAX=450000;   // characters; the server accepts up to 600000 bytes
+const BK = {
+  hold:false, timer:null, dirty:false, avail:true, sig:null, pending:null,
+  on(){ return store.get(BK_ON,false)===true; },
+  count(){ const c=store.get(CKEY,null); return Math.max(c&&typeof c.count==='number'?c.count:0, histAll().length); },
+  empty(){ return this.count()===0; },
+  /* what goes into the backup; old history entries keep a summary only, to stay small */
+  snapshot(){
+    const data={};
+    for(const k of BK_SYNC){ const raw=localStorage.getItem(k); if(raw===null) continue; try{ data[k]=JSON.parse(raw); }catch(e){} }
+    if(data[KEY.settings]){ const s={...data[KEY.settings]}; delete s.age; data[KEY.settings]=s; }
+    if(data['wod.recaps']&&typeof data['wod.recaps']==='object') data['wod.recaps']={...data['wod.recaps'],checkins:{}};   // check-in answers never leave the phone
+    const hist=store.get(KEY.hist,[]);
+    let full=40, cap=500;
+    const slim=e=>{ const w=e.wod||{}, ws=w.settings||{}; return {...e,wod:{title:w.title,fmt:w.fmt,settings:{mins:ws.mins,level:ws.level},items:[],pruned:true}}; };
+    const make=()=>{ data[KEY.hist]=hist.slice(0,cap).map((e,i)=>i<full?e:slim(e)); return {v:1,ver:APP_VER,at:Date.now(),data}; };
+    let p=make();
+    while(JSON.stringify(p).length>BK_MAX&&full>0){ full=full>10?10:0; p=make(); }
+    while(JSON.stringify(p).length>BK_MAX&&cap>50){ cap=Math.floor(cap/2); p=make(); }
+    if(JSON.stringify(p).length>BK_MAX){ delete data[KEY.saved]; p=make(); }
+    return p;
+  },
+  queue(){ if(this.hold||!this.on()||!LB.user) return; clearTimeout(this.timer); this.timer=setTimeout(()=>this.push(),5000); },
+  async push(){
+    if(this.hold||!this.on()||!LB.user) return false;
+    clearTimeout(this.timer); this.timer=null;
+    try{
+      const snap=this.snapshot(), sig=JSON.stringify(snap.data);
+      if(sig===this.sig){ this.dirty=false; return true; }
+      const sb=await LB.client(); const {error}=await sb.rpc('save_state',{p_state:snap,p_ver:APP_VER});
+      if(error) throw error;
+      this.sig=sig; this.dirty=false; return true;
+    }catch(e){ this.dirty=true; return false; }
+  },
+  async enable(){ store.set(BK_ON,true); const ok=await this.push(); if(!ok) store.set(BK_ON,false); return ok; },
+  async disable(){
+    try{ const sb=await LB.client(); const {error}=await sb.rpc('delete_my_state'); if(error) throw error; }catch(e){ return false; }
+    clearTimeout(this.timer); this.timer=null; this.sig=null; store.set(BK_ON,false); return true;
+  },
+  /* runs after every sign-in or app start while signed in */
+  async afterLogin(){
+    if(!LB.user||this.hold) return;
+    this.hold=true; let waiting=false;
+    try{
+      const sb=await LB.client(); let server=null;
+      try{ const {data,error}=await sb.rpc('load_state'); this.avail=!error; if(!error&&data&&data.length) server=data[0]; }catch(e){ this.avail=false; }
+      const mine=this.count();
+      if(server&&server.state&&server.state.data){
+        const sc=Math.max(0,+((server.state.data[CKEY]||{}).count)||0);
+        if(this.empty()){ this.restoreBackup(server.state); waiting=true; return; }
+        if(sc>mine&&store.get(BK_DECL,-1)!==sc){ waiting=true; this.offer({source:'backup',n:sc,mine,state:server.state}); return; }
+        if(!this.on()) store.set(BK_ON,true);        // this account already has a backup: keep it current
+      }else{
+        const rows=await this.sessionRows();
+        if(rows&&rows.length){
+          const target=this.restoreCount(rows.length);
+          if(this.empty()){ this.applySessions(rows); waiting=true; return; }
+          if(target>mine&&rows.length>store.get(BK_SESS,0)){ waiting=true; this.offer({source:'sessions',n:rows.length,mine,rows}); return; }
+        }
+      }
+    }catch(e){}
+    finally{ if(!waiting){ this.hold=false; if(this.on()) this.push(); } }
+  },
+  async sessionRows(){
+    try{
+      const sb=await LB.client(); let all=[];
+      for(let p=0;p<5;p++){
+        const {data,error}=await sb.from('sessions').select('day').order('day',{ascending:true}).range(p*1000,p*1000+999);
+        if(error) return null; all=all.concat(data||[]); if(!data||data.length<1000) break;
+      }
+      return all;
+    }catch(e){ return null; }
+  },
+  /* past First steps, Beginner and Regular the block you were in is unknown: land on the last finished block, so you pick the next one */
+  restoreCount(n){ return n<=U_END ? n : U_END+Math.floor((n-U_END)/BLOCK_LEN)*BLOCK_LEN; },
+  applySessions(rows){
+    const n=this.restoreCount(rows.length);
+    const days=[...new Set(rows.map(r=>String(r.day).slice(0,10)).filter(d=>/^\d{4}-\d{2}-\d{2}$/.test(d)))].sort();
+    const old=store.get(CKEY,null)||{};
+    const c={v:1,count:n,since:Date.parse((days[0]||'')+'T12:00:00')||Date.now(),medals:[],blocks:old.blocks||{},last:old.last||{},block:null,
+      sprint:old.sprint||{n:0,last:0},comeback:null,restored:true};
+    let s=0; for(const u of UNITS){ if(n>=s+u.len) c.medals.push({id:u.medal,unit:u.id,at:Date.now()}); s+=u.len; }
+    const want=UNITS[Math.min(coursePos(n).ui,UNITS.length-1)].id;
+    const st=store.get(KEY.settings,{}); const cur=lvlKey(st.level||settings.level);
+    if(LVORD[cur]<LVORD[want]){ st.level=want; localStorage.setItem(KEY.settings,JSON.stringify(Object.assign({},settings,st))); }
+    localStorage.setItem(CKEY,JSON.stringify(c));
+    localStorage.setItem(BK_DAYS,JSON.stringify(days.slice(-400)));
+    localStorage.setItem(BK_SESS,String(rows.length));
+    localStorage.setItem(KEY.intro,'true');
+    this.reload('Welcome back! Your course and streak are restored.');
+  },
+  restoreBackup(state){
+    const d=(state&&state.data)||{}, cur=store.get(KEY.settings,{});
+    for(const k of Object.keys(d)){
+      if(!BK_SYNC.has(k)) continue; let v=d[k];
+      if([KEY.saved,KEY.hist,BK_DAYS].includes(k)&&!Array.isArray(v)) continue;
+      if(k===CKEY&&!(v&&typeof v.count==='number')) continue;
+      if(k===KEY.settings){ if(!v||typeof v!=='object') continue; v={...v}; delete v.age; if(cur.age!==undefined) v.age=cur.age; }
+      if(k==='wod.recaps'){ if(!v||typeof v!=='object'||!Array.isArray(v.list)) continue; v={...v,checkins:(store.get('wod.recaps',{}).checkins)||{}}; }
+      localStorage.setItem(k,JSON.stringify(v));
+    }
+    localStorage.setItem(BK_ON,'true'); localStorage.setItem(BK_DECL,'-1');
+    this.reload('Welcome back! Your progress is restored.');
+  },
+  reload(msg){ try{ sessionStorage.setItem('wod.bk.msg',msg); }catch(e){} location.reload(); },
+  offer(o){
+    this.pending=o;
+    if($('#intro').open){ const w=()=>{ $('#intro').removeEventListener('close',w); setTimeout(()=>this.offer(o),300); }; $('#intro').addEventListener('close',w); return; }   // wait for the walkthrough / health check
+    const line=o.source==='backup'
+      ? `Your backup has <b>${o.n}</b> workout${o.n===1?'':'s'} on the course. This phone shows ${o.mine}.`
+      : `Your account has <b>${o.n}</b> finished workout${o.n===1?'':'s'} recorded. This phone shows ${o.mine} on the course.`;
+    const note=o.source==='backup'?'Restoring replaces what is on this phone, except your health-check answers.'
+      :'This brings back your course position and streak. Settings, Saved workouts and History details are not kept on the server.';
+    openSheet(`<h2>Restore your progress?</h2><p class="w-line">${line}</p><p class="fine-print">${note}</p>
+      <button class="btn primary" id="bkYes">Restore my progress</button>
+      <button class="btn" id="bkNo">Keep what is on this phone</button>`, b=>{
+        b.querySelector('#bkYes').onclick=()=>{ this.pending=null; if(o.source==='backup') this.restoreBackup(o.state); else this.applySessions(o.rows); };
+        b.querySelector('#bkNo').onclick=()=>{ this.keep(o,true); closeSheet(); };
+      });
+    const onClose=()=>{ $('#sheet').removeEventListener('close',onClose); if(this.pending===o) this.keep(o,false); };
+    $('#sheet').addEventListener('close',onClose);
+  },
+  keep(o,remember){
+    this.pending=null;
+    if(remember){ if(o.source==='backup') store.set(BK_DECL,o.n); else store.set(BK_SESS,o.n); }
+    this.hold=false; if(this.on()) this.push();
+  },
+};
+(function(){
+  const set=store.set; store.set=function(k,v){ set.call(store,k,v); if(BK_SYNC.has(k)) BK.queue(); };
+  document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='hidden'&&BK.timer) BK.push(); });
+  window.addEventListener('online',()=>{ if(BK.dirty) BK.push(); });
+  try{ const m=sessionStorage.getItem('wod.bk.msg'); if(m){ sessionStorage.removeItem('wod.bk.msg'); setTimeout(()=>toast(m),900); } }catch(e){}
+})();
 const scopeName = () => LB.scope==='public' ? 'Worldwide' : ((LB.groups.find(g=>g.id===LB.scope)||{}).name||'Group');
 const inviteText = g => `Join my Outlast group "${g.name}". Code: ${g.code}\n${location.origin+location.pathname}?join=${g.code}`;
 async function shareInvite(g){
@@ -2837,9 +2983,15 @@ function openAccount(){
   openSheet(`<h2>Your leaderboard account</h2>
     <div class="opt-group"><h3>Nickname</h3><div class="inline"><input class="field" id="nk" maxlength="20" value="${esc(LB.profile.nickname)}" aria-label="Nickname"><button class="btn" id="nkS">Save</button></div></div>
     <div class="switch-row"><div><b>Show me on the Worldwide board</b><small>Groups always see you.</small></div><button class="switch" id="pub" role="switch" aria-checked="${LB.profile.is_public}" aria-label="Show me on the Worldwide board"></button></div>
+    ${BK.avail===false?'':`<div class="switch-row"><div><b>Back up my progress</b><small>Saves your course, streak, settings, Saved workouts and History to your account, so a new phone or a reinstall picks up where you left off. Never your health-check answers. <a href="privacy.html" target="_blank" rel="noopener">Privacy notice</a></small></div><button class="switch" id="bk" role="switch" aria-checked="${BK.on()}" aria-label="Back up my progress"></button></div>`}
     <button class="btn" id="out">Sign out</button>
     <button class="btn danger" id="del">Delete my leaderboard account</button>
-    <p class="fine-print">Deleting removes your nickname, workout records and group memberships from the server. Your workouts on this phone stay.</p>`, b=>{
+    <p class="fine-print">Deleting removes your nickname, workout records, backup and group memberships from the server. Your workouts on this phone stay.</p>`, b=>{
+      const bk=b.querySelector('#bk');
+      if(bk) bk.onclick=async e=>{ const s=e.currentTarget, want=s.getAttribute('aria-checked')!=='true'; s.disabled=true;
+        const ok=want?await BK.enable():await BK.disable(); s.disabled=false;
+        if(ok){ s.setAttribute('aria-checked',want); toast(want?'Backup is on':'Backup turned off and deleted from the server'); }
+        else toast(want?"Couldn't back up. Check your internet.":"Couldn't delete the backup. Check your internet."); };
       const save=async()=>{ try{ await LB.saveProfile(b.querySelector('#nk').value.trim()||LB.profile.nickname, b.querySelector('#pub').getAttribute('aria-checked')==='true'); toast('Saved'); renderRank(); }catch(e){ toast("Couldn't save"); } };
       b.querySelector('#nkS').onclick=save;
       b.querySelector('#pub').onclick=e=>{const s=e.currentTarget;s.setAttribute('aria-checked',s.getAttribute('aria-checked')!=='true');save();};
@@ -2974,7 +3126,9 @@ function openWelcome(){
     <div class="streak w-streak">${streakHtml()}</div>
     <p class="w-line">${done?'Done today. Ayos!':n?`Work out today to make it ${n+1} days.`:'Start your streak today. Even 5 minutes counts.'}</p>
     <div id="wRanks">${welcomeRanksHtml()}</div>
-    <button class="btn primary" data-close>Tara na!</button>`, b=>{ b.querySelector('[data-close]').onclick=closeSheet; bindWelcome(b); });
+    ${(LB.user&&LB.profile&&!BK.on()&&BK.avail!==false&&store.get(BK_NUDGE,0)<3)?`<button class="btn" id="wBk">Back up my progress</button><p class="fine-print">Keeps your course and streak safe if you change phones or reinstall.</p>`:''}
+    <button class="btn primary" data-close>Tara na!</button>`, b=>{ b.querySelector('[data-close]').onclick=closeSheet; bindWelcome(b);
+      const wb=b.querySelector('#wBk'); if(wb){ store.set(BK_NUDGE,store.get(BK_NUDGE,0)+1); wb.onclick=()=>{ closeSheet(); setTimeout(openAccount,150); }; } });
   if(rankStatus()==='loading'||(freshRS()&&Date.now()-RS.at>5*60*1000)) refreshRanks();
 }
 
