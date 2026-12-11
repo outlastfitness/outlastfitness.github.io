@@ -61,6 +61,7 @@ button,a{touch-action:manipulation}
 /* ===== Top bar ===== */
 .top{display:flex;align-items:center;justify-content:space-between;min-height:52px}
 .brand{font-family:var(--display);font-weight:900;font-size:28px;letter-spacing:.03em;line-height:1;display:flex;align-items:center;gap:8px}
+.brand .logo{width:30px;height:30px;display:block}
 .brand .flag{width:22px;height:16px;border-radius:2px;background:conic-gradient(var(--ink) 25%,transparent 0 50%,var(--ink) 0 75%,transparent 0) 0 0/8px 8px;border:1.5px solid var(--ink)}
 .icon-btn{width:48px;height:48px;border:0;border-radius:50%;background:transparent;display:grid;place-items:center;cursor:pointer;color:var(--muted)}
 .icon-btn:active{background:var(--sunk)}
@@ -622,7 +623,7 @@ dialog.intro[open]{animation:fade .3s}
   <main id="tab-gen">
     <section id="view-home">
       <header class="top">
-        <div class="brand"><span class="flag" aria-hidden="true"></span><span id="appName">OUTLAST</span></div>
+        <div class="brand"><img class="logo" src="images/brand/logo-mark.png" alt="" width="30" height="30"><span id="appName">OUTLAST</span></div>
         <button class="icon-btn press" id="helpBtn" aria-label="How this app works"><svg class="ico"><use href="#i-help"/></svg></button>
       </header>
       <p class="greet" id="greet"></p>
@@ -1578,7 +1579,7 @@ function openCustomize(){
 /* ================= REPORT A PROBLEM =================
    Reports go to Supabase through submit_feedback() (see 2026-12-08-outlast-feedback-schema.sql).
    Signing in is not needed. Offline reports wait on the phone (FBQ) and go out later. */
-const APP_VER = '21.3';
+const APP_VER = '21.4';
 const FBQ = 'wod.feedback.queue';
 const FB_KINDS = [{id:'bug',label:"Something's broken"},{id:'complaint',label:'Complaint'},{id:'idea',label:'Suggestion'},{id:'unsafe',label:'Unsafe or painful'}];
 function deviceInfo(){
