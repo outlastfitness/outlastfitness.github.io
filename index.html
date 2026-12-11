@@ -140,7 +140,7 @@ div.bib{cursor:default;transform:rotate(-.8deg);margin-top:var(--s2)}
 
 /* ===== Bottom nav ===== */
 .nav{position:fixed;left:0;right:0;bottom:0;z-index:25;background:var(--surface);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
-.nav-in{max-width:560px;margin:0 auto;display:grid;grid-template-columns:repeat(4,1fr);height:var(--nav-h)}
+.nav-in{max-width:560px;margin:0 auto;display:grid;grid-template-columns:repeat(5,1fr);height:var(--nav-h)}
 .nav button{border:0;background:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:var(--muted);font-size:13px;font-weight:700;cursor:pointer;position:relative}
 .nav button[aria-current="page"]{color:var(--ink)}
 .nav button[aria-current="page"] .ico{color:var(--red)}
@@ -258,6 +258,48 @@ dialog::backdrop{background:rgba(23,25,27,.55);animation:fade .2s}
 /* ===== Rank (leaderboards) ===== */
 .rank-head{display:flex;align-items:center;justify-content:space-between}
 .muted-line{color:var(--muted);font-size:var(--t-xs);font-weight:600;margin:var(--s3) 0 var(--s2)}
+/* ===== Profile ===== */
+.pf-who{display:flex;align-items:center;gap:var(--s3);padding:var(--s2) 0 var(--s4)}
+.pf-av{width:56px;height:56px;border-radius:50%;flex:none;background:var(--red);color:var(--on-red);display:grid;place-items:center;font-family:var(--display);font-weight:900;font-size:30px;line-height:1}
+.pf-av.guest{background:var(--sunk);color:var(--muted)}
+.pf-av .ico{width:28px;height:28px}
+.pf-who b{display:block;font-family:var(--display);font-weight:800;font-size:30px;line-height:1}
+.pf-who small{display:block;color:var(--muted);font-size:var(--t-xs);font-weight:600;margin-top:2px}
+.pf-h{font-family:var(--display);font-weight:800;font-size:26px;line-height:1;margin:var(--s5) 0 var(--s2)}
+.pf-stats{margin-bottom:0}
+.pf-stats+.pf-stats{border-top:0}
+.pf-vs{display:grid;grid-template-columns:1fr 1fr;gap:var(--s3);margin-top:var(--s2)}
+.pf-vs>div{border:2px solid var(--line);border-radius:10px;padding:var(--s3);background:var(--surface)}
+.pf-vs>div.now{border-color:var(--ink)}
+.pf-vs small{display:block;color:var(--muted);font-size:13px;font-weight:700}
+.pf-vs b{display:block;font-family:var(--display);font-weight:900;font-size:44px;line-height:.95;font-variant-numeric:tabular-nums;margin-top:2px}
+.pf-vs span{display:block;color:var(--muted);font-size:var(--t-xs);font-weight:700}
+.pf-cal-h{display:flex;align-items:center;justify-content:space-between;margin-top:var(--s2)}
+.pf-cal-h b{font-weight:700;font-size:var(--t-md)}
+.pf-cal-h .icon-btn:disabled{opacity:.3;cursor:default}
+.pf-cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-top:var(--s2)}
+.pf-cal .wd{text-align:center;font-size:13px;font-weight:700;color:var(--muted)}
+.pf-cal .cd{aspect-ratio:1;display:grid;place-items:center;border-radius:50%;font-size:var(--t-xs);font-weight:700;color:var(--muted);font-variant-numeric:tabular-nums}
+.pf-cal .cd.done{background:var(--red);color:var(--on-red)}
+.pf-cal .cd.today{box-shadow:inset 0 0 0 2.5px var(--ink);color:var(--ink)}
+.pf-cal .cd.done.today{color:var(--on-red)}
+.pf-badges{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--s2);margin-top:var(--s2)}
+.pf-bd{display:flex;flex-direction:column;align-items:center;gap:4px;border:0;background:none;padding:var(--s2) 2px;cursor:pointer;text-align:center;color:var(--ink)}
+.pf-bd .bi{width:56px;height:56px;border-radius:50%;display:grid;place-items:center;background:var(--gold-soft);color:var(--yellow-deep);border:2px solid var(--yellow)}
+.pf-bd .bi .ico{width:28px;height:28px}
+.pf-bd span{font-size:13px;font-weight:700;line-height:1.15}
+.pf-bd.lock .bi{background:var(--sunk);color:var(--muted);border:2px dashed var(--line)}
+.pf-bd.lock .bi .ico{opacity:.55}
+.pf-bd.lock span{color:var(--muted)}
+.pf-list{border-top:2px solid var(--ink)}
+.pf-row{display:flex;align-items:center;gap:var(--s3);width:100%;min-height:64px;padding:var(--s2) 0;border:0;border-bottom:1px dashed var(--line);background:none;text-align:left;cursor:pointer;color:inherit;text-decoration:none;font:inherit}
+.pf-row:active{background:var(--sunk)}
+.pf-row>.ico:first-child{color:var(--red)}
+.pf-row .tx{flex:1;min-width:0}
+.pf-row b{display:block;font-weight:700;font-size:var(--t-md);line-height:1.2}
+.pf-row small{display:block;color:var(--muted);font-size:var(--t-xs);font-weight:600}
+.pf-row .chev{color:var(--muted);width:20px;height:20px}
+.pf-ver{text-align:center;color:var(--muted);font-size:13px;font-weight:600;margin:var(--s4) 0 0}
 .chips.scroll{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:var(--s3) calc(-1*var(--s4)) 0;padding:0 var(--s4) 4px}
 .chips.scroll::-webkit-scrollbar{display:none}
 .chips.scroll .chip{flex:none}
@@ -700,6 +742,7 @@ dialog.intro[open]{animation:fade .3s}
   <section id="tab-rank" hidden></section>
   <section id="tab-saved" hidden></section>
   <section id="tab-hist" hidden></section>
+  <section id="tab-profile" hidden></section>
 </div>
 
 <div class="dock" id="dock"><div class="dock-in"><button class="cta press" id="cta"></button></div></div>
@@ -710,6 +753,7 @@ dialog.intro[open]{animation:fade .3s}
     <button data-tab="rank"><svg class="ico"><use href="#i-trophy"/></svg>Rank</button>
     <button data-tab="saved"><svg class="ico"><use href="#i-star"/></svg>Saved</button>
     <button data-tab="hist"><svg class="ico"><use href="#i-history"/></svg>History</button>
+    <button data-tab="profile"><svg class="ico"><use href="#i-user"/></svg>Profile</button>
   </div>
 </nav>
 
@@ -1708,9 +1752,6 @@ function openCustomize(){
       <button class="switch" id="jf" role="switch" aria-checked="${settings.jf}" aria-label="Joint-friendly"></button></div>
     <div class="switch-row"><div><b>Tendon prep</b> <button class="icon-btn" style="width:36px;height:36px;display:inline-grid;vertical-align:middle" data-help="tendon" aria-label="What is tendon prep?">${icon('i-help')}</button><small>Strong holds after the warm-up (15+ min)</small></div>
       <button class="switch" id="tendon" role="switch" aria-checked="${settings.tendon}" aria-label="Tendon prep"></button></div>
-    <button class="btn" id="basicsOpen">${icon('i-learn')} Learn the basics</button>
-    <button class="btn" id="redoCheck">${icon('i-shield')} Health check</button>
-    <button class="btn" id="reportOpen">${icon('i-flag')} Report a problem</button>
     <button class="btn primary" data-close>Done</button>`, b=>{
       // Style only applies to Mixed; Strength builds its own plan. Nudge Strength users to tick weights.
       const sync=()=>{b.querySelector('#styleGroup').hidden=settings.focus==='strength';
@@ -1723,10 +1764,7 @@ function openCustomize(){
       wireGoalSeg(b,g=>{setGoal(g);renderStreakCard();});
       b.querySelector('#jf').onclick=e=>{settings.jf=!settings.jf;saveSettings();e.currentTarget.setAttribute('aria-checked',settings.jf);renderSummary();};
       b.querySelector('#tendon').onclick=e=>{settings.tendon=!settings.tendon;saveSettings();e.currentTarget.setAttribute('aria-checked',settings.tendon);};
-      b.querySelector('#redoCheck').onclick=()=>{closeSheet();showScreen();};
-      b.querySelector('#basicsOpen').onclick=()=>{buzz(8);openBasics();};
       b.querySelector('#runnerOpen').onclick=()=>{buzz(8);pickRunner();};
-      b.querySelector('#reportOpen').onclick=()=>{buzz(8);openReport();};
       const dok=b.querySelector('#doctorOk'); if(dok) dok.onclick=()=>{doctorOk();closeSheet();};
       b.querySelector('[data-close]').onclick=closeSheet;
       sync();
@@ -1736,7 +1774,7 @@ function openCustomize(){
 /* ================= REPORT A PROBLEM =================
    Reports go to Supabase through submit_feedback() (see 2026-12-08-outlast-feedback-schema.sql).
    Signing in is not needed. Offline reports wait on the phone (FBQ) and go out later. */
-const APP_VER = '25.2';
+const APP_VER = '25.3';
 const FBQ = 'wod.feedback.queue';
 const FB_KINDS = [{id:'bug',label:"Something's broken"},{id:'complaint',label:'Complaint'},{id:'idea',label:'Suggestion'},{id:'unsafe',label:'Unsafe or painful'}];
 function deviceInfo(){
@@ -1935,11 +1973,130 @@ function renderHist(){
 function showTab(t){
   tab=t;
   document.querySelectorAll('.nav button').forEach(b=>{if(b.dataset.tab===t)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});
-  $('#tab-gen').hidden=t!=='gen'; $('#tab-saved').hidden=t!=='saved'; $('#tab-hist').hidden=t!=='hist'; $('#tab-rank').hidden=t!=='rank';
-  if(t==='rank')renderRank(); if(t==='saved')renderSaved(); if(t==='hist')renderHist(); if(t==='gen'&&!$('#view-home').hidden)renderHome();
+  $('#tab-gen').hidden=t!=='gen'; $('#tab-saved').hidden=t!=='saved'; $('#tab-hist').hidden=t!=='hist'; $('#tab-rank').hidden=t!=='rank'; $('#tab-profile').hidden=t!=='profile';
+  if(t==='profile')renderProfile(); if(t==='rank')renderRank(); if(t==='saved')renderSaved(); if(t==='hist')renderHist(); if(t==='gen'&&!$('#view-home').hidden)renderHome();
   setDock(); window.scrollTo({top:0});
 }
 
+
+/* ================= PROFILE TAB (v25.3) =================
+   Stats, calendar and badges are worked out from History on this phone; nothing new is stored or sent.
+   Account, settings and help rows open the same sheets that used to live in Rank and the bib settings. */
+const entryMins = e => Math.max(1,Math.round(((+e.secs>0?+e.secs:((e.wod&&e.wod.settings&&+e.wod.settings.mins)||1)*60))/60));
+function profStats(){
+  const h=histAll(), dd=doneDays(), c=weekCounts(), wk=weekKey(), lw=weekKey(addDays(weekStart(),-7));
+  const histDays=new Set(h.map(e=>dayKey(new Date(e.done))));
+  const extra=[...restoredDays()].filter(k=>!histDays.has(k)).length;     // days rebuilt from a backup have no entry
+  const wkMins=key=>h.filter(e=>weekKey(new Date(e.done))===key).reduce((a,e)=>a+entryMins(e),0);
+  return {total:h.length+extra, mins:h.reduce((a,e)=>a+entryMins(e),0), days:dd.size,
+    strength:h.filter(e=>e.wod&&e.wod.fmt==='strength').length,
+    streak:currentStreak(), best:bestStreak(), goal:weeklyGoal(),
+    tw:c[wk]||0, lw:c[lw]||0, twMin:wkMins(wk), lwMin:wkMins(lw), first:dd.size?[...dd].sort()[0]:null};
+}
+const BADGES=[
+  {id:'first',name:'First workout',how:'Finish your first workout.',ic:'i-flag',need:1,val:s=>s.total},
+  {id:'w10',name:'10 workouts',how:'Finish 10 workouts.',ic:'i-check',need:10,val:s=>s.total},
+  {id:'w50',name:'50 workouts',how:'Finish 50 workouts.',ic:'i-bolt',need:50,val:s=>s.total},
+  {id:'w100',name:'100 workouts',how:'Finish 100 workouts.',ic:'i-trophy',need:100,val:s=>s.total},
+  {id:'s4',name:'4-week streak',how:'Reach your weekly goal 4 weeks in a row.',ic:'i-star',need:4,val:s=>s.best},
+  {id:'s12',name:'12-week streak',how:'Reach your weekly goal 12 weeks in a row.',ic:'i-flame',need:12,val:s=>s.best},
+  {id:'str',name:'First strength day',how:'Finish a Strength workout.',ic:'e-db',need:1,val:s=>s.strength},
+  {id:'h10',name:'10 hours moved',how:'Move for 10 hours in total (600 minutes).',ic:'i-clock',need:600,val:s=>s.mins}];
+function badgesHtml(s){
+  const got=BADGES.filter(b=>b.val(s)>=b.need).length;
+  return `<h2 class="pf-h">Badges</h2><p class="muted-line" style="margin-top:0">${got} of ${BADGES.length} earned. Tap one to see how.</p>
+    <div class="pf-badges">${BADGES.map(b=>{const ok=b.val(s)>=b.need;
+      return `<button class="pf-bd press ${ok?'':'lock'}" data-bd="${b.id}" aria-label="${esc(b.name)}, ${ok?'earned':'not earned yet'}"><span class="bi">${icon(b.ic)}</span><span>${esc(b.name)}</span></button>`;}).join('')}</div>`;
+}
+function showBadge(id,s){
+  const b=BADGES.find(x=>x.id===id); if(!b)return; const v=b.val(s), ok=v>=b.need;
+  const prog=b.id==='h10'?`${Math.floor(v/60)} of 10 hours`:`${Math.min(v,b.need)} of ${b.need}`;
+  toast(ok?`${b.name}: earned!`:`${b.name}: ${b.how} (${prog})`);
+}
+let PF_MONTH=null;
+const monthStart = d => new Date(d.getFullYear(),d.getMonth(),1,12);
+function calHtml(){
+  const m=PF_MONTH||(PF_MONTH=monthStart(new Date())), done=doneDays(), tk=dayKey(), nowM=monthStart(new Date());
+  const first=done.size?monthStart(keyDate([...done].sort()[0])):nowM;
+  const lead=(m.getDay()+6)%7, n=new Date(m.getFullYear(),m.getMonth()+1,0).getDate();
+  let cells='', cnt=0;
+  for(let i=0;i<lead;i++) cells+='<i></i>';
+  for(let d=1;d<=n;d++){
+    const k=dayKey(new Date(m.getFullYear(),m.getMonth(),d,12)), on=done.has(k); if(on)cnt++;
+    cells+=`<span class="cd ${on?'done':''} ${k===tk?'today':''}" ${on?`role="img" aria-label="${esc(new Date(m.getFullYear(),m.getMonth(),d).toLocaleDateString(undefined,{month:'long',day:'numeric'}))}, workout done"`:''}>${d}</span>`;
+  }
+  return `<div class="pf-cal-h"><button class="icon-btn press" id="pfPrev" aria-label="Previous month" ${m<=first?'disabled':''}>${icon('i-back')}</button>
+      <b>${esc(m.toLocaleDateString(undefined,{month:'long',year:'numeric'}))}</b>
+      <button class="icon-btn press" id="pfNext" aria-label="Next month" ${m>=nowM?'disabled':''}>${icon('i-chev')}</button></div>
+    <div class="pf-cal" aria-label="Workout days">${['M','T','W','T','F','S','S'].map(x=>`<span class="wd" aria-hidden="true">${x}</span>`).join('')}${cells}</div>
+    <p class="muted-line">${cnt} workout day${cnt===1?'':'s'} this month</p>`;
+}
+function vsLine(a,b,unit){
+  if(a===b) return `Same as last week.`;
+  const d=Math.abs(a-b); return a>b?`${d} more ${unit}${d===1?'':'s'} than last week.`:`${d} fewer ${unit}${d===1?'':'s'} than last week.`;
+}
+function profWho(){
+  const nick=LB.user&&LB.profile?LB.profile.nickname:'';
+  const who=$('#pfWho'); if(!who)return;
+  const av=nick?`<div class="pf-av" aria-hidden="true">${esc(nick.trim().charAt(0).toUpperCase())}</div>`:`<div class="pf-av guest" aria-hidden="true">${icon('i-user')}</div>`;
+  const sub=!LB.on()?'Your workouts stay on this phone.':LB.user?(LB.profile?'Signed in with Google':'Pick a nickname to join leaderboards'):'Not signed in. Your workouts stay on this phone.';
+  let row='';
+  if(LB.on()){
+    row=LB.user&&LB.profile?`<button class="pf-row" id="pfAcct">${icon('i-user')}<span class="tx"><b>Account &amp; backup</b><small>Nickname, backup, sign out, delete</small></span>${icon('i-chev','chev')}</button>`
+      :LB.user?`<button class="pf-row" id="pfAcct">${icon('i-user')}<span class="tx"><b>Pick a nickname</b><small>Needed for leaderboards</small></span>${icon('i-chev','chev')}</button>`
+      :`<button class="pf-row" id="pfAcct">${icon('i-user')}<span class="tx"><b>Sign in with Google</b><small>For leaderboards and progress backup</small></span>${icon('i-chev','chev')}</button>`;
+  }
+  who.innerHTML=`<div class="pf-who">${av}<div><b>${esc(nick||'Your profile')}</b><small>${esc(sub)}</small></div></div>`;
+  const slot=$('#pfAcctSlot'); if(slot){ slot.innerHTML=row;
+    const b=$('#pfAcct'); if(b) b.onclick=()=>{ buzz(8); if(LB.user&&LB.profile) openAccount(); else if(LB.user) openNickname(); else showTab('rank'); }; }
+}
+function renderProfile(){
+  const el=$('#tab-profile'), s=profStats(), wk=thisWeek();
+  const ss=settings, sum=`${ss.mins} min, ${levelLabel(ss.level)}, ${weeklyGoal()} workouts a week`;
+  el.innerHTML=`<h1 class="page-title">Profile</h1>
+    <div id="pfWho"></div><div id="pfAcctSlot" class="pf-list" style="border-top:0"></div>
+    <h2 class="pf-h">Your progress</h2>
+    <div class="stats pf-stats">
+      <div class="stat"><b>${s.streak}</b><small>Week streak</small></div>
+      <div class="stat"><b>${s.best}</b><small>Best streak</small></div>
+      <div class="stat"><b>${wk.n}/${wk.goal}</b><small>This week's goal</small></div></div>
+    <div class="stats pf-stats">
+      <div class="stat"><b>${s.total}</b><small>Workouts</small></div>
+      <div class="stat"><b>${s.mins}</b><small>Minutes</small></div>
+      <div class="stat"><b>${s.days}</b><small>Active days</small></div></div>
+    <h2 class="pf-h">This week vs last week</h2>
+    <div class="pf-vs">
+      <div><small>Last week</small><b>${s.lw}</b><span>workout${s.lw===1?'':'s'}, ${s.lwMin} min</span></div>
+      <div class="now"><small>This week</small><b>${s.tw}</b><span>workout${s.tw===1?'':'s'}, ${s.twMin} min</span></div></div>
+    <p class="muted-line">${esc(vsLine(s.tw,s.lw,'workout'))}${s.twMin!==s.lwMin?' '+esc(vsLine(s.twMin,s.lwMin,'minute')).replace(/\.$/,'')+'.':''}</p>
+    <h2 class="pf-h">Workout days</h2><div id="pfCal">${calHtml()}</div>
+    ${badgesHtml(s)}
+    <h2 class="pf-h">Settings &amp; help</h2>
+    <div class="pf-list">
+      <button class="pf-row" id="pfSet">${icon('i-sliders')}<span class="tx"><b>Workout settings</b><small>${esc(sum)}</small></span>${icon('i-chev','chev')}</button>
+      <button class="pf-row" id="pfChk">${icon('i-shield')}<span class="tx"><b>Health check</b><small>Redo the quick questions</small></span>${icon('i-chev','chev')}</button>
+      <button class="pf-row" id="pfBas">${icon('i-learn')}<span class="tx"><b>Learn the basics</b><small>7 moves every workout is built on</small></span>${icon('i-chev','chev')}</button>
+      <button class="pf-row" id="pfRep">${icon('i-flag')}<span class="tx"><b>Report a problem</b><small>Bugs, ideas, or if something hurt</small></span>${icon('i-chev','chev')}</button>
+      <button class="pf-row" id="pfSaf">${icon('i-warn')}<span class="tx"><b>Safety &amp; disclaimer</b></span>${icon('i-chev','chev')}</button>
+      <a class="pf-row" href="privacy.html" target="_blank" rel="noopener">${icon('i-lock')}<span class="tx"><b>Privacy notice</b><small>What is stored and who sees it</small></span>${icon('i-chev','chev')}</a>
+    </div>
+    <p class="pf-ver">${esc(SHORT_NAME)} ${esc(APP_VER)}</p>`;
+  profWho();
+  if(LB.on()&&LB.state!=='ready'&&LB.state!=='error'&&(lbMaySession())) LB.init().then(()=>{ if(tab==='profile') profWho(); });
+  const cal=()=>{ $('#pfCal').innerHTML=calHtml(); wireCal(); };
+  const wireCal=()=>{ const p=$('#pfPrev'), n=$('#pfNext');
+    if(p) p.onclick=()=>{buzz(8);PF_MONTH=new Date(PF_MONTH.getFullYear(),PF_MONTH.getMonth()-1,1,12);cal();};
+    if(n) n.onclick=()=>{buzz(8);PF_MONTH=new Date(PF_MONTH.getFullYear(),PF_MONTH.getMonth()+1,1,12);cal();}; };
+  PF_MONTH=monthStart(new Date()); cal();
+  el.querySelectorAll('[data-bd]').forEach(b=>b.onclick=()=>{buzz(8);showBadge(b.dataset.bd,s);});
+  $('#pfSet').onclick=()=>{buzz(8);openCustomize();};
+  $('#pfChk').onclick=()=>{buzz(8);showScreen();};
+  $('#pfBas').onclick=()=>{buzz(8);openBasics();};
+  $('#pfRep').onclick=()=>{buzz(8);openReport();};
+  $('#pfSaf').onclick=()=>showHelp('safety');
+}
+/* after an account change: refresh whichever tab shows it */
+function acctChanged(){ if(tab==='rank')renderRank(); if(tab==='profile')renderProfile(); }
 
 /* ================= COURSE (progress map) =================
    Every finished workout moves the runner one marker. Units: First steps 8, Beginner 10, Regular 12 (spec 2026-12-11).
@@ -2998,7 +3155,7 @@ async function renderRank(){
   }
   if(!LB.profile){ openNickname(); el.innerHTML=head()+`<p class="muted-line">Pick a nickname to start.</p>`; return; }
   const scopes=[{id:'public',name:'Worldwide'},...LB.groups];
-  el.innerHTML=head(`<button class="icon-btn press" id="lbAcct" aria-label="Your leaderboard account">${icon('i-user')}</button>`)+`
+  el.innerHTML=head(`<button class="icon-btn press" id="lbAcct" aria-label="Your profile and account">${icon('i-user')}</button>`)+`
     <div class="seg" role="group" aria-label="Board"><button data-b="week" aria-pressed="${LB.board==='week'}">This week</button><button data-b="streak" aria-pressed="${LB.board==='streak'}">Streak</button></div>
     <div class="chips scroll scopes" role="group" aria-label="Who">${scopes.map(s=>`<button class="chip press" data-s="${esc(s.id)}" aria-pressed="${LB.scope===s.id}">${s.id==='public'?icon('i-globe'):icon('i-users')}${esc(s.name)}</button>`).join('')}<button class="chip press add" id="lbAdd">${icon('i-plus')}Group</button></div>
     <p class="muted-line">${LB.board==='week'?esc(weekLabel()):'Weeks in a row with workouts on 2 or more days.'}</p>
@@ -3006,7 +3163,7 @@ async function renderRank(){
     <div id="lbGroupFoot"></div>`;
   el.querySelectorAll('[data-b]').forEach(b=>b.onclick=()=>{buzz(8);LB.board=b.dataset.b;renderRank();});
   el.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{buzz(8);LB.scope=b.dataset.s;store.set(LBSCOPE,LB.scope);renderRank();});
-  $('#lbAdd').onclick=openGroupSheet; $('#lbAcct').onclick=openAccount;
+  $('#lbAdd').onclick=openGroupSheet; $('#lbAcct').onclick=()=>showTab('profile');
   const g=LB.groups.find(x=>x.id===LB.scope);
   if(g){ $('#lbGroupFoot').innerHTML=`<div class="invite"><div><small>Invite code</small><b class="code">${esc(g.code)}</b><small>${g.members} member${g.members===1?'':'s'}</small></div><button class="btn primary press" id="lbShare">${icon('i-share')}Invite</button></div><p class="fine"><button class="link" id="lbLeave">Leave ${esc(g.name)}</button></p>`;
     $('#lbShare').onclick=()=>shareInvite(g);
@@ -3040,7 +3197,7 @@ function openNickname(){
         const n=b.querySelector('#nk').value.trim();
         if(n.length<2){toast('Nickname needs at least 2 letters');return;}
         if(!b.querySelector('#ok').checked){toast('Please agree to the privacy notice first');return;}
-        try{ await LB.saveProfile(n,pub.getAttribute('aria-checked')==='true'); await LB.flush(); await LB.loadGroups(); await LB.pendingJoin(); closeSheet(); renderRank(); }
+        try{ await LB.saveProfile(n,pub.getAttribute('aria-checked')==='true'); await LB.flush(); await LB.loadGroups(); await LB.pendingJoin(); closeSheet(); acctChanged(); }
         catch(e){ toast("Couldn't save. Check your internet."); }
       };
     });
@@ -3072,12 +3229,12 @@ function openAccount(){
         const ok=want?await BK.enable():await BK.disable(); s.disabled=false;
         if(ok){ s.setAttribute('aria-checked',want); toast(want?'Backup is on':'Backup turned off and deleted from the server'); }
         else toast(want?"Couldn't back up. Check your internet.":"Couldn't delete the backup. Check your internet."); };
-      const save=async()=>{ try{ await LB.saveProfile(b.querySelector('#nk').value.trim()||LB.profile.nickname, b.querySelector('#pub').getAttribute('aria-checked')==='true'); toast('Saved'); renderRank(); }catch(e){ toast("Couldn't save"); } };
+      const save=async()=>{ try{ await LB.saveProfile(b.querySelector('#nk').value.trim()||LB.profile.nickname, b.querySelector('#pub').getAttribute('aria-checked')==='true'); toast('Saved'); acctChanged(); }catch(e){ toast("Couldn't save"); } };
       b.querySelector('#nkS').onclick=save;
       b.querySelector('#pub').onclick=e=>{const s=e.currentTarget;s.setAttribute('aria-checked',s.getAttribute('aria-checked')!=='true');save();};
-      b.querySelector('#out').onclick=async()=>{ await LB.signOut(); closeSheet(); toast('Signed out'); renderRank(); };
+      b.querySelector('#out').onclick=async()=>{ await LB.signOut(); closeSheet(); toast('Signed out'); acctChanged(); };
       let armed=false; b.querySelector('#del').onclick=async e=>{ if(!armed){armed=true;e.currentTarget.textContent='Tap again to delete everything';return;}
-        try{ await LB.deleteAccount(); closeSheet(); toast('Account deleted'); renderRank(); }catch(err){ toast("Couldn't delete. Check your internet."); } };
+        try{ await LB.deleteAccount(); closeSheet(); toast('Account deleted'); acctChanged(); }catch(err){ toast("Couldn't delete. Check your internet."); } };
     });
 }
 /* after a finished workout: sync, then show where you stand */
