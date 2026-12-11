@@ -834,6 +834,15 @@ const MOVES = [
   M("Superman Hold","Superman","hinge","none","sec",[10,15,20],"Lift only your arms, or only your legs",
     ["Lie face down with arms stretched forward.","Gently lift your arms, chest and legs a little off the floor.","Hold and breathe slowly, eyes on the floor."],
     "Lower back and buttocks","Lifting too high or straining your neck",{floor:true}),
+  M("Under-Table Pull","Inverted row (table)","pull","none","reps",[4,6,8],"Bend your knees and keep your feet closer to the table",
+    ["Lie on your back under a sturdy table, then reach up and grip the edge with both hands.","Keep your body straight and pull your chest up toward the edge.","Lower slowly until your arms are straight."],
+    "Upper back and arms","Using a table that can slide or tip",{floor:true}),
+  M("Floor Y-T Raise","Prone Y-T raise","pull","none","reps",[6,8,10],"Lift only your arms an inch off the floor",
+    ["Lie face down, forehead resting on the floor, arms stretched forward in a 'Y'.","Gently lift your arms off the floor, then lower slowly.","Alternate reps: one with arms forward ('Y'), the next with arms out to the sides ('T')."],
+    "Upper back and back of shoulders","Lifting your head or arching your lower back",{floor:true}),
+  M("Elbow-Back Squeeze","Standing scapular retraction","pull","none","reps",[10,12,15],"Do it sitting on a chair",
+    ["Stand tall with elbows bent and hands in front of your ribs.","Drive your elbows straight back and squeeze your shoulder blades together.","Hold one breath, then return slowly."],
+    "Upper back","Shrugging your shoulders up"),
   M("Wall Push-Up","Wall push-up","push","none","reps",[8,10,12],"Stand closer to the wall",
     ["Stand an arm's length from a wall, hands on it at chest height.","Bend your elbows to bring your chest toward the wall.","Push back to the start, body straight like a plank."],
     "Chest, shoulders and back of arms","Hips sticking out or sagging"),
@@ -1020,6 +1029,9 @@ const FORM_CHECK = {
   'one-leg-hip-lift':"Are both hips level, like a flat table?",
   'bow-forward':"Is your back flat, like a tabletop?",
   'superman-hold':"Are your eyes on the floor, neck long?",
+  'under-table-pull':"Is your body straight, like a plank, as you pull?",
+  'floor-y-t-raise':"Is your forehead resting down, neck long?",
+  'elbow-back-squeeze':"Are your shoulders down, away from your ears?",
   'wall-push-up':"Do your hips move together with your chest?",
   'table-push-up':"Is your body straight from head to heels?",
   'knee-push-up':"Is your body straight from knees to head?",
@@ -1319,9 +1331,10 @@ function countDose(m,level,f=1){
 }
 function pickMoves(pool,k,preferEquip){
   const ordered = pool.map(m=>({m,r:Math.random()*(preferEquip&&m.equip!=='none'?1.8:1)})).sort((a,b)=>b.r-a.r).map(x=>x.m);
-  const chosen=[], used=new Set();
+  const chosen=[], used=new Set(), pref=upperPref();
   for(const g of [['squat','lunge','hinge'],['push','pull'],['core','cardio','carry']]){ if(chosen.length>=k)break;
-    const m=ordered.find(x=>g.includes(x.pattern)&&!used.has(x.pattern)&&!chosen.includes(x));
+    const first=g[0]==='push'&&pref?[pref]:g;   // push/pull: take the one done less in the last 3 workouts
+    const m=ordered.find(x=>first.includes(x.pattern)&&!used.has(x.pattern)&&!chosen.includes(x))||ordered.find(x=>g.includes(x.pattern)&&!used.has(x.pattern)&&!chosen.includes(x));
     if(m){chosen.push(m);used.add(m.pattern);} }
   for(const m of ordered){ if(chosen.length>=k)break; if(!chosen.includes(m)&&!used.has(m.pattern)){chosen.push(m);used.add(m.pattern);} }
   for(const m of ordered){ if(chosen.length>=k)break; if(!chosen.includes(m))chosen.push(m); }
@@ -1385,6 +1398,16 @@ function buildMain(fmt,moves,min,level,f=1,easyIntervals=false){
   }
   return {title,desc,short,items,segs,rounds};
 }
+/* Push/pull balance: look at the last 3 workouts, newest first. The first one with more of one upper-body pattern
+   decides: do the other one now. null = no push/pull in them, or all ties. */
+function upperPref(){
+  for(const e of store.get(KEY.hist,[]).slice(0,3)){
+    let push=0,pull=0;
+    ((e.wod&&e.wod.items)||[]).forEach(i=>{if(i.pattern==='push')push++;else if(i.pattern==='pull')pull++;});
+    if(push!==pull) return push>pull?'pull':'push';
+  }
+  return null;
+}
 function recentMoveNames(n=3){
   const names=new Set();
   store.get(KEY.hist,[]).slice(0,n).forEach(e=>(e.wod.items||[]).forEach(i=>names.add(i.name)));
@@ -1434,7 +1457,7 @@ const SLOW_WORK = 45;                                       // slow-and-heavy se
 const STR_REPS  = {first:8,beginner:10,regular:8};          // reps per set with weights
 const REST_ONE  = {first:60,beginner:60,regular:60};        // one lift: rest between its sets
 const REST_ALT  = {first:40,beginner:35,regular:30};        // 2-3 lifts taking turns
-const STR_SKIP  = new Set(['jump-squat','dumbbell-pull-to-shoulders','one-arm-dumbbell-swing-up','kettlebell-swing','squat-and-press']); // fast/power moves: not used as lifts
+const STR_SKIP  = new Set(['elbow-back-squeeze','jump-squat','dumbbell-pull-to-shoulders','one-arm-dumbbell-swing-up','kettlebell-swing','squat-and-press']); // fast/power moves: not used as lifts
 const LOWER=['squat','lunge','hinge'], UPPER=['push','pull'];
 const LOAD_TIP  = 'Pick a weight you could lift 2–3 more times. Last reps easy? Go a bit heavier next time.';
 const SLOW_HEAVY_TIP = 'Slow and heavy: 3 seconds down, 3 seconds up. Pick a weight you could lift 2–3 more times at this speed.';
@@ -1503,8 +1526,13 @@ function strengthDay(s,R,ok,prepMin=0){
   const lifts=[];
   const take=f=>{const m=pool.find(x=>!lifts.includes(x)&&f(x));if(m)lifts.push(m);return m;};
   const newPattern=m=>!lifts.some(l=>l.pattern===m.pattern);
-  take(m=>LOWER.includes(m.pattern)) || take(()=>true);
-  if(n>=2) take(m=>UPPER.includes(m.pattern)) || take(newPattern);
+  const upPref=upperPref();
+  const takeUpper=()=>(upPref&&take(m=>m.pattern===upPref))||take(m=>UPPER.includes(m.pattern));
+  // one-lift days (5 and 10 min) alternate: if the last strength day opened with a lower-body lift, do an upper-body lift now
+  const lastFirst=last&&last.wod.str&&(last.wod.items||[])[0];
+  if(n===1 && lastFirst && LOWER.includes(lastFirst.pattern)) takeUpper() || take(()=>true);
+  else take(m=>LOWER.includes(m.pattern)) || take(()=>true);
+  if(n>=2) takeUpper() || take(newPattern);
   if(n>=3) take(m=>LOWER.includes(m.pattern)&&newPattern(m)) || take(newPattern);
   while(lifts.length<n && take(()=>true));
   const W=slow?SLOW_WORK:STR_WORK;
@@ -1774,7 +1802,7 @@ function openCustomize(){
 /* ================= REPORT A PROBLEM =================
    Reports go to Supabase through submit_feedback() (see 2026-12-08-outlast-feedback-schema.sql).
    Signing in is not needed. Offline reports wait on the phone (FBQ) and go out later. */
-const APP_VER = '25.3';
+const APP_VER = '25.4';
 const FBQ = 'wod.feedback.queue';
 const FB_KINDS = [{id:'bug',label:"Something's broken"},{id:'complaint',label:'Complaint'},{id:'idea',label:'Suggestion'},{id:'unsafe',label:'Unsafe or painful'}];
 function deviceInfo(){
