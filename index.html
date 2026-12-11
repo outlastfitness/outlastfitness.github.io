@@ -541,6 +541,16 @@ dialog.intro[open]{animation:fade .3s}
 .cm.done.pop{animation:cmPop .5s 1.1s both}
 @keyframes cmPop{0%{transform:translate(-50%,-50%) scale(0)}70%{transform:translate(-50%,-50%) scale(1.4)}100%{transform:translate(-50%,-50%) scale(1)}}
 .cm-tag.rest{background:#fff;color:#24282C;border-bottom-color:#C9CDD1}.cm-tag.rest .ico{fill:none;stroke:var(--green)}.cm-tag.rest small{color:var(--red-ink);text-decoration:underline}
+.cm-road{position:absolute;transform:translate(-50%,-50%);height:32px;display:flex;align-items:center;gap:5px;padding:0 10px;border:2px solid #1F4E99;border-radius:999px;background:#fff;color:#1F4E99;font:700 14px var(--body);box-shadow:0 1px 4px rgba(23,25,27,.35);cursor:pointer}
+.cm-road .ico{width:15px;height:15px}
+.cm-road.off{border:2px dashed #fff;background:rgba(36,40,44,.6);color:#fff;font-weight:600;box-shadow:none}
+.cm-tag.cm-pick{transform:translate(-50%,-50%);width:220px}
+.c-blocks{display:flex;flex-direction:column;gap:8px;margin:12px 0}
+.c-block{display:flex;gap:12px;align-items:center;text-align:left;background:var(--surface);border:2px solid var(--line);border-radius:14px;padding:8px;color:var(--ink);cursor:pointer}
+.c-block[aria-pressed="true"]{border-color:var(--red)}.c-block:disabled{opacity:.5;cursor:default}
+.c-block img{width:64px;height:64px;border-radius:10px;object-fit:cover;flex:none}
+.c-block b{font-family:var(--display);font-weight:900;font-size:22px;line-height:1.1}.c-block small{display:block;font-size:14px;color:var(--muted)}
+.c-sug{font-style:normal;margin-left:8px;background:var(--red);color:#fff;border-radius:6px;padding:1px 7px;font:700 13px var(--body);vertical-align:middle}
 .c-chip{position:absolute;bottom:10px;left:10px;background:#fff;color:#24282C;border-radius:999px;padding:5px 12px;font-size:14px;box-shadow:0 1px 4px rgba(23,25,27,.35)}
 .c-note{color:var(--muted);font-size:var(--t-xs);margin:10px 2px 0}
 .c-done-card{margin-top:12px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
@@ -562,6 +572,9 @@ dialog.intro[open]{animation:fade .3s}
   <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z"/></symbol>
   <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
   <symbol id="i-map" viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+  <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></symbol>
+  <symbol id="i-balance" viewBox="0 0 24 24"><path d="M12 3v18"/><path d="M12 5h6l2 2-2 2h-6"/><path d="M12 11H6l-2 2 2 2h6"/></symbol>
   <symbol id="i-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v4h4"/><path d="M12 8v4l3 2"/></symbol>
   <symbol id="i-battery" viewBox="0 0 24 24"><rect x="2" y="7" width="17" height="10" rx="2"/><path d="M22 11v2M6 10v4"/></symbol>
   <symbol id="i-bandage" viewBox="0 0 24 24"><path d="M4.6 14.4l9.8-9.8a3.5 3.5 0 0 1 5 5l-9.8 9.8a3.5 3.5 0 0 1-5-5z"/><path d="M10.5 10.5h.01M13.5 13.5h.01M10.5 13.5h.01M13.5 10.5h.01"/></symbol>
@@ -1150,7 +1163,7 @@ function recordSession(w,rounds,partial,secs){
   let earned=false; const milestone=MILESTONES.includes(n)&&!before;
   if(!before && n>0 && n%7===0 && !st.awarded.includes(tk) && st.freezes<MAX_FREEZES){
     st.freezes++;st.awarded.push(tk);store.set(KEY.streak,st);earned=true;}
-  const course=courseAdd();
+  const course=courseAdd(w);
   return {n,firstToday:!before,earned,milestone,total:h.length,course};
 }
 /* skip reasons reset every day */
@@ -1413,7 +1426,9 @@ function generate(base,reasons=[]){
     fmt = (s.format==='any'||!allowed.includes(s.format)) ? pick(allowed) : s.format;
     const moves = pickMoves(pool,k,s.equip.some(e=>e!=='none'));
     // A3: 60+ always gets one balance move in the main workout (replaces core/cardio/carry/calf, else added)
-    if(s.age==='60' && !moves.some(m=>m.pattern==='balance')){
+    if(s.tilt==='balance'){ const bal=shuffle(pool.filter(m=>m.pattern==='balance')); if(bal.length>=2) moves.splice(0,moves.length,...bal.slice(0,Math.max(2,Math.min(k,bal.length)))); }
+    if(s.tilt==='springy' && springOK(s) && !moves.some(m=>m.spring)){ const sp=pick(pool.filter(m=>m.spring)); if(sp){const ix=moves.findIndex(m=>['cardio','calf','core'].includes(m.pattern)); if(ix>=0)moves[ix]=sp; else moves.push(sp);} }
+    if((s.age==='60'||s.tilt==='tatag') && !moves.some(m=>m.pattern==='balance')){
       const b=pick(pool.filter(m=>m.pattern==='balance'));
       if(b){const ix=moves.findIndex(m=>['core','cardio','carry','calf'].includes(m.pattern)); if(ix>=0)moves[ix]=b; else moves.push(b);}
     }
@@ -1579,7 +1594,7 @@ function openCustomize(){
 /* ================= REPORT A PROBLEM =================
    Reports go to Supabase through submit_feedback() (see 2026-12-08-outlast-feedback-schema.sql).
    Signing in is not needed. Offline reports wait on the phone (FBQ) and go out later. */
-const APP_VER = '21.4';
+const APP_VER = '22';
 const FBQ = 'wod.feedback.queue';
 const FB_KINDS = [{id:'bug',label:"Something's broken"},{id:'complaint',label:'Complaint'},{id:'idea',label:'Suggestion'},{id:'unsafe',label:'Unsafe or painful'}];
 function deviceInfo(){
@@ -1792,16 +1807,28 @@ const UNITS=[
   {id:'first',name:'First steps',len:8,medal:'beginner',mlabel:'Beginner badge',lv:'beginner'},
   {id:'beginner',name:'Beginner',len:10,medal:'regular',mlabel:'Regular badge',lv:'regular'},
   {id:'regular',name:'Regular',len:12,medal:'regular',mlabel:'Regular finisher medal',lv:null}];
+const U_END=UNITS.reduce((a,u)=>a+u.len,0), BLOCK_LEN=12;
+/* Blocks after Regular (spec section 4): user picks; the least recently done one is Suggested; Ahon opens after the other four once. */
+const BLOCKS=[
+  {id:'lakas',name:'Lakas',focus:'Strength',desc:'Lifts and slow strength'},
+  {id:'tibay',name:'Tibay',focus:'Stamina',desc:'Longer, steady cardio'},
+  {id:'liksi',name:'Liksi',focus:'Quickness',desc:'Quick intervals; sprints when your Sprint road is open'},
+  {id:'tatag',name:'Tatag',focus:'Steadiness',desc:'Balance moves and tendon prep'},
+  {id:'ahon',name:'Ahon',focus:'Climb',desc:'A tougher mix of everything'}];
 const CPOS=[[230,70],[290,72],[337,120],[250,170],[190,170],[130,170],[55,222],[110,278],[240,278],[340,342],[260,408],[190,408],[120,408],[55,460],[120,512],[200,512],[270,512],[337,572],[220,645]];
 const LVORD={first:0,beginner:1,regular:2};
 function courseState(){
   let c=store.get(CKEY,null);
-  if(c&&typeof c.count==='number') return c;
-  const lv=lvlKey(settings.level), i=Math.max(0,UNITS.findIndex(u=>u.id===lv));
-  const base=UNITS.slice(0,i).reduce((a,u)=>a+u.len,0);
-  const count=base+Math.min(histAll().length,UNITS[i].len-1);
-  c={v:1,count,since:Date.now(),medals:[]};
-  let s=0; for(const u of UNITS){ if(count>=s+u.len) c.medals.push({id:u.medal,unit:u.id,at:Date.now()}); s+=u.len; }
+  if(!(c&&typeof c.count==='number')){
+    const lv=lvlKey(settings.level), i=Math.max(0,UNITS.findIndex(u=>u.id===lv));
+    const base=UNITS.slice(0,i).reduce((a,u)=>a+u.len,0);
+    const count=base+Math.min(histAll().length,UNITS[i].len-1);
+    c={v:1,count,since:Date.now(),medals:[]};
+    let s=0; for(const u of UNITS){ if(count>=s+u.len) c.medals.push({id:u.medal,unit:u.id,at:Date.now()}); s+=u.len; }
+  }
+  // version 22 fields
+  c.blocks=c.blocks||{}; c.last=c.last||{}; if(c.block===undefined) c.block=null;
+  c.sprint=c.sprint||{n:0,last:0}; if(c.comeback===undefined) c.comeback=null;
   store.set(CKEY,c); return c;
 }
 function coursePos(n){
@@ -1809,61 +1836,193 @@ function coursePos(n){
   for(let i=0;i<UNITS.length;i++){ if(n<s+UNITS[i].len) return {ui:i,done:n-s,start:s}; s+=UNITS[i].len; }
   return {ui:UNITS.length,done:n-s,start:s};
 }
-function courseAdd(){
+const blockOf = id => BLOCKS.find(b=>b.id===id);
+const ahonOpen = c => ['lakas','tibay','liksi','tatag'].every(id=>(c.blocks[id]||0)>=1);
+function suggestedBlock(c){
+  const ids=BLOCKS.filter(b=>b.id!=='ahon'||ahonOpen(c)).map(b=>b.id);
+  return ids.reduce((best,id)=>(c.last[id]||0)<(c.last[best]||0)?id:best,ids[0]);
+}
+function courseAdd(w){
   const c=courseState(), b=coursePos(c.count); c.count++;
   const a=coursePos(c.count); let medal=null;
-  if(a.ui>b.ui&&b.ui<UNITS.length){ medal=UNITS[b.ui]; c.medals.push({id:medal.medal,unit:medal.id,at:Date.now()}); }
+  if(a.ui>b.ui&&b.ui<UNITS.length){ medal={...UNITS[b.ui],pick:a.ui>=UNITS.length}; c.medals.push({id:medal.medal,unit:medal.id,at:Date.now()}); }
+  if(c.block && c.count-c.block.start>=BLOCK_LEN){
+    const bl=blockOf(c.block.id);
+    medal={medal:bl.id,mlabel:`${bl.name} ${c.block.num} medal`,lv:null,pick:true};
+    c.blocks[bl.id]=(c.blocks[bl.id]||0)+1; c.last[bl.id]=Date.now();
+    c.medals.push({id:bl.id,unit:bl.id+c.block.num,at:Date.now()}); c.block=null;
+  }
+  if(w&&w.sprint){ c.sprint.n++; c.sprint.last=Date.now(); }
+  if(c.comeback){ c.comeback.left--; if(c.comeback.left<=0) c.comeback=null; }
   store.set(CKEY,c); return {count:c.count,medal};
 }
 function courseMedalBadge(u){
   const lower=u.lv&&LVORD[lvlKey(settings.level)]<LVORD[u.lv];
-  return `<div class="badge c-medal"><img src="images/progress/medal-${u.medal}.png" alt=""><span>Aid station reached! You earned the ${esc(u.mlabel)}.${lower?` <button class="linkish" id="courseStep" data-lv="${u.lv}">Set level to ${esc(levelLabel(u.lv))}</button>`:''}</span></div>`;
+  return `<div class="badge c-medal"><img src="images/progress/medal-${u.medal}.png" alt=""><span>Aid station reached! You earned the ${esc(u.mlabel)}.${lower?` <button class="linkish" id="courseStep" data-lv="${u.lv}">Set level to ${esc(levelLabel(u.lv))}</button>`:''}${u.pick?' Pick your next block on Today.':''}</span></div>`;
 }
 const cpx=(x,y)=>`left:${(x/3.9).toFixed(2)}%;top:${(y/6.93).toFixed(2)}%`;
+
+/* ===== Side roads (spec section 2 and 9) ===== */
+const firstDone = () => { const h=histAll(); return h.length?Math.min(...h.map(e=>e.done)):null; };
+const lastDone = () => { const h=histAll(); return h.length?Math.max(...h.map(e=>e.done)):null; };
+const screenBlocked = () => { const sc=screenState(); return !!(sc&&(sc.mode==='clear'||sc.mode==='moderate')&&!sc.cleared); };
+function sprintInfo(c){
+  const s=effective(settings,todayReasons()), R=new Set(todayReasons());
+  const cap=(s.level==='regular'&&s.age!=='60'&&!s.jf&&!s.light)?4:3;
+  const stage=Math.min(cap,Math.floor(c.sprint.n/4)+1);
+  const fd=firstDone(), days=fd?Math.floor((Date.now()-fd)/DAY):0;
+  if(c.count<UNITS[0].len||days<21) return {state:'locked',why:'Sprint road opens after First steps and 3 weeks of workouts.'};
+  if(c.comeback) return {state:'rest',stage,why:'Finish your comeback route first, then sprint.'};
+  if(screenBlocked()) return {state:'doctor',why:'Your health check says to see a doctor before all-out efforts. Tap "My doctor said OK" in the bib settings once cleared.'};
+  const since=c.sprint.last?Math.floor((Date.now()-c.sprint.last)/DAY):99;
+  if(since<7) return {state:'wait',stage,why:`Sprint once a week. Next sprint in ${7-since} day${7-since===1?'':'s'}.`};
+  const y=histAll().find(e=>dayKey(new Date(e.done))===dayKey(addDays(new Date(),-1))&&e.wod&&e.wod.fmt==='strength');
+  if(R.has('sore')||R.has('tired')||y) return {state:'rest',stage,why:'Rest your legs today. Sprint on a fresher day.'};
+  return {state:'open',stage,why:`Sprint road, stage ${stage} of 4. Tap to start.`};
+}
+function roadList(c){
+  const s=effective(settings,todayReasons());
+  const roads=[];
+  const balOpen=s.age==='40'||s.age==='60'||c.count>=UNITS[0].len;
+  roads.push({id:'balance',name:'Balance',icon:'i-balance',xy:[52,345],state:balOpen?'open':'locked',why:balOpen?'Balance road. Tap to start.':'Balance road opens after First steps.'});
+  const sp=sprintInfo(c); roads.push({id:'sprint',name:'Sprint',icon:'i-bolt',xy:[150,225],...sp});
+  const tOpen=c.count>=13; roads.push({id:'tendon',name:'Tendon',icon:'i-shield',xy:[290,470],state:tOpen?'open':'locked',why:tOpen?'Tendon prep road. Tap to start.':'Tendon prep road opens at workout 14.'});
+  if(s.age!=='60'){
+    const ok=springOK(s);
+    roads.push({id:'springy',name:'Springy',icon:'i-bolt',xy:[110,598],state:ok?'open':'locked',
+      why:ok?'Springy road. Tap to start.':s.jf?'Springy road needs Joint-friendly off (bib settings), Regular level and 4+ weeks of workouts.':'Springy road opens at Regular level with 4+ weeks of workouts.'});
+  }
+  return roads;
+}
+/* Sprint road workout: short all-out efforts with long easy recoveries (spec section 9) */
+const SPRINT_STAGES={1:[4,20],2:[5,20],3:[6,30],4:[6,30]};
+const RUN_SPRINT={id:'running-sprint',name:'Running Sprint',gym:'Sprint',pattern:'cardio',easier:'Fast uphill walk instead',
+  steps:['Run fast on a flat, safe path for the whole effort.','Stay tall, pump your arms, land softly.','Slow down gradually. Never stop suddenly.'],feel:'Breathing very hard',avoid:'Sprinting without warming up'};
+const HILL_WALK={id:'uphill-power-walk',name:'Uphill or Stair Power Walk',gym:'Hill / stair sprint walk',pattern:'cardio',easier:'Walk fast on flat ground',
+  steps:['Find a gentle hill or a flight of stairs.','Walk up as fast as you can, pumping your arms.','On stairs, hold the rail. Walk back down slowly in the easy part.'],feel:'Breathing hard, legs burning',avoid:'Running down stairs'};
+function sprintWorkout(stage){
+  const reasons=todayReasons(), s=effective(settings,reasons);
+  let [n,W]=SPRINT_STAGES[stage]; if(s.age==='60') n=Math.min(n,4);
+  const Rs=stage>=3?150:120;
+  const bike=MOVES.find(m=>m.id==='bike-or-rowing-machine'), march=MOVES.find(m=>m.id==='fast-march');
+  const mode = s.equip.includes('cardio')&&bike ? bike : stage===4 ? RUN_SPRINT : (s.jf||s.age==='60') ? march : HILL_WALK;
+  const it=item(mode,`All-out for ${W} seconds`);
+  const segs=[];
+  for(let k=0;k<n;k++){ segs.push(workSeg(it,W,it.dose,`Effort ${k+1} of ${n}`,'Push hard')); if(k<n-1) segs.push({kind:'rest',secs:Rs,title:'Easy',sub:'Walk or pedal slowly. Breathe.'}); }
+  const warm=shuffle(WARMUPS).slice(0,8), cool=shuffle(COOLDOWNS).slice(0,4);
+  const mMin=Math.round((n*W+(n-1)*Rs)/60);
+  const segments=[
+    ...warm.map((t,i)=>({kind:'warm',secs:30,id:t.id,pattern:'stretch',title:t.name,sub:`Warm-up ${i+1} of ${warm.length}`,how:t.how})),
+    {kind:'ready',secs:10,title:'Get ready',sub:`Sprint road, stage ${stage}`},
+    ...segs,
+    ...cool.map((t,i)=>({kind:'cool',secs:30,id:t.id,pattern:'stretch',title:t.name,sub:`Cool-down ${i+1} of ${cool.length}`,how:t.how})),
+  ];
+  return {id:uid(),created:Date.now(),settings:{...s,equip:[...s.equip],mins:mMin+6},reasons:[...reasons],fmt:'intervals',fmtGym:'Sprints',
+    title:`Sprint road: stage ${stage}`,short:`${n} all-out efforts of ${W} seconds, ${Rs/60} minutes easy between.`,
+    desc:`Warm up well. Then go all-out for ${W} seconds, ${n} times, with ${Rs/60} minutes of easy walking or pedalling in between. Stop if you feel chest pain, dizziness or sharp pain.`,
+    items:[it],warm,cool,w:4,c:2,m:mMin,p:0,prep:[],segments,cheer:pick(CHEERS),str:null,sprint:{stage}};
+}
+/* Settings the generator gets when a workout starts from the course (block tilt, side road, comeback) */
+function courseBase(c,road){
+  const s={...settings,equip:[...settings.equip]};
+  if(road==='balance'){ s.focus='mixed'; s.format='intervals'; s.tilt='balance'; }
+  else if(road==='tendon'){ s.tendon=true; s.mins=Math.max(15,s.mins); }
+  else if(road==='springy'){ s.focus='mixed'; s.tilt='springy'; }
+  else if(c.comeback){ s.mins=Math.min(s.mins,15); s.level=({regular:'beginner',beginner:'first'})[lvlKey(s.level)]||'first'; s.jf=true; s.focus='mixed'; }
+  else if(c.block){
+    const id=c.block.id;
+    if(id==='lakas') s.focus='strength';
+    else if(id==='tibay'){ s.focus='mixed'; s.format='rounds'; }
+    else if(id==='liksi'){ s.focus='mixed'; s.format='intervals'; }
+    else if(id==='tatag'){ s.focus='mixed'; s.tendon=true; s.tilt='tatag'; }
+    else if(id==='ahon'){ s.focus='mixed'; s.format='amrap'; }
+  }
+  return s;
+}
+const ROAD_TITLE={balance:'Balance road',tendon:'Tendon road',springy:'Springy road'};
+function startCourse(road){
+  const c=courseState(); buzz(10);
+  if(road==='sprint'){ current=sprintWorkout(sprintInfo(c).stage); }
+  else {
+    current=generate(courseBase(c,road),todayReasons());
+    if(road) { current.road=road; current.title=`${ROAD_TITLE[road]}: ${current.title}`; }
+    else if(c.comeback) current.title=`Comeback: ${current.title}`;
+    else if(c.block) current.title=`${blockOf(c.block.id).name} ${c.block.num}: ${current.title}`;
+  }
+  showWod(current);
+}
+function openBlockPicker(){
+  const c=courseState(), sug=suggestedBlock(c); let sel=sug;
+  const card=b=>{const lock=b.id==='ahon'&&!ahonOpen(c), num=(c.blocks[b.id]||0)+1;
+    return `<button class="c-block press" data-blk="${b.id}" aria-pressed="${b.id===sel}" ${lock?'disabled':''}>
+      <img src="images/progress/block-${b.id}.jpg" alt=""><span><b>${b.name} ${num}</b>${b.id===sug?'<i class="c-sug">Suggested</i>':''}<small>${esc(b.focus)}: ${esc(lock?'opens after the other four':b.desc)}</small></span></button>`;};
+  openSheet(`<h2>Pick your next block</h2><p>Each block is 12 workouts. Any workout you finish still counts.</p>
+    <div class="c-blocks">${BLOCKS.map(card).join('')}</div>
+    <button class="btn primary" id="blkGo">Start ${esc(blockOf(sel).name)}</button>`,b=>{
+      const go=b.querySelector('#blkGo');
+      b.querySelectorAll('[data-blk]').forEach(x=>x.onclick=()=>{buzz(8);sel=x.dataset.blk;b.querySelectorAll('[data-blk]').forEach(y=>y.setAttribute('aria-pressed',y===x));go.textContent=`Start ${blockOf(sel).name}`;});
+      go.onclick=()=>{const c2=courseState();c2.block={id:sel,num:(c2.blocks[sel]||0)+1,start:c2.count};store.set(CKEY,c2);closeSheet();renderHomeCourse();toast(`${blockOf(sel).name} ${c2.block.num} started. Kaya mo 'yan!`);};
+    });
+}
 let courseFull=false;
 function renderHomeCourse(){
   const el=$('#homeCourse'); if(!el) return;
   const c=courseState(), p=coursePos(c.count), run=settings.runner||'woman';
-  const doneToday=doneDays().has(dayKey()), mins=effective(settings,todayReasons()).mins;
-  const seen=store.get('wod.courseSeen',c.count), hop=seen===c.count-1&&p.ui<UNITS.length&&p.done>0&&!reduceMotion();
-  let map='', ry=CPOS[Math.min(p.done,CPOS.length-1)][1];
-  if(p.ui<UNITS.length){
-    const u=UNITS[p.ui], nu=UNITS[p.ui+1];
-    for(let i=0;i<u.len;i++){
-      const [x,y]=CPOS[i], n=p.start+i+1;
-      if(i<p.done) map+=`<span class="cm done${hop&&i===p.done-1?' pop':''}" style="${cpx(x,y)}"></span>`;
-      else if(i===p.done) continue;
-      else if(i<=p.done+2) map+=`<span class="cm next" style="${cpx(x,y)}">${n}</span>`;
+  // comeback route: 3+ weeks since the last workout gives a short, lighter 3-workout route (spec section 2)
+  const ld=lastDone();
+  if(c.count>0&&ld&&Date.now()-ld>=21*DAY&&!c.comeback&&c.comebackFor!==ld){ c.comeback={left:3}; c.comebackFor=ld; store.set(CKEY,c); }
+  const doneToday=doneDays().has(dayKey()), mins=effective(courseBase(c),todayReasons()).mins;
+  // the current leg: a unit, a block, or waiting for a block pick
+  let leg=null;
+  if(p.ui<UNITS.length){ const u=UNITS[p.ui], nu=UNITS[p.ui+1]; leg={len:u.len,done:p.done,start:p.start,mlabel:u.mlabel,chip:`<b>${esc(u.name)}</b>, ${p.done} of ${u.len}`,next:nu?nu.name:'Blocks'}; }
+  else if(c.block){ const b=blockOf(c.block.id), d=c.count-c.block.start; leg={len:BLOCK_LEN,done:d,start:c.block.start,mlabel:`${b.name} ${c.block.num} medal`,chip:`<b>${b.name} ${c.block.num}</b>: ${esc(b.focus)}, ${d} of ${BLOCK_LEN}`,next:'Your pick'}; }
+  if(c.comeback&&leg) leg.chip=`<b>Comeback route</b>, ${3-c.comeback.left} of 3. ${leg.chip}`;
+  const seen=store.get('wod.courseSeen',c.count), hop=leg&&seen===c.count-1&&leg.done>0&&!reduceMotion();
+  let map='', ry=346, rx=195;
+  if(leg){
+    for(let i=0;i<leg.len;i++){
+      const [x,y]=CPOS[i], n=leg.start+i+1;
+      if(i<leg.done) map+=`<span class="cm done${hop&&i===leg.done-1?' pop':''}" style="${cpx(x,y)}"></span>`;
+      else if(i===leg.done) continue;
+      else if(i<=leg.done+2) map+=`<span class="cm next" style="${cpx(x,y)}">${n}</span>`;
       else map+=`<span class="cm ring" style="${cpx(x,y)}"></span>`;
     }
-    const [ax,ay]=CPOS[u.len], left=u.len-p.done;
-    map+=`<button class="cm-tent" style="${cpx(ax,ay)}" aria-label="Aid station: ${esc(u.mlabel)}, ${left} workouts away"><img src="images/progress/aid-station.png" alt=""></button>`;
-    map+=`<span class="cm-pill" style="left:${(ax/3.9).toFixed(2)}%;top:calc(${(ay/6.93).toFixed(2)}% + 26px)"><b>${esc(u.mlabel)}</b><br>${left} workout${left===1?'':'s'} away</span>`;
-    for(let i=u.len+1;i<CPOS.length;i++) map+=`<span class="cm dim" style="${cpx(...CPOS[i])}"></span>`;
-    if(nu&&u.len+3<CPOS.length){const [nx,ny]=CPOS[u.len+3];map+=`<span class="cm-pill soft" style="left:${(nx/3.9).toFixed(2)}%;top:calc(${(ny/6.93).toFixed(2)}% - 40px)">Next: ${esc(nu.name)}</span>`;}
-    const [rx]=CPOS[p.done];
-    const [hx,hy]=hop?CPOS[p.done-1]:[rx,ry];
+    const [ax,ay]=CPOS[leg.len], left=leg.len-leg.done;
+    map+=`<button class="cm-tent" style="${cpx(ax,ay)}" aria-label="Aid station: ${esc(leg.mlabel)}, ${left} workouts away"><img src="images/progress/aid-station.png" alt=""></button>`;
+    map+=`<span class="cm-pill" style="left:${(ax/3.9).toFixed(2)}%;top:calc(${(ay/6.93).toFixed(2)}% + 26px)"><b>${esc(leg.mlabel)}</b><br>${left} workout${left===1?'':'s'} away</span>`;
+    for(let i=leg.len+1;i<CPOS.length;i++) map+=`<span class="cm dim" style="${cpx(...CPOS[i])}"></span>`;
+    if(leg.len+3<CPOS.length){const [nx,ny]=CPOS[leg.len+3];map+=`<span class="cm-pill soft" style="left:${(nx/3.9).toFixed(2)}%;top:calc(${(ny/6.93).toFixed(2)}% - 40px)">Next: ${esc(leg.next)}</span>`;}
+    [rx,ry]=CPOS[leg.done];
+    const [hx,hy]=hop?CPOS[leg.done-1]:[rx,ry];
     map+=`<span class="cm-shadow" id="cmShadow" style="${cpx(hx,hy)};margin-top:2px"></span><img class="cm-runner" id="cmRunner" src="images/progress/runner-${run}.png" alt="" style="${cpx(hx,hy)};margin-top:6px">`;
     map+=doneToday
       ? `<button class="cm-tag rest" id="courseGo" data-x="${rx}" data-y="${ry}" style="left:0;top:0" aria-label="Done today. Go again">${icon('i-check')}<span><b>Done today!</b><small>Go again</small></span></button>`
-      : `<button class="cm-tag" id="courseGo" data-x="${rx}" data-y="${ry}" style="left:0;top:0" aria-label="You are here. Start a ${mins}-minute workout, workout ${c.count+1}">${icon('i-play')}<span><b>Start ${mins} min</b><small>Workout ${c.count+1}</small></span></button>`;
+      : `<button class="cm-tag" id="courseGo" data-x="${rx}" data-y="${ry}" style="left:0;top:0" aria-label="You are here. Start a ${mins}-minute workout, workout ${c.count+1}">${icon('i-play')}<span><b>Start ${mins} min</b><small>${c.comeback?'Comeback workout':'Workout '+(c.count+1)}</small></span></button>`;
   } else {
-    CPOS.forEach(([x,y])=>map+=`<span class="cm done" style="${cpx(x,y)}"></span>`);
-    ry=346;
-    map+=`<button class="cm-tag" id="courseGo" data-x="195" data-y="346" style="left:0;top:0" aria-label="Start workout ${c.count+1}">${icon('i-play')}<span><b>Start workout ${c.count+1}</b><small>Course finished</small></span></button>`;
+    CPOS.forEach(([x,y])=>map+=`<span class="cm dim" style="${cpx(x,y)}"></span>`);
+    ry=405;
+    map+=`<button class="cm-tag cm-pick" id="coursePick" style="${cpx(195,405)}">${icon('i-play')}<span><b>Pick your next block</b><small>Then start workout ${c.count+1}</small></span></button>`;
   }
-  const chip=p.ui<UNITS.length?`<b>${esc(UNITS[p.ui].name)}</b>, ${p.done} of ${UNITS[p.ui].len}`:'<b>Course finished</b>';
+  // side-road signs
+  roadList(c).forEach(r=>{
+    const [sx,sy]=r.xy;
+    if(r.state==='open') map+=`<button class="cm-road" data-road="${r.id}" style="${cpx(sx,sy)}" aria-label="${esc(r.why)}">${icon(r.icon)}${esc(r.name)}</button>`;
+    else map+=`<button class="cm-road off" data-why="${esc(r.why)}" style="${cpx(sx,sy)}" aria-label="${esc(r.name)} road. ${esc(r.why)}">${icon(r.state==='doctor'?'i-shield':r.state==='locked'?'i-lock':'i-clock')}${r.state==='locked'?'':esc(r.name)}</button>`;
+  });
+  const chip=leg?leg.chip:'<b>All three units done</b>. Pick a block to keep going';
   const shelf=c.medals.length?`<div class="c-shelf" aria-label="Finished: ${c.medals.length} medals"><b>Finished</b>${c.medals.slice().reverse().map(m=>`<img src="images/progress/medal-${m.id}.png" alt="">`).join('')}</div>`:'';
   el.innerHTML=`<div class="cview${courseFull?' full':''}"><div class="cmap" role="img" aria-label="Your course map">${map}</div></div>
-    <div class="c-bar"><span>${chip}</span><span><button class="link" id="courseFull">${courseFull?'Show less':'See whole course'}</button> <button class="link" id="courseRunner">Change runner</button></span></div>
-    ${p.ui>=UNITS.length?`<div class="c-done-card"><b>You finished all three units.</b> New blocks to pick from open in the next update. Your workouts still count.</div>`:''}${shelf}`;
+    <div class="c-bar"><span>${chip}</span><span><button class="link" id="courseFull">${courseFull?'Show less':'See whole course'}</button> <button class="link" id="courseRunner">Change runner</button></span></div>${shelf}`;
   const view=el.querySelector('.cview'), mapEl=el.querySelector('.cmap');
   const go=$('#courseGo'); if(go) placeTag(go);
   if(!courseFull){ const H=mapEl.clientHeight, V=view.clientHeight, y=ry/693*H; mapEl.style.transform=`translateY(${-Math.max(0,Math.min(H-V,y-V*0.42))}px)`; }
-  if(go) go.onclick=()=>{buzz(10);current=generate(settings,todayReasons());showWod(current);};
-  if(hop){ const [rx2,ry2]=CPOS[p.done]; go&&(go.style.opacity='0');
+  const g=$('#courseGo'); if(g) g.onclick=()=>startCourse(null);
+  const pk=$('#coursePick'); if(pk) pk.onclick=()=>{buzz(8);openBlockPicker();};
+  el.querySelectorAll('[data-road]').forEach(b=>b.onclick=()=>startCourse(b.dataset.road));
+  el.querySelectorAll('[data-why]').forEach(b=>b.onclick=()=>toast(b.dataset.why));
+  if(hop){ const [rx2,ry2]=CPOS[leg.done]; if(g) g.style.opacity='0';
     setTimeout(()=>{['#cmRunner','#cmShadow'].forEach(q=>{const r=el.querySelector(q);if(r){r.classList.add('hopping');r.style.left=(rx2/3.9).toFixed(2)+'%';r.style.top=(ry2/6.93).toFixed(2)+'%';}});},450);
-    setTimeout(()=>{const g=$('#courseGo');if(g){g.style.transition='opacity .3s';g.style.opacity='1';}store.set('wod.courseSeen',c.count);},1300); }
+    setTimeout(()=>{const t=$('#courseGo');if(t){t.style.transition='opacity .3s';t.style.opacity='1';}store.set('wod.courseSeen',c.count);},1300); }
   else store.set('wod.courseSeen',c.count);
   el.querySelectorAll('.cm-tent').forEach(b=>b.onclick=()=>toast(b.getAttribute('aria-label')));
   $('#courseRunner').onclick=pickRunner;

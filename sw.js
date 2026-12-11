@@ -1,5 +1,5 @@
 // Offline support. Bump CACHE when you change any file so phones get the update.
-const CACHE = 'outlast-v21-4';
+const CACHE = 'outlast-v22';
 const ASSETS = ['./', './index.html', './manifest.json', './fonts/bigshoulders-800.woff2', './fonts/bigshoulders-900.woff2', './fonts/barlow-400.woff2', './fonts/barlow-600.woff2', './fonts/barlow-700.woff2', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png', './images/brand/logo-mark.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
