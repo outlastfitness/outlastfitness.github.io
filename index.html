@@ -1486,7 +1486,7 @@ function renderSummary(){
 /* ================= DOCK (main action) ================= */
 function setDock(){
   const cta=$('#cta'), dock=$('#dock');
-  const show = tab==='gen';
+  const show = tab==='gen' && !$('#view-wod').hidden;
   dock.hidden=!show; document.body.classList.toggle('no-dock',!show);
   if(!show)return;
   if(current && !$('#view-wod').hidden){
