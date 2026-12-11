@@ -1092,10 +1092,12 @@ function shortDose(d){
   if((m=d.match(/^(\d+) times( each side)?/)))return {big:m[1]+'×',small:m[2]?'each side':''};
   if((m=d.match(/^(\d+) sets of (\d+) times( each side)?/)))return {big:m[1]+'×'+m[2],small:m[3]?'sets × reps, each side':'sets × reps'};
   if((m=d.match(/(\d+) seconds?( each side)?/)))return {big:m[1]+'s',small:m[2]?'each side':/hold/i.test(d)?'hold':''};
+  if((m=d.match(/^Hold for (\d+) slow breaths( each side)?/)))return {big:m[1]+' breaths',small:m[2]?'hold, each side':'hold'};
+  if((m=d.match(/^(\d+) (steps|punches)( each side)?/)))return {big:m[1]+' '+m[2],small:m[3]?'each side':''};
   if((m=d.match(/^(\d+) calories/)))return {big:m[1]+' cal',small:'on the machine'};
   return {big:d,small:''};
 }
-const spokenDose = d => {const s=shortDose(d);return s.big.replace('×',' times').replace(/(\d+)s$/,'$1 seconds').replace(' cal',' calories')+(s.small==='each side'?', each side':'');};
+const spokenDose = d => {if(/^(Hold for|\d+ (steps|punches))/.test(d))return d;const s=shortDose(d);return s.big.replace('×',' times').replace(/(\d+)s$/,'$1 seconds').replace(' cal',' calories')+(s.small==='each side'?', each side':'');};
 const hasWeights = eq => eq.some(e=>e==='db'||e==='kb');
 const patternOf = (id,fallback) => (MOVE_BY_ID[id]&&MOVE_BY_ID[id].pattern)||fallback||'stretch';
 
@@ -1185,6 +1187,16 @@ function dose(m,level,factor=1){
   v = m.unit==='sec' ? Math.max(10,Math.round(v/5)*5) : Math.max(3,Math.round(v));
   return doseText(m,v);
 }
+/* In list formats (Max Rounds, Own Pace) the big clock runs the whole block, so a timed move
+   becomes something you can count: breaths for holds, steps or punches for moving moves. */
+const STEP_RATE={'heel-to-toe-walk':0.5,'walk-backward':0.75,'shadow-boxing':2};
+function countDose(m,level,f=1){
+  const d=dose(m,level,f); if(m.unit!=='sec') return d;
+  const v=+d.match(/\d+/)[0], each=m.each?' each side':'';
+  if(isHold(m)) return `Hold for ${Math.max(3,Math.round(v/4))} slow breaths${each}`;
+  const r=STEP_RATE[m.id]??1.5, n=r<1?Math.max(6,Math.round(v*r)):Math.max(10,Math.round(v*r/10)*10);
+  return `${n} ${m.id==='shadow-boxing'?'punches':'steps'}${each}`;
+}
 function pickMoves(pool,k,preferEquip){
   const ordered = pool.map(m=>({m,r:Math.random()*(preferEquip&&m.equip!=='none'?1.8:1)})).sort((a,b)=>b.r-a.r).map(x=>x.m);
   const chosen=[], used=new Set();
@@ -1212,8 +1224,15 @@ function buildMain(fmt,moves,min,level,f=1,easyIntervals=false){
     return {title,desc,short,items,segs,rounds};
   }
   if(fmt==='emom'){
-    items = moves.map(m=>item(m,dose(m,level,0.7*f)));
-    for(let i=0;i<min;i++){const it=items[i%items.length];segs.push(workSeg(it,60,it.dose,`Minute ${i+1} of ${min}`,'Done early? Rest till the minute ends.'));}
+    // timed moves: the clock runs the move itself, then a rest screen fills the rest of the minute
+    const secOf = m => m.unit==='sec' ? Math.min(+(dose(m,level,0.7*f).match(/\d+/)[0]), m.each?20:40) : 0;
+    const vs = moves.map(secOf);
+    items = moves.map((m,j)=>item(m, vs[j] ? doseText(m,vs[j]) : dose(m,level,0.7*f)));
+    for(let i=0;i<min;i++){const j=i%items.length, it=items[j], sub=`Minute ${i+1} of ${min}`;
+      if(vs[j]){ const w=vs[j]*(moves[j].each?2:1);
+        segs.push(workSeg(it,w,it.dose,sub,moves[j].each?'Switch sides halfway.':'Rest comes next.'));
+        segs.push({kind:'rest',secs:60-w,title:'Rest',sub:`${sub}: rest till the next minute`});
+      } else segs.push(workSeg(it,60,it.dose,sub,'Done early? Rest till the minute ends.'));}
     title=`Every Minute`;
     short='Each minute, do one move. Rest the leftover time.';
     desc=`When each new minute starts, do the move below. Finished early? Rest until the next minute begins. Keep going down the list until ${min} minutes are up.`;
@@ -1231,13 +1250,13 @@ function buildMain(fmt,moves,min,level,f=1,easyIntervals=false){
     short=`Move ${w}s, rest ${r}s${rounds>1?`, ${rounds} rounds`:''}. The timer tells you when.`;
     desc=`Do each move for ${w} seconds, then rest for ${r} seconds. Go down the list in order${rounds>1?`, ${rounds} times through`:''}.`;
   } else if(fmt==='amrap'){
-    items = moves.map(m=>item(m,dose(m,level,f)));
+    items = moves.map(m=>item(m,countDose(m,level,f)));
     segs.push({kind:'amrap',secs:min*60,title:'Max Rounds',list:items});
     title=`Max Rounds`;
     short=`Repeat the list until time's up. Tap +1 each round.`;
     desc=`Do the moves in order, then start again from the top for ${min} minutes. Go at a pace where you can still talk.`;
   } else {
-    items = moves.map(m=>item(m,dose(m,level,f)));
+    items = moves.map(m=>item(m,countDose(m,level,f)));
     rounds = Math.max(2,Math.min(5,Math.round(min*60/(moves.length*45+60))));
     segs.push({kind:'rounds',secs:min*60,title:'Own Pace',list:items,target:rounds});
     title=`Own Pace`;
