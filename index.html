@@ -622,11 +622,11 @@ dialog.intro[open]{animation:fade .3s}
       <p class="greet" id="greet"></p>
       <h1 class="hero" id="hero"></h1>
       <button class="rankstrip join press" id="resumeRow" hidden aria-label="Resume your unfinished workout"></button>
-      <div id="homeCourse"></div>
-      <h2 class="label">Today's workout</h2>
       <button class="bib" id="summary" aria-label="Change workout settings"></button>
       <h2 class="label">Anything in the way today?</h2>
       <div class="chips" id="reasons" role="group" aria-label="Anything in the way today?"></div>
+      <h2 class="label">Your course</h2>
+      <div id="homeCourse"></div>
       <button class="streak" id="streak" aria-label="How your streak works"></button>
       <button class="rankstrip press" id="rankStrip" hidden aria-label="Your leaderboard ranks. Open the Rank tab"></button>
       <button class="rankstrip join basics press" id="basicsRow" hidden aria-label="Learn the basic moves"></button>
@@ -1486,7 +1486,7 @@ function renderSummary(){
 /* ================= DOCK (main action) ================= */
 function setDock(){
   const cta=$('#cta'), dock=$('#dock');
-  const show = tab==='gen' && !$('#view-wod').hidden;
+  const show = tab==='gen';
   dock.hidden=!show; document.body.classList.toggle('no-dock',!show);
   if(!show)return;
   if(current && !$('#view-wod').hidden){
