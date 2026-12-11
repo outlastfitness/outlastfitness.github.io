@@ -1535,7 +1535,7 @@ function openCustomize(){
     <div class="opt-group"><h3>Level <button class="icon-btn" data-help="level" aria-label="Which level am I?">${icon('i-help')}</button></h3>${seg('level',LEVELS,settings.level)}
       ${lightNote()}</div>
     <div class="opt-group"><h3>Age group <button class="icon-btn" data-help="age" aria-label="Why ask my age?">${icon('i-help')}</button></h3>${seg('age',AGES,settings.age)}</div>
-    <div class="opt-group"><h3>Runner on your course</h3>${seg('runner',RUNNERS,settings.runner||'woman')}</div>
+    <div class="opt-group"><h3>Runner on your course</h3><button class="btn" id="runnerOpen"><img src="images/progress/runner-${settings.runner||'woman'}.png" alt="" style="width:14px;height:32px">Change runner</button></div>
     <div class="opt-group"><h3>Equipment</h3><div class="chips">${EQUIP.map(e=>`<button class="chip press" data-eq="${e.id}" aria-pressed="${settings.equip.includes(e.id)}" ${e.id==='none'?'disabled':''}>${icon('e-'+e.id)}${esc(e.label)}</button>`).join('')}</div></div>
     <div class="opt-group" id="styleGroup"><h3>Style <button class="icon-btn" data-help="styles" aria-label="Workout styles explained">${icon('i-help')}</button></h3><div class="chips" role="group">${FORMATS.map(o=>`<button class="chip press" data-k="format" data-v="${o.id}" aria-pressed="${o.id===settings.format}">${esc(o.label)}</button>`).join('')}</div></div>
     <div class="switch-row"><div><b>Joint-friendly</b> <button class="icon-btn" style="width:36px;height:36px;display:inline-grid;vertical-align:middle" data-help="jf" aria-label="What is joint-friendly?">${icon('i-help')}</button><small>No jumping, no heavy overhead</small></div>
@@ -1558,6 +1558,7 @@ function openCustomize(){
       b.querySelector('#tendon').onclick=e=>{settings.tendon=!settings.tendon;saveSettings();e.currentTarget.setAttribute('aria-checked',settings.tendon);};
       b.querySelector('#redoCheck').onclick=()=>{closeSheet();showScreen();};
       b.querySelector('#basicsOpen').onclick=()=>{buzz(8);openBasics();};
+      b.querySelector('#runnerOpen').onclick=()=>{buzz(8);pickRunner();};
       b.querySelector('#reportOpen').onclick=()=>{buzz(8);openReport();};
       const dok=b.querySelector('#doctorOk'); if(dok) dok.onclick=()=>{doctorOk();closeSheet();};
       b.querySelector('[data-close]').onclick=closeSheet;
@@ -1568,7 +1569,7 @@ function openCustomize(){
 /* ================= REPORT A PROBLEM =================
    Reports go to Supabase through submit_feedback() (see 2026-12-08-outlast-feedback-schema.sql).
    Signing in is not needed. Offline reports wait on the phone (FBQ) and go out later. */
-const APP_VER = '21';
+const APP_VER = '21.1';
 const FBQ = 'wod.feedback.queue';
 const FB_KINDS = [{id:'bug',label:"Something's broken"},{id:'complaint',label:'Complaint'},{id:'idea',label:'Suggestion'},{id:'unsafe',label:'Unsafe or painful'}];
 function deviceInfo(){
@@ -1858,7 +1859,7 @@ function placeTag(t){
 function pickRunner(){
   const cur=settings.runner||'woman';
   openSheet(`<h2>Pick your runner</h2><p>This runner shows where you are on your course. You can change it any time in the bib settings.</p>
-    <div class="c-runners">${RUNNERS.map(r=>`<button class="press" data-run="${r.id}" aria-pressed="${r.id===cur}"><img src="images/progress/runner-${r.id}.png" alt="">${esc(r.label)}</button>`).join('')}</div>
+    <div class="c-runners">${RUNNERS.map(r=>`<button class="press" data-run="${r.id}" aria-pressed="${r.id===cur}" aria-label="${esc(r.label)} runner"><img src="images/progress/runner-${r.id}.png" alt=""></button>`).join('')}</div>
     <button class="btn primary" data-close>Done</button>`,b=>{
       b.querySelectorAll('[data-run]').forEach(x=>x.onclick=()=>{buzz(8);settings.runner=x.dataset.run;saveSettings();b.querySelectorAll('[data-run]').forEach(y=>y.setAttribute('aria-pressed',y===x));});
       b.querySelector('[data-close]').onclick=()=>{if(!settings.runner){settings.runner='woman';saveSettings();}closeSheet();if(tab==='course')renderCourse();};
