@@ -433,6 +433,29 @@ body.timing #toast{bottom:calc(24px + env(safe-area-inset-bottom))}
 .t-clock{position:absolute;inset:0;display:grid;place-items:center;font-family:var(--display);font-weight:900;font-size:min(17vw,9vh,68px);font-variant-numeric:tabular-nums;line-height:1}
 .t-clock.pulse{animation:pulse .5s}
 @keyframes pulse{50%{transform:scale(1.12)}}
+.cm-flag{position:absolute;transform:translate(-2px,-30px);width:26px;height:26px;padding:3px;border:0;border-radius:6px;background:#F5C33B;color:#24282C;box-shadow:0 1px 4px rgba(23,25,27,.35);display:flex;align-items:center;justify-content:center;cursor:pointer}
+.cm-flag.soon{background:rgba(255,255,255,.9);cursor:default}
+.cm-flag .ico{width:18px;height:18px}
+.rc-scene{display:block;width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:12px;margin-bottom:var(--s3)}
+.rc-medal{display:flex;justify-content:center;background:var(--red);border-radius:12px;padding:var(--s4);margin-bottom:var(--s3)}.rc-medal img{height:150px}
+.rc-title{margin-bottom:0}
+.rc-stats{grid-template-columns:repeat(4,1fr)}
+.rc-then{display:flex;align-items:center;justify-content:center;gap:var(--s3);margin:var(--s3) 0;padding:var(--s3);background:var(--sunk);border-radius:10px;text-align:center}
+.rc-then small{display:block;color:var(--muted)}.rc-then .ico{width:22px;height:22px;flex:none}
+.rc-list{list-style:none;padding:0;margin:0 0 var(--s3)}.rc-list li{padding:6px 0;border-bottom:1px solid var(--line)}
+.rc-line{margin:var(--s2) 0}
+.rc-medals{margin:var(--s3) 0}
+.rc-check{margin:var(--s4) 0;padding:var(--s3) var(--s4);border:1px solid var(--line);border-radius:12px}
+.rc-check h3{margin:0}
+.rc-q{margin:var(--s3) 0}.rc-q>span{display:block;font-weight:700;margin-bottom:6px}
+.rc-saved{min-height:1.2em;margin:0;color:var(--muted);font-weight:700}
+.rc-all{display:flex;flex-direction:column;gap:var(--s2);margin:var(--s3) 0}
+.rc-all button{display:flex;align-items:center;gap:var(--s3);text-align:left;padding:var(--s3);border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);cursor:pointer}
+.rc-all small{display:block;color:var(--muted)}.rc-all .ico{width:24px;height:24px;flex:none}
+.rc-opts{display:flex;flex-direction:column;gap:var(--s2);margin:var(--s3) 0}
+.rc-opt{display:flex;align-items:center;gap:var(--s3);min-height:44px;font-weight:700}.rc-opt input{width:22px;height:22px;accent-color:var(--red)}
+.rc-name{min-height:48px;border:1px solid var(--line);border-radius:8px;padding:0 12px;font:inherit;background:var(--surface);color:var(--ink)}
+.rc-prev img{display:block;width:60%;margin:var(--s3) auto;border-radius:10px;box-shadow:0 2px 10px rgba(0,0,0,.2)}
 .wlog{width:100%;max-width:420px;margin:var(--s3) auto 0;padding:var(--s3) var(--s4);border-radius:12px;background:rgba(255,255,255,.12);text-align:center}
 .wlog:not(.dark){background:var(--surface);border:1px solid var(--line);color:var(--ink);margin-bottom:var(--s2)}
 .wlog p{margin:0}.wlog p b{display:block;font-size:var(--t-md)}.wlog p small{opacity:.8;font-size:var(--t-sm)}
@@ -539,7 +562,7 @@ dialog.intro[open]{animation:fade .3s}
 .cm.dim{width:10px;height:10px;border-radius:50%;border:3px solid rgba(255,255,255,.55)}
 .cm-shadow{position:absolute;width:32px;height:8px;border-radius:50%;background:rgba(23,25,27,.35);transform:translate(-50%,0)}
 .cm-runner{position:absolute;width:28px;height:64px;transform:translate(-50%,-100%);pointer-events:none}
-.cm-tag{position:absolute;width:176px;box-sizing:border-box;background:var(--red);color:#fff;border:0;border-bottom:4px solid var(--red-deep);border-radius:12px;padding:8px 12px;display:flex;align-items:center;gap:8px;text-align:left;box-shadow:0 1px 4px rgba(23,25,27,.35);cursor:pointer}
+.cm-tag{position:absolute;width:176px;box-sizing:border-box;background:var(--red);color:#fff;border:0;border-bottom:4px solid var(--red-deep);border-radius:12px;padding:8px 12px;display:flex;align-items:center;gap:8px;text-align:left;box-shadow:0 1px 4px rgba(23,25,27,.35);cursor:pointer;z-index:3}
 .cm-tag .ico{width:20px;height:20px;flex:none;fill:#fff;stroke:none}
 .cm-tag b{display:block;font-size:16px;line-height:1.15}.cm-tag small{display:block;font-size:13px;color:#FFE3DB}
 .cm-tent{position:absolute;width:64px;height:67px;transform:translate(-50%,-70%);border:0;padding:0;background:none;cursor:pointer}
@@ -1669,7 +1692,7 @@ function openCustomize(){
 /* ================= REPORT A PROBLEM =================
    Reports go to Supabase through submit_feedback() (see 2026-12-08-outlast-feedback-schema.sql).
    Signing in is not needed. Offline reports wait on the phone (FBQ) and go out later. */
-const APP_VER = '23';
+const APP_VER = '24';
 const FBQ = 'wod.feedback.queue';
 const FB_KINDS = [{id:'bug',label:"Something's broken"},{id:'complaint',label:'Complaint'},{id:'idea',label:'Suggestion'},{id:'unsafe',label:'Unsafe or painful'}];
 function deviceInfo(){
@@ -1920,12 +1943,12 @@ function suggestedBlock(c){
 function courseAdd(w){
   const c=courseState(), b=coursePos(c.count); c.count++;
   const a=coursePos(c.count); let medal=null;
-  if(a.ui>b.ui&&b.ui<UNITS.length){ medal={...UNITS[b.ui],pick:a.ui>=UNITS.length}; c.medals.push({id:medal.medal,unit:medal.id,at:Date.now()}); }
+  if(a.ui>b.ui&&b.ui<UNITS.length){ medal={...UNITS[b.ui],pick:a.ui>=UNITS.length}; c.medals.push({id:medal.medal,unit:medal.id,label:medal.mlabel,at:Date.now()}); }
   if(c.block && c.count-c.block.start>=BLOCK_LEN){
     const bl=blockOf(c.block.id);
     medal={medal:bl.id,mlabel:`${bl.name} ${c.block.num} medal`,lv:null,pick:true};
     c.blocks[bl.id]=(c.blocks[bl.id]||0)+1; c.last[bl.id]=Date.now();
-    c.medals.push({id:bl.id,unit:bl.id+c.block.num,at:Date.now()}); c.block=null;
+    c.medals.push({id:bl.id,unit:bl.id+c.block.num,label:medal.mlabel,at:Date.now()}); c.block=null;
   }
   if(w&&w.sprint){ c.sprint.n++; c.sprint.last=Date.now(); }
   if(c.comeback){ c.comeback.left--; if(c.comeback.left<=0) c.comeback=null; }
@@ -2040,6 +2063,158 @@ function openBlockPicker(){
     });
 }
 let courseFull=false;
+/* ===== Recaps, "feels easier" check-in and sharing (v24, spec sections 6-8).
+   Recaps at 10, 25, 50, 75, 100, then every 50 workouts (course count), at each aid station, and once at one year.
+   Everything stays on this phone. Check-in and health answers are never on a share card (RA 10173). ===== */
+const RCKEY='wod.recaps';
+const isMilestone = n => [10,25,50,75,100].includes(n) || (n>100 && n%50===0);
+const nextMilestone = n => { let m=n+1; while(!isMilestone(m)) m++; return m; };
+const recapStore = () => { const r=store.get(RCKEY,{}); r.list=r.list||[]; r.checkins=r.checkins||{}; return r; };
+const recapScene = m => m<50?'recap-010':m<100?'recap-050':m%100===0?'recap-100':'recap-150';
+const mname = id => { const m=MOVES.find(x=>x.id===id); return m?twoNames(m)[0]:String(id).replace(/-/g,' ').replace(/^./,c=>c.toUpperCase()); };
+const days = n => `${n} day${n===1?'':'s'}`;
+function bestStreak(){
+  const days=[...doneDays()].sort(); let best=0,run=0,prev=null;
+  for(const k of days){ const d=new Date(k+'T12:00:00'); run=prev&&Math.round((d-prev)/DAY)===1?run+1:1; best=Math.max(best,run); prev=d; }
+  return best;
+}
+function recapData(from,to){
+  const h=histAll().filter(e=>e.done>from&&e.done<=to);
+  const mins=Math.round(h.reduce((a,e)=>a+(e.secs||0),0)/60);
+  const strength=new Set(h.filter(e=>e.wod&&e.wod.fmt==='strength').map(e=>dayKey(new Date(e.done)))).size;
+  const cnt={}; h.forEach(e=>((e.wod&&e.wod.items)||[]).forEach(i=>{ if(MOVES.some(m=>m.id===i.id)) cnt[i.id]=(cnt[i.id]||0)+1; }));
+  const top=Object.entries(cnt).sort((a,b)=>b[1]-a[1])[0];
+  const all=store.get(LKEY,{}), lifts=[];
+  for(const id in all){
+    const L=all[id].filter(e=>e.d>from&&e.d<=to); if(!L.length) continue;
+    const before=all[id].find(e=>e.d<=from), a=before||L[L.length-1], b=L[0];
+    if(a===b) continue;
+    lifts.push({id,a,b,gain:kgOf(b)-kgOf(a)});
+  }
+  lifts.sort((x,y)=>y.gain-x.gain);
+  const medals=courseState().medals.filter(m=>m.at>from&&m.at<=to);
+  const sorted=h.slice().sort((x,y)=>x.done-y.done);
+  return {n:h.length,mins,strength,top:top?{id:top[0],n:top[1]}:null,lifts:lifts.slice(0,3),medals,first:sorted[0],last:sorted[sorted.length-1]};
+}
+/* After a finished workout: which recaps are new? Saves them so they can be opened again from the map. */
+function newRecaps(r){
+  const rs=recapStore(), now=Date.now(), out=[], c=courseState(), n=r.course?r.course.count:c.count;
+  const first=firstDone();
+  if(first&&now-first>=365*DAY&&!rs.list.some(x=>x.kind==='year')) out.push({kind:'year',at:now,n});
+  if(isMilestone(n)&&!rs.list.some(x=>x.kind==='m'&&x.m===n)) out.push({kind:'m',m:n,at:now,n});
+  if(r.course&&r.course.medal){ const md=c.medals, prev=md.length>1?md[md.length-2].at:(c.since||0);
+    out.push({kind:'aid',label:r.course.medal.mlabel,medal:r.course.medal.medal,from:Math.min(prev,now-1),at:now,n}); }
+  if(out.length){ rs.list.push(...out); store.set(RCKEY,rs); }
+  return out;
+}
+function recapInfo(rec){
+  const rs=recapStore();
+  if(rec.kind==='m'){
+    const prev=rs.list.filter(x=>x.kind==='m'&&x.m<rec.m).sort((a,b)=>b.m-a.m)[0];
+    const vsFirst=rec.m<=25||rec.m%100===0||!prev;
+    return {title:`${rec.m} workouts!`,img:`images/progress/${recapScene(rec.m)}.jpg`,from:vsFirst?0:prev.at,vsFirst,
+      sub:vsFirst?'Since your first workout':`Since your ${prev.m}-workout recap`,check:'m'+rec.m,next:nextMilestone(rec.m)};
+  }
+  if(rec.kind==='year') return {title:'One year of Outlast!',img:'images/progress/recap-100.jpg',from:0,vsFirst:true,sub:'Since your first workout',check:'year',next:nextMilestone(rec.n)};
+  return {title:`${rec.label}!`,medal:`images/progress/medal-${rec.medal}.png`,from:rec.from,vsFirst:false,sub:'This part of your course',check:null,next:nextMilestone(rec.n)};
+}
+const CHECKQ=[{id:'stairs',q:'Climbing a flight of stairs'},{id:'floor',q:'Getting up from the floor'},{id:'carry',q:'Carrying groceries or a bag of rice'}];
+const CHECKA=[{id:'harder',l:'Harder'},{id:'same',l:'Same'},{id:'easier',l:'Easier'}];
+function openRecap(rec){
+  const R=recapInfo(rec), d=recapData(R.from,rec.at), rs=recapStore(), saved=R.check&&rs.checkins[R.check];
+  const fl=e=>e&&e.wod&&e.wod.settings?`${e.wod.settings.mins} min, ${esc(levelLabel(e.wod.settings.level))}`:'';
+  const then = R.vsFirst&&d.first&&d.last&&d.first!==d.last ? `<div class="rc-then"><div><small>First workout</small><b>${fl(d.first)}</b></div>${icon('i-chev')}<div><small>Latest</small><b>${fl(d.last)}</b></div></div>` : '';
+  const lifts = d.lifts.length ? `<h3>Lifts</h3><ul class="rc-list">${d.lifts.map(l=>`<li><b>${esc(mname(l.id))}</b> ${wText(l.a)} → ${wText(l.b)}</li>`).join('')}</ul>` : '';
+  const medals = d.medals.length ? `<div class="c-shelf rc-medals"><b>Finished</b>${d.medals.map(m=>`<img src="images/progress/medal-${m.id}.png" alt="${esc(m.label||'Medal')}">`).join('')}</div>` : '';
+  const check = R.check ? `<div class="rc-check" id="rcCheck"><h3>Feels easier?</h3><p class="muted-line">Compared with when you started. Only on this phone, never shared.</p>
+    ${CHECKQ.map(q=>`<div class="rc-q"><span>${q.q}</span><div class="seg" role="group" aria-label="${q.q}">${CHECKA.map(a=>`<button data-q="${q.id}" data-a="${a.id}" aria-pressed="${!!(saved&&saved.a[q.id]===a.id)}">${a.l}</button>`).join('')}</div></div>`).join('')}
+    <p class="rc-saved" id="rcSaved">${saved?'Saved.':''}</p></div>` : '';
+  openSheet(`${R.img?`<img class="rc-scene" src="${R.img}" alt="">`:`<div class="rc-medal"><img src="${R.medal}" alt=""></div>`}
+    <h2 class="rc-title">${esc(R.title)}</h2><p class="muted-line">${esc(R.sub)}</p>
+    <div class="stats rc-stats">
+      <div class="stat"><b>${d.n}</b><small>workouts</small></div>
+      <div class="stat"><b>${d.mins}</b><small>minutes</small></div>
+      <div class="stat"><b>${d.strength}</b><small>strength days</small></div>
+      <div class="stat"><b>${bestStreak()}</b><small>best streak</small></div>
+    </div>
+    ${then}${medals}${lifts}
+    ${d.top?`<p class="rc-line">Most done: <b>${esc(mname(d.top.id))}</b> (${d.top.n} times)</p>`:''}
+    <p class="rc-line">Next recap at <b>${R.next} workouts</b>.</p>
+    ${check}
+    <button class="btn" id="rcShare">${icon('i-share')}Share</button>
+    <button class="btn primary" data-close>Done</button>`, b=>{
+      b.querySelector('[data-close]').onclick=closeSheet;
+      b.querySelectorAll('[data-q]').forEach(x=>x.onclick=()=>{
+        const st=recapStore(), cur=st.checkins[R.check]||{a:{},d:0};
+        cur.a[x.dataset.q]=x.dataset.a; cur.d=Date.now(); st.checkins[R.check]=cur; store.set(RCKEY,st); buzz(8);
+        b.querySelectorAll(`[data-q="${x.dataset.q}"]`).forEach(y=>y.setAttribute('aria-pressed',y===x));
+        $('#rcSaved').textContent=Object.keys(cur.a).length===3?'Saved. Thank you!':'Saved.';
+      });
+      $('#rcShare').onclick=()=>openShare(rec,R,d);
+    });
+}
+function openRecapList(){
+  const rs=recapStore(), L=rs.list.slice().sort((a,b)=>b.at-a.at);
+  openSheet(`<h2>Your recaps</h2>${L.length?`<div class="rc-all">${L.map((x,i)=>{const R=recapInfo(x);return `<button class="press" data-i="${rs.list.indexOf(x)}">${icon(x.kind==='aid'?'i-trophy':'i-flag')}<span><b>${esc(R.title)}</b><small>${new Date(x.at).toLocaleDateString()}</small></span></button>`;}).join('')}</div>`:`<p>Your first recap comes at ${nextMilestone(courseState().count)} workouts.</p>`}
+    <button class="btn primary" data-close>Close</button>`, b=>{
+      b.querySelector('[data-close]').onclick=closeSheet;
+      b.querySelectorAll('[data-i]').forEach(x=>x.onclick=()=>openRecap(rs.list[+x.dataset.i]));
+    });
+}
+/* Story-size share card (1080x1920). The user ticks what shows; check-in and health answers are never included. */
+function openShare(rec,R,d){
+  const nick=(LB.profile&&LB.profile.nickname)||'';
+  const total=rec.n||courseState().count, medals=courseState().medals.filter(m=>m.at<=rec.at);
+  const opts=[{id:'total',l:`Total workouts (${total})`,on:true},{id:'medals',l:`Medals (${medals.length})`,on:medals.length>0,hide:!medals.length},
+    {id:'streak',l:`Best streak (${days(bestStreak())})`,on:true},{id:'lifts',l:'Lift weights',on:false,hide:!d.lifts.length},{id:'name',l:'My name',on:false}];
+  openSheet(`<h2>Share your recap</h2><p class="muted-line">Pick what shows on the picture. Check-in and health answers are never shared.</p>
+    <div class="rc-opts">${opts.filter(o=>!o.hide).map(o=>`<label class="rc-opt"><input type="checkbox" data-o="${o.id}" ${o.on?'checked':''}><span>${esc(o.l)}</span></label>`).join('')}
+      <input class="rc-name" id="rcName" type="text" maxlength="24" placeholder="Name to show" value="${esc(nick)}" hidden></div>
+    <div class="rc-prev" id="rcPrev"></div>
+    <button class="btn primary" id="rcMake">${icon('i-share')}Make picture</button>
+    <button class="btn" data-close>Back</button>`, b=>{
+      const nm=$('#rcName'), cb=b.querySelector('[data-o="name"]');
+      cb.onchange=()=>{nm.hidden=!cb.checked;if(cb.checked)nm.focus();};
+      b.querySelector('[data-close]').onclick=()=>openRecap(rec);
+      $('#rcMake').onclick=async()=>{
+        const on={}; b.querySelectorAll('[data-o]').forEach(x=>on[x.dataset.o]=x.checked);
+        const btn=$('#rcMake'); btn.disabled=true;
+        try{
+          const blob=await shareCard(R,{total,medals,lifts:d.lifts,on,name:on.name?nm.value.trim():''});
+          const url=URL.createObjectURL(blob), file=new File([blob],'outlast-recap.png',{type:'image/png'});
+          $('#rcPrev').innerHTML=`<img src="${url}" alt="Your recap picture">`;
+          if(navigator.canShare&&navigator.canShare({files:[file]})){ btn.innerHTML=icon('i-share')+'Share picture'; btn.onclick=()=>navigator.share({files:[file],title:'My Outlast recap'}).catch(()=>{}); }
+          else { btn.outerHTML=`<a class="btn primary" id="rcMake" href="${url}" download="outlast-recap.png">Save picture</a>`; }
+        }catch(e){ toast('Could not make the picture. Try again.'); }
+        if($('#rcMake')) $('#rcMake').disabled=false;
+      };
+    });
+}
+const loadImg = src => new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=src;});
+async function shareCard(R,o){
+  const W=1080,H=1920, cv=document.createElement('canvas'); cv.width=W; cv.height=H; const g=cv.getContext('2d');
+  try{ await Promise.all(['900 120px "Big Shoulders Display"','700 52px Barlow','600 40px Barlow'].map(f=>document.fonts.load(f))); }catch(e){}
+  const D='"Big Shoulders Display","Arial Narrow",Impact,sans-serif', B='Barlow,system-ui,sans-serif';
+  g.fillStyle='#F7F7F4'; g.fillRect(0,0,W,H);
+  // top picture
+  if(R.img){ const im=await loadImg(R.img), sc=Math.max(W/im.width,900/im.height); g.drawImage(im,(W-im.width*sc)/2,(900-im.height*sc)/2,im.width*sc,im.height*sc); }
+  else { g.fillStyle='#D4371C'; g.fillRect(0,0,W,900); const im=await loadImg(R.medal), h=620, w=im.width*h/im.height; g.drawImage(im,(W-w)/2,190,w,h); }
+  // brand
+  try{ const lg=await loadImg('images/brand/logo-mark.png'); g.fillStyle='rgba(255,255,255,.92)'; g.beginPath(); g.roundRect(48,48,420,112,56); g.fill(); g.drawImage(lg,62,58,92,92); }catch(e){}
+  g.fillStyle='#24282C'; g.font=`900 64px ${D}`; g.textBaseline='middle'; g.fillText('OUTLAST',170,106);
+  // text
+  let y=1030; g.textBaseline='alphabetic'; g.fillStyle='#D4371C'; let ts=132; do{g.font=`900 ${ts}px ${D}`;ts-=6;}while(g.measureText(R.title.toUpperCase()).width>W-144&&ts>60); g.fillText(R.title.toUpperCase(),72,y); y+=20;
+  g.fillStyle='#24282C';
+  const line=(t,size=56,w=700)=>{y+=size+30; g.font=`${w} ${size}px ${B}`; g.fillText(t,72,y);};
+  if(o.on.total) line(`${o.total} workouts done`);
+  if(o.on.streak) line(`Best streak: ${days(bestStreak())}`);
+  if(o.on.lifts) for(const l of o.lifts) line(`${mname(l.id)}: ${wText(l.a)} → ${wText(l.b)}`,44,600);
+  if(o.name) line(`— ${o.name}`,52,700);
+  if(o.on.medals&&o.medals.length){ line(`${o.medals.length} medal${o.medals.length===1?'':'s'}`); y+=28;
+    let x=72; const h=Math.min(150,H-220-y); if(h>60) for(const m of o.medals.slice(-8)){ try{const im=await loadImg(`images/progress/medal-${m.id}.png`), w=im.width*h/im.height; g.drawImage(im,x,y,w,h); x+=w+18;}catch(e){} } }
+  g.fillStyle='#5C6166'; g.font=`600 40px ${B}`; g.fillText('You vs. You, for life.',72,H-120); g.fillText('outlastfitness.github.io',72,H-64);
+  return await new Promise(ok=>cv.toBlob(ok,'image/png'));
+}
 function renderHomeCourse(){
   const el=$('#homeCourse'); if(!el) return;
   const c=courseState(), p=coursePos(c.count), run=settings.runner||'woman';
@@ -2061,6 +2236,9 @@ function renderHomeCourse(){
       else if(i===leg.done) continue;
       else if(i<=leg.done+2) map+=`<span class="cm next" style="${cpx(x,y)}">${n}</span>`;
       else map+=`<span class="cm ring" style="${cpx(x,y)}"></span>`;
+      if(isMilestone(n)){ const has=recapStore().list.some(r=>r.kind==='m'&&r.m===n);
+        map+= has ? `<button class="cm-flag" data-recap="${n}" style="${cpx(x,y)}" aria-label="Your ${n}-workout recap">${icon('i-flag')}</button>`
+                  : `<span class="cm-flag soon" style="${cpx(x,y)}" role="img" aria-label="Recap at ${n} workouts">${icon('i-flag')}</span>`; }
     }
     const [ax,ay]=CPOS[leg.len], left=leg.len-leg.done;
     map+=`<button class="cm-tent" style="${cpx(ax,ay)}" aria-label="Aid station: ${esc(leg.mlabel)}, ${left} workouts away"><img src="images/progress/aid-station.png" alt=""></button>`;
@@ -2087,7 +2265,7 @@ function renderHomeCourse(){
   const chip=leg?leg.chip:'<b>All three units done</b>. Pick a block to keep going';
   const shelf=c.medals.length?`<div class="c-shelf" aria-label="Finished: ${c.medals.length} medals"><b>Finished</b>${c.medals.slice().reverse().map(m=>`<img src="images/progress/medal-${m.id}.png" alt="">`).join('')}</div>`:'';
   el.innerHTML=`<div class="cview${courseFull?' full':''}"><div class="cmap" role="img" aria-label="Your course map">${map}</div></div>
-    <div class="c-bar"><span>${chip}</span><span><button class="link" id="courseFull">${courseFull?'Show less':'See whole course'}</button> <button class="link" id="courseRunner">Change runner</button></span></div>${shelf}`;
+    <div class="c-bar"><span>${chip}</span><span><button class="link" id="courseFull">${courseFull?'Show less':'See whole course'}</button> <button class="link" id="courseRunner">Change runner</button>${recapStore().list.length?' <button class="link" id="courseRecaps">Recaps</button>':''}</span></div>${shelf}`;
   const view=el.querySelector('.cview'), mapEl=el.querySelector('.cmap');
   const go=$('#courseGo'); if(go) placeTag(go);
   if(!courseFull){ const H=mapEl.clientHeight, V=view.clientHeight, y=ry/693*H; mapEl.style.transform=`translateY(${-Math.max(0,Math.min(H-V,y-V*0.42))}px)`; }
@@ -2101,17 +2279,23 @@ function renderHomeCourse(){
   else store.set('wod.courseSeen',c.count);
   el.querySelectorAll('.cm-tent').forEach(b=>b.onclick=()=>toast(b.getAttribute('aria-label')));
   $('#courseRunner').onclick=pickRunner;
+  const rcl=$('#courseRecaps'); if(rcl) rcl.onclick=openRecapList;
+  el.querySelectorAll('[data-recap]').forEach(b=>b.onclick=()=>{const r=recapStore().list.find(x=>x.kind==='m'&&x.m===+b.dataset.recap);if(r)openRecap(r);});
   $('#courseFull').onclick=()=>{buzz(8);courseFull=!courseFull;renderHomeCourse();};
 }
 /* Put the Start tag beside the runner where it fits; otherwise above it (below it near the top edge). */
 function placeTag(t){
   const m=t.parentNode, W=m.clientWidth, H=m.clientHeight, x=+t.dataset.x/390*W, y=+t.dataset.y/693*H, tw=t.offsetWidth||176, th=t.offsetHeight||48;
-  let l,tp;
-  if(x+22+tw<=W-6){l=x+22;tp=y-th-14;}
-  else if(x-22-tw>=6){l=x-22-tw;tp=y-th-14;}
-  else {l=Math.min(Math.max(6,x-tw/2),W-tw-6);tp=y-64-th-6;}
-  if(tp<6) tp=y+14;
-  t.style.left=l+'px'; t.style.top=tp+'px';
+  // try beside (right, left), then above, then below; skip spots that hit a road sign or flag, or leave the map
+  const mr=m.getBoundingClientRect(), sc=mr.height/H||1;
+  const boxes=[...m.querySelectorAll('.cm-road,.cm-flag,.cm.next,.cm-pill')].map(b=>{const r=b.getBoundingClientRect();return [(r.left-mr.left)/sc,(r.top-mr.top)/sc,(r.right-mr.left)/sc,(r.bottom-mr.top)/sc];});
+  const cx=Math.min(Math.max(6,x-tw/2),W-tw-6);
+  const cand=[[x+22,y-th-14],[x-22-tw,y-th-14],[x+22,y+14],[x-22-tw,y+14],[cx,y-64-th-6],[cx,y+30]];
+  const inside=([l,tp])=>l>=6&&l+tw<=W-6&&tp>=6&&tp+th<=H-6;
+  const hit=([l,tp])=>boxes.reduce((n,[a,b,c,d])=>n+Math.max(0,Math.min(l+tw,c+4)-Math.max(l,a-4))*Math.max(0,Math.min(tp+th,d+4)-Math.max(tp,b-4)),0);
+  const ok=cand.filter(inside);
+  let pos=ok.find(c=>hit(c)===0) || ok.sort((p,q)=>hit(p)-hit(q))[0] || [cx,Math.max(6,y-64-th-6)];
+  t.style.left=pos[0]+'px'; t.style.top=pos[1]+'px';
 }
 function pickRunner(){
   const cur=settings.runner||'woman';
@@ -2325,6 +2509,7 @@ function finish(partial=false){
   const step = !partial && !T.w.settings.light && lvlKey(settings.level)===lv && readyToStepUp(lv) && !asked[lv] ? nextLevel(lv) : null;
   if(step){asked[lv]=true;store.set('wod.stepAsked',asked);}
   say(partial?'Nice! That still counts.':`Tapos na! Great job. ${r.n} day streak.`);
+  const recs=newRecaps(r), rec=recs.find(x=>x.kind==='year')||recs.find(x=>x.kind==='m')||recs[0];
   const seen=new Set(), wlLeft=T.segs.slice(0,T.i+1).filter(x=>x.wlog&&!(T.wl&&T.wl[x.id])&&!seen.has(x.id)&&seen.add(x.id));
   const tm=$('#timer'); tm.className='ph-done';
   tm.innerHTML=`<div class="t-wrap"><div class="done">
@@ -2336,6 +2521,7 @@ function finish(partial=false){
       ${r.milestone?`<div class="badge">${icon('i-trophy')}<span>${r.n}-day milestone! Grabe, ang galing mo!</span></div>`:''}
       ${step?`<div class="badge">${icon('i-trophy')}<span>${atLevel(T.w.settings.level)} workouts in 4 weeks. Ready for ${esc(levelLabel(step))}? <button class="linkish" id="stepUp">Step up</button></span></div>`:''}
       ${r.course&&r.course.medal?courseMedalBadge(r.course.medal):''}
+      ${rec?`<div class="badge gold">${icon('i-flag')}<span>${rec.kind==='aid'?'A short recap of this part of your course is ready.':`Your ${rec.kind==='year'?'one-year':rec.m+'-workout'} recap is ready!`} <button class="linkish" id="seeRecap">See recap</button></span></div>`:''}
       ${r.earned?`<div class="badge ice">${icon('i-snow')}<span>You earned a streak freeze. It saves your streak if you miss a day.</span></div>`:''}
       ${wlLeft.length?`<div class="wl-fin">${wlLeft.map(x=>wlogHtml(x,false)).join('')}</div>`:''}
       <div id="d-rank"></div>
@@ -2351,6 +2537,7 @@ function finish(partial=false){
   const cs=$('#courseStep'); if(cs) cs.onclick=()=>{settings.level=cs.dataset.lv;saveSettings();cs.parentNode.textContent=`Level set to ${levelLabel(cs.dataset.lv)}. Kaya mo 'yan!`;};
   const su=$('#stepUp'); if(su) su.onclick=()=>{settings.level=step;saveSettings();su.parentNode.textContent=`Level set to ${levelLabel(step)}. Kaya mo 'yan!`;};
   wireWlog(tm);
+  const sr=$('#seeRecap'); if(sr) sr.onclick=()=>openRecap(rec);
   rankAfterFinish();
   if(r.firstToday&&from!==r.n) setTimeout(()=>{const n=$('#d-n');if(n){n.textContent=r.n;n.classList.add('bump');}},reduceMotion()?0:1100);
 }
