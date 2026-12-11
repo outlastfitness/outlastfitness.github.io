@@ -84,7 +84,9 @@ button,a{touch-action:manipulation}
 .day{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:13px;font-weight:700;color:var(--muted)}
 .medal{width:34px;height:40px;display:grid;place-items:end center}
 .medal .m{width:34px;height:40px;--mr:#D4371C;--mf:#FFC629;--ms:#D9A300}
-.medal.frozen .m{--mr:#2458A6;--mf:#CFE3FF;--ms:#8DB3E8}
+.medal.rest::after{content:"";width:10px;height:10px;margin-bottom:10px;border-radius:50%;background:var(--line)}
+.pill.goal{border:1.5px solid var(--line);color:var(--muted)}
+.pill.goal.hit{border-color:var(--green);background:var(--green);color:#10261A}
 .medal.none::after{content:"";width:28px;height:28px;margin-bottom:1px;border-radius:50%;border:2px dashed var(--line)}
 .day.is-today .medal.none::after{border:3px solid var(--red)}
 .day.is-today{color:var(--red-ink)}
@@ -1089,7 +1091,7 @@ const HELP = {
   styles:{t:'Workout styles',b:'<p><b>Every Minute</b> <small>(EMOM)</small> — each minute, do one move. Rest the leftover time.</p><p><b>Work &amp; Rest</b> <small>(Intervals)</small> — move for a set time, then rest.</p><p><b>Max Rounds</b> <small>(AMRAP)</small> — repeat the list until time\'s up. Count your rounds.</p><p><b>Own Pace</b> <small>(Circuit)</small> — go through the list a few times, your speed.</p>'},
   focus:{t:'Mixed or Strength?',b:'<p><b>Mixed</b> — a bit of everything: legs, upper body, core and cardio, done as a circuit.</p><p><b>Strength</b> — weight training with dumbbells or a kettlebell. Do a few sets of each lift with rest in between, then a short finisher.</p><p><b>How heavy?</b> Pick a weight you could lift 2–3 more times. If the last reps feel easy, go a bit heavier next time.</p>'},
   jf:{t:'Joint-friendly',b:'<p>No jumping and no heavy weights overhead — easier on knees, hips, back and shoulders.</p><p>Leave it <b>on</b> if unsure. With it off, Regular users under 60 with 4+ weeks of workouts may also get light, springy hops.</p>'},
-  streak:{t:'Your streak',b:'<p>🔥 Counts the days in a row you did <b>any</b> workout — even 5 minutes. Stopping early counts after 3 minutes.</p><p>❄️ Every 7 days in a row you earn a <b>streak freeze</b> (keep up to 2). Miss a day and one is used automatically.</p>'},
+  streak:{t:'Your streak',b:'<p>Pick a weekly goal: <b>2 to 5 workouts a week</b>. Each week (Monday to Sunday) you reach it adds 1 to your streak.</p><p>Any workout counts, even 5 minutes. Stopping early counts after 3 minutes. Two workouts on one day count once.</p><p><b>Rest days are part of the plan.</b> Your body gets stronger while it rests. Extra workouts are a bonus, never a must.</p><p>Change your goal in the bib settings.</p>'},
   lbprivacy:{t:'What leaderboards store',b:'<p>Your <b>nickname</b>, your <b>Google email</b> (for sign-in) and one short line per finished workout: the <b>date, minutes and type</b> (mixed, strength or gentle).</p><p>No health data, no weights, no location. Groups only see nicknames and totals.</p><p>You can delete it all anytime under Rank, then your account. Data Privacy Act of 2012 (RA 10173).</p>'},
   safety:{t:'Stay safe',b:'<p>This is not medical advice. Check with your doctor before starting, especially if you have a heart, blood-pressure, joint or other health condition.</p><p>Go at a pace where you can still talk. <b>Stop if you feel sharp pain, dizziness, chest discomfort or unusual shortness of breath.</b></p><p>A muscle burn during a set and some soreness the next day are normal.</p><p><b>Dahan-dahan lang, pero tuloy-tuloy.</b></p>'},
 };
@@ -1168,45 +1170,75 @@ function hydrateDemos(root){
   });
 }
 
-/* ================= STREAK (Duolingo-style) =================
-   Any finished workout counts (even 5 min, or ending early after 3 min).
-   Earn 1 streak freeze every 7 days in a row (max 2). A freeze covers a missed day automatically. */
-const MILESTONES=[3,7,14,30,50,100,200,365];
-const MAX_FREEZES=2, PARTIAL_SECS=180;
+/* ================= WEEKLY STREAK (v25) =================
+   A week (Monday to Sunday) counts when you worked out on at least your goal number of days (2–5, default 3).
+   Any finished workout counts (even 5 min, or ending early after 3 min); two workouts on one day count once,
+   so rest days stay built in. The week in progress never breaks the streak: it joins once the goal is hit,
+   and a missed week only shows after Sunday. A new goal applies from the week it is set; earlier weeks keep
+   the goal they had (weeks before the first goal use that first goal). Streak freezes were removed in v25. */
+const GOALS=[2,3,4,5], DEF_GOAL=3, PARTIAL_SECS=180;
+const isWeekMilestone = n => [4,12,26,52].includes(n) || (n>52 && n%26===0);
 function dayKey(d=new Date()){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
 function addDays(d,n){const x=new Date(d);x.setDate(x.getDate()+n);return x;}
-function streakState(){return Object.assign({freezes:0,frozen:[],awarded:[]},store.get(KEY.streak,{}));}
+function weekStart(d=new Date()){const x=new Date(d);x.setHours(12,0,0,0);return addDays(x,-((x.getDay()+6)%7));}
+const weekKey = (d=new Date()) => dayKey(weekStart(d));
+const keyDate = k => new Date(k+'T12:00:00');
+function streakState(){const s=Object.assign({goals:[]},store.get(KEY.streak,{}));if(!Array.isArray(s.goals))s.goals=[];return s;}
+function weeklyGoal(){const g=streakState().goals;return g.length?g[g.length-1].g:DEF_GOAL;}
+function goalFor(wk){const g=streakState().goals;if(!g.length)return DEF_GOAL;let v=g[0].g;for(const x of g)if(x.w<=wk)v=x.g;return v;}
+function setGoal(n){
+  n=GOALS.includes(+n)?+n:DEF_GOAL; const st=streakState(), wk=weekKey();
+  st.goals=st.goals.filter(x=>x.w!==wk); st.goals.push({w:wk,g:n}); st.goals.sort((a,b)=>a.w<b.w?-1:a.w>b.w?1:0);
+  store.set(KEY.streak,st);
+}
 function doneDays(){return new Set([...store.get(KEY.hist,[]).map(e=>dayKey(new Date(e.done))),...restoredDays()]);}
 /* days rebuilt from the leaderboard record after a reinstall (see PROGRESS RESTORE AND BACKUP); same day format as dayKey() */
 function restoredDays(){const r=store.get('wod.restored',[]);return Array.isArray(r)?r:[];}
 const restoredTimes=()=>restoredDays().map(d=>Date.parse(d+'T12:00:00')).filter(t=>t>0);
-function coveredDays(st){const s=doneDays();st.frozen.forEach(k=>s.add(k));return s;}
-function applyFreezes(){
-  const st=streakState(), set=coveredDays(st), today=new Date();
-  if(set.has(dayKey(today))||!st.freezes) return;
-  let d=addDays(today,-1); const gap=[];
-  while(!set.has(dayKey(d)) && gap.length<=st.freezes){gap.push(dayKey(d));d=addDays(d,-1);}
-  if(gap.length && gap.length<=st.freezes && doneDays().size && set.has(dayKey(d))){
-    st.frozen.push(...gap);st.freezes-=gap.length;store.set(KEY.streak,st);
-    setTimeout(()=>toast('❄️ Streak freeze used — your streak is safe'),600);
-  }
-}
+/* workout days per week: {'2026-12-07': 3, ...} keyed by the Monday */
+function weekCounts(){const c={};for(const k of doneDays()){const w=weekKey(keyDate(k));c[w]=(c[w]||0)+1;}return c;}
+const weekHit = (c,wk) => (c[wk]||0) >= goalFor(wk);
+function thisWeek(){const c=weekCounts(), wk=weekKey(), goal=goalFor(wk), n=c[wk]||0;
+  const left=6-((new Date().getDay()+6)%7);   // days after today in this week
+  return {n,goal,hit:n>=goal,need:Math.max(0,goal-n),left};}
 function currentStreak(){
-  const st=streakState(), set=coveredDays(st), done=doneDays();
-  let d=new Date(), n=0;
-  if(!set.has(dayKey(d))) d=addDays(d,-1);
-  while(set.has(dayKey(d))){ if(done.has(dayKey(d))) n++; d=addDays(d,-1); }
+  const c=weekCounts(); let w=weekStart(), n=0;
+  if(weekHit(c,dayKey(w))) n=1;
+  w=addDays(w,-7);
+  while(weekHit(c,dayKey(w))){ n++; w=addDays(w,-7); }
   return n;
 }
+function bestStreak(){
+  const c=weekCounts(), ws=Object.keys(c).filter(w=>weekHit(c,w)).sort(); let best=0,run=0,prev=null;
+  for(const w of ws){ const d=keyDate(w); run=prev&&Math.round((d-prev)/DAY)===7?run+1:1; best=Math.max(best,run); prev=d; }
+  return best;
+}
+const wks = n => `${n} week${n===1?'':'s'}`;
 function recordSession(w,rounds,partial,secs){
-  const before=doneDays().has(dayKey());
+  const before=doneDays().has(dayKey()), prevN=currentStreak(), wasHit=thisWeek().hit;
   const h=store.get(KEY.hist,[]);h.unshift({id:uid(),done:Date.now(),rounds,partial,secs,wod:w});store.set(KEY.hist,h.slice(0,500));
-  const n=currentStreak(), st=streakState(), tk=dayKey();
-  let earned=false; const milestone=MILESTONES.includes(n)&&!before;
-  if(!before && n>0 && n%7===0 && !st.awarded.includes(tk) && st.freezes<MAX_FREEZES){
-    st.freezes++;st.awarded.push(tk);store.set(KEY.streak,st);earned=true;}
+  const n=currentStreak(), wk=thisWeek(), goalHit=!wasHit&&wk.hit;
+  const milestone=goalHit&&isWeekMilestone(n);
   const course=courseAdd(w);
-  return {n,firstToday:!before,earned,milestone,total:h.length,course};
+  return {n,prevN,firstToday:!before,goalHit,week:wk,milestone,total:h.length,course};
+}
+/* One-time note for people who had the old daily streak (v25). New people pick a goal in the health check. */
+const WNOTE='wod.weeklyNote';
+const weeklyNoteDue = () => !store.get(WNOTE,false) && store.get(KEY.intro,false) && !!screenState();
+function openWeeklyNote(){
+  store.set(WNOTE,true);
+  openSheet(`<h2>Your streak is now weekly</h2>
+    <p>Rest days help your body get stronger, so you don't need to work out every day. Pick how many days a week you want to move. Each week you reach it adds 1 to your streak.</p>
+    <div class="opt-group"><h3>Workouts a week</h3>${goalSeg()}</div>
+    <p class="muted-line">Not sure? 3 is a good start. You can change it any time in the bib settings.</p>
+    <button class="btn primary" data-close>Got it</button>`, b=>{ wireGoalSeg(b); b.querySelector('[data-close]').onclick=()=>{closeSheet();renderHome();}; });
+}
+/* the 2–5 goal picker, used by the health check, the bib settings and the note above */
+const goalSeg = (val=weeklyGoal()) => `<div class="seg nums" role="group" aria-label="Workouts a week">${GOALS.map(g=>`<button data-goal="${g}" aria-pressed="${g===val}">${g}</button>`).join('')}</div>`;
+function wireGoalSeg(root,onPick){
+  root.querySelectorAll('[data-goal]').forEach(x=>x.onclick=()=>{buzz(8);
+    root.querySelectorAll('[data-goal]').forEach(y=>y.setAttribute('aria-pressed',y===x));
+    if(onPick) onPick(+x.dataset.goal); else { setGoal(+x.dataset.goal); renderStreakCard(); }});
 }
 /* skip reasons reset every day */
 function todayReasons(){const r=store.get(KEY.reasons,{});return r.day===dayKey()?r.list:[];}
@@ -1336,8 +1368,12 @@ function effective(base,reasons){
   if(R.has('busy')) s.mins=5;
   if(R.has('desk')){ s.equip=['none']; s.jf=true; }
   if(R.has('sore')) s.jf=true;
+  // v25: the day after a Strength workout is a lighter day (not on Tired or Sore days, which already go easy)
+  if(liftedYesterday()&&!R.has('tired')&&!R.has('sore')) s.easy=true;
   return s;
 }
+/* a Strength workout on the calendar day before today */
+function liftedYesterday(){ const y=dayKey(addDays(new Date(),-1)); return histAll().some(e=>e.wod&&e.wod.fmt==='strength'&&dayKey(new Date(e.done))===y); }
 /* ================= STRENGTH FOCUS =================
    Lifts done as sets x reps with timed rest, then a short finisher circuit.
    With 2-3 lifts, the lifts take turns (A, rest, B, rest, A...), so each lift
@@ -1400,7 +1436,7 @@ function wireWlog(root,onDone){
   });
 }
 function strengthDay(s,R,ok,prepMin=0){
-  const sp=STR_SPLIT[s.mins], M=(sp.m-prepMin)*60, lvl=s.level, tired=R.has('tired');
+  const sp=STR_SPLIT[s.mins], M=(sp.m-prepMin)*60, lvl=s.level, tired=R.has('tired')||!!s.easy;   // easy: lifted yesterday
   const weighted=hasWeights(s.equip);
   // T2/A7: Beginner and Regular with weights alternate normal days with slow-and-heavy days (heavy slow resistance)
   const last=lastStrength();
@@ -1523,7 +1559,7 @@ function generate(base,reasons=[]){
     const k = mm<=5?2:mm<=12?3:4;
     if(R.has('bored')){const recent=recentMoveNames();const fresh=pool.filter(m=>!recent.has(m.name));if(fresh.length>=k+2)pool=fresh;}
     // the health check's light/moderate modes and 60+ skip all-out Max Rounds
-    const allowed = R.has('tired')||s.light||s.age==='60'?['emom','intervals','rounds']:['emom','intervals','amrap','rounds'];
+    const allowed = R.has('tired')||s.easy||s.light||s.age==='60'?['emom','intervals','rounds']:['emom','intervals','amrap','rounds'];
     fmt = (s.format==='any'||!allowed.includes(s.format)) ? pick(allowed) : s.format;
     const moves = pickMoves(pool,k,s.equip.some(e=>e!=='none'));
     // A3: 60+ always gets one balance move in the main workout (replaces core/cardio/carry/calf, else added)
@@ -1533,7 +1569,7 @@ function generate(base,reasons=[]){
       const b=pick(pool.filter(m=>m.pattern==='balance'));
       if(b){const ix=moves.findIndex(m=>['core','cardio','carry','calf'].includes(m.pattern)); if(ix>=0)moves[ix]=b; else moves.push(b);}
     }
-    main = buildMain(fmt,moves,mm,s.level,R.has('tired')?0.7:1,R.has('tired'));
+    main = buildMain(fmt,moves,mm,s.level,R.has('tired')?0.7:1,R.has('tired')||!!s.easy);
   }
   const mMin = fmt==='gentle' ? sp.m : sp.m-pm;
   let warm = shuffle(WARMUPS.filter(ok)).slice(0,sp.w*2);
@@ -1565,8 +1601,8 @@ const levelLabel = id => (LEVELS.find(l=>l.id===lvlKey(id))||{}).label||id;
 function renderHome(){
   const h=new Date().getHours();
   $('#greet').textContent = h<12?'Magandang umaga!':h<18?'Magandang hapon!':'Magandang gabi!';
-  const n=currentStreak(), doneToday=doneDays().has(dayKey());
-  $('#hero').textContent = doneToday ? 'Nice work today!' : 'Ready for today?';
+  const doneToday=doneDays().has(dayKey()), wk=thisWeek();
+  $('#hero').textContent = doneToday ? 'Nice work today!' : wk.hit ? 'Goal reached. Rest day or bonus?' : 'Ready for today?';
   renderHomeCourse(); renderStreakCard(); renderReasons(); renderSummary(); renderBasicsRow(); renderResumeRow();
 }
 const todayLabel = () => new Date().toLocaleDateString(undefined,{month:'short',day:'numeric'});
@@ -1579,15 +1615,14 @@ function bibInner(o){
 }
 function renderStreakCard(){ $('#streak').innerHTML=streakHtml(); renderRankStrip(); }
 function streakHtml(){
-  const st=streakState(), done=doneDays(), n=currentStreak(), today=new Date(), tk=dayKey(today);
-  const monday=addDays(today,-((today.getDay()+6)%7));
+  const done=doneDays(), n=currentStreak(), wk=thisWeek(), tk=dayKey(), monday=weekStart();
   const week=['M','T','W','T','F','S','S'].map((l,i)=>{
-    const k=dayKey(addDays(monday,i)), isDone=done.has(k), isFrozen=!isDone&&st.frozen.includes(k);
-    const cls=isDone?'done':isFrozen?'frozen':'none';
-    return `<div class="day ${k===tk?'is-today':''}"><span class="medal ${cls}">${cls==='none'?'':'<svg class="m" aria-hidden="true"><use href="#medal"/></svg>'}</span>${l}</div>`;}).join('');
+    const k=dayKey(addDays(monday,i)), isDone=done.has(k);
+    const cls=isDone?'done':k<tk?'rest':'none';   // past days without a workout are rest days, not misses
+    return `<div class="day ${k===tk?'is-today':''}"><span class="medal ${cls}">${isDone?'<svg class="m" aria-hidden="true"><use href="#medal"/></svg>':''}</span>${l}</div>`;}).join('');
   return `<div class="streak-row">
-      <div class="streak-n"><b>${n}</b><span>day<br>streak</span></div>
-      <span class="pill ice ${st.freezes?'':'zero'}">${icon('i-snow')} ${st.freezes} freeze${st.freezes===1?'':'s'}</span>
+      <div class="streak-n"><b>${n}</b><span>week<br>streak</span></div>
+      <span class="pill goal ${wk.hit?'hit':''}">${wk.hit?icon('i-check')+' Goal reached':`${wk.n} of ${wk.goal} this week`}</span>
     </div><div class="medals">${week}</div>`;
 }
 function renderReasons(){
@@ -1602,7 +1637,7 @@ function renderSummary(){
   const rs=todayReasons(), s=effective(settings,rs);
   const fx=REASONS.filter(r=>rs.includes(r.id)&&r.id!=='busy').map(r=>`<b class="adj">${esc(r.effect)}</b>`);
   $('#summary').innerHTML=bibInner({num:s.mins,unit:'minutes',name:esc(levelLabel(s.level)),
-    rows:[s.focus==='strength'&&!rs.includes('sore')?'<b class="adj">Strength</b>':'', esc(equipSummary(s.equip)), s.jf?'Joint-friendly':'', s.light?'<b class="adj">Light mode</b>':'', ...fx], change:true});
+    rows:[s.focus==='strength'&&!rs.includes('sore')?'<b class="adj">Strength</b>':'', esc(equipSummary(s.equip)), s.jf?'Joint-friendly':'', s.light?'<b class="adj">Light mode</b>':'', s.easy?'<b class="adj">Lighter: you lifted yesterday</b>':'', ...fx], change:true});
   setDock();
 }
 
@@ -1656,6 +1691,7 @@ function openCustomize(){
   const seg=(key,opts,val)=>`<div class="seg" role="group">${opts.map(o=>`<button data-k="${key}" data-v="${o.id}" aria-pressed="${o.id===val}">${esc(o.label)}</button>`).join('')}</div>`;
   openSheet(`<h2>Today's bib</h2>
     <div class="opt-group"><h3>Minutes</h3>${seg('mins',MINS.map(m=>({id:m,label:m+''})),settings.mins).replace('class="seg"','class="seg nums"')}</div>
+    <div class="opt-group"><h3>Weekly goal <button class="icon-btn" data-help="streak" aria-label="How your streak works">${icon('i-help')}</button></h3>${goalSeg()}<p class="muted-line">Workouts a week. Rest days are part of the plan.</p></div>
     <div class="opt-group"><h3>Focus <button class="icon-btn" data-help="focus" aria-label="Mixed or Strength?">${icon('i-help')}</button></h3>${seg('focus',FOCUS,settings.focus)}
       <p class="note" id="strNote" hidden>Tick Dumbbells or Kettlebell below for a real strength day.</p></div>
     <div class="opt-group"><h3>Level <button class="icon-btn" data-help="level" aria-label="Which level am I?">${icon('i-help')}</button></h3>${seg('level',LEVELS,settings.level)}
@@ -1680,6 +1716,7 @@ function openCustomize(){
       b.querySelectorAll('[data-eq]').forEach(x=>x.onclick=()=>{buzz(8);const id=x.dataset.eq;
         settings.equip=settings.equip.includes(id)?settings.equip.filter(e=>e!==id):[...settings.equip,id];saveSettings();
         x.setAttribute('aria-pressed',settings.equip.includes(id));sync();renderSummary();});
+      wireGoalSeg(b,g=>{setGoal(g);renderStreakCard();});
       b.querySelector('#jf').onclick=e=>{settings.jf=!settings.jf;saveSettings();e.currentTarget.setAttribute('aria-checked',settings.jf);renderSummary();};
       b.querySelector('#tendon').onclick=e=>{settings.tendon=!settings.tendon;saveSettings();e.currentTarget.setAttribute('aria-checked',settings.tendon);};
       b.querySelector('#redoCheck').onclick=()=>{closeSheet();showScreen();};
@@ -1695,7 +1732,7 @@ function openCustomize(){
 /* ================= REPORT A PROBLEM =================
    Reports go to Supabase through submit_feedback() (see 2026-12-08-outlast-feedback-schema.sql).
    Signing in is not needed. Offline reports wait on the phone (FBQ) and go out later. */
-const APP_VER = '24.2';
+const APP_VER = '25';
 const FBQ = 'wod.feedback.queue';
 const FB_KINDS = [{id:'bug',label:"Something's broken"},{id:'complaint',label:'Complaint'},{id:'idea',label:'Suggestion'},{id:'unsafe',label:'Unsafe or painful'}];
 function deviceInfo(){
@@ -1878,7 +1915,7 @@ function renderHist(){
   const monday=addDays(new Date(),-((new Date().getDay()+6)%7)); monday.setHours(0,0,0,0);
   const week=h.filter(e=>e.done>=monday.getTime()).length;
   el.innerHTML=`<h1 class="page-title">History</h1>`+(h.length?`<div class="stats">
-      <div class="stat"><b>${currentStreak()}</b><small>Day streak</small></div>
+      <div class="stat"><b>${currentStreak()}</b><small>Week streak</small></div>
       <div class="stat"><b>${week}</b><small>This week</small></div>
       <div class="stat"><b>${h.length}</b><small>All time</small></div></div>`+
     h.map(e=>{const d=new Date(e.done);return `<div class="item">
@@ -2076,11 +2113,6 @@ const recapStore = () => { const r=store.get(RCKEY,{}); r.list=r.list||[]; r.che
 const recapScene = m => m<50?'recap-010':m<100?'recap-050':m%100===0?'recap-100':'recap-150';
 const mname = id => { const m=MOVES.find(x=>x.id===id); return m?twoNames(m)[0]:String(id).replace(/-/g,' ').replace(/^./,c=>c.toUpperCase()); };
 const days = n => `${n} day${n===1?'':'s'}`;
-function bestStreak(){
-  const days=[...doneDays()].sort(); let best=0,run=0,prev=null;
-  for(const k of days){ const d=new Date(k+'T12:00:00'); run=prev&&Math.round((d-prev)/DAY)===1?run+1:1; best=Math.max(best,run); prev=d; }
-  return best;
-}
 function recapData(from,to){
   const h=histAll().filter(e=>e.done>from&&e.done<=to);
   const mins=Math.round(h.reduce((a,e)=>a+(e.secs||0),0)/60);
@@ -2138,7 +2170,7 @@ function openRecap(rec){
       <div class="stat"><b>${d.n}</b><small>workouts</small></div>
       <div class="stat"><b>${d.mins}</b><small>minutes</small></div>
       <div class="stat"><b>${d.strength}</b><small>strength days</small></div>
-      <div class="stat"><b>${bestStreak()}</b><small>best streak</small></div>
+      <div class="stat"><b>${bestStreak()}</b><small>best streak (weeks)</small></div>
     </div>
     ${then}${medals}${lifts}
     ${d.top?`<p class="rc-line">Most done: <b>${esc(mname(d.top.id))}</b> (${d.top.n} times)</p>`:''}
@@ -2169,7 +2201,7 @@ function openShare(rec,R,d){
   const nick=(LB.profile&&LB.profile.nickname)||'';
   const total=rec.n||courseState().count, medals=courseState().medals.filter(m=>m.at<=rec.at);
   const opts=[{id:'total',l:`Total workouts (${total})`,on:true},{id:'medals',l:`Medals (${medals.length})`,on:medals.length>0,hide:!medals.length},
-    {id:'streak',l:`Best streak (${days(bestStreak())})`,on:true},{id:'lifts',l:'Lift weights',on:false,hide:!d.lifts.length},{id:'name',l:'My name',on:false}];
+    {id:'streak',l:`Best streak (${wks(bestStreak())})`,on:true},{id:'lifts',l:'Lift weights',on:false,hide:!d.lifts.length},{id:'name',l:'My name',on:false}];
   openSheet(`<h2>Share your recap</h2><p class="muted-line">Pick what shows on the picture. Check-in and health answers are never shared.</p>
     <div class="rc-opts">${opts.filter(o=>!o.hide).map(o=>`<label class="rc-opt"><input type="checkbox" data-o="${o.id}" ${o.on?'checked':''}><span>${esc(o.l)}</span></label>`).join('')}
       <input class="rc-name" id="rcName" type="text" maxlength="24" placeholder="Name to show" value="${esc(nick)}" hidden></div>
@@ -2210,7 +2242,7 @@ async function shareCard(R,o){
   g.fillStyle='#24282C';
   const line=(t,size=56,w=700)=>{y+=size+30; g.font=`${w} ${size}px ${B}`; g.fillText(t,72,y);};
   if(o.on.total) line(`${o.total} workouts done`);
-  if(o.on.streak) line(`Best streak: ${days(bestStreak())}`);
+  if(o.on.streak) line(`Best streak: ${wks(bestStreak())} in a row`);
   if(o.on.lifts) for(const l of o.lifts) line(`${mname(l.id)}: ${wText(l.a)} → ${wText(l.b)}`,44,600);
   if(o.name) line(`— ${o.name}`,52,700);
   if(o.on.medals&&o.medals.length){ line(`${o.medals.length} medal${o.medals.length===1?'':'s'}`); y+=28;
@@ -2312,7 +2344,7 @@ function pickRunner(){
 
 /* ================= FIRST-TIME WALKTHROUGH (2 screens) ================= */
 const INTRO=[
-  {ic:'medal',cls:'',h:TAGLINE,b:'A short, safe workout every day. The timer tells you what to do.',next:'Next'},
+  {ic:'medal',cls:'',h:TAGLINE,b:'Short, safe workouts a few days a week. The timer tells you what to do.',next:'Next'},
   {ic:'i-shield',cls:'teal',h:'Safety first',b:'Next, 3 quick health questions. Stop if you feel sharp pain, dizziness or chest discomfort.',next:'Tara na!'},
 ];
 function showIntro(i=0){
@@ -2334,18 +2366,22 @@ const SCREEN_Q=[
 /* clear = see a doctor first (symptoms, or a condition while inactive); moderate = active with a condition: no all-out styles */
 const screenMode = a => a.symp||(a.cond&&a.inactive) ? 'clear' : a.cond ? 'moderate' : 'ok';
 function showScreen(){
-  const prev=screenState(), a={...((prev&&prev.answers)||{})}; let age=settings.age||'';
+  const prev=screenState(), a={...((prev&&prev.answers)||{})}; let age=settings.age||'', goal=weeklyGoal();
   const draw=()=>{
     $('#introBody').innerHTML=`<div class="screen"><div class="hero-art"><svg class="ico shield" aria-hidden="true"><use href="#i-shield"/></svg></div>
       <h2>Quick health check</h2><p>Tap any that apply to you. Your answers stay on this phone.</p>
       ${SCREEN_Q.map(q=>`<button class="chk-row" data-q="${q.id}" aria-pressed="${!!a[q.id]}"><span class="chk-box">${icon('i-check')}</span><span>${esc(q.t)}</span></button>`).join('')}
       <h3>Your age group <button class="icon-btn" data-help="age" aria-label="Why ask my age?">${icon('i-help')}</button></h3>
       <div class="seg" role="group">${AGES.map(o=>`<button data-age="${o.id}" aria-pressed="${o.id===age}">${esc(o.label)}</button>`).join('')}</div>
+      <h3>Workouts a week</h3>${goalSeg(goal)}
+      <p class="muted-line">Rest days are part of the plan. Not sure? Pick 3.</p>
       <button class="btn primary" id="scNext">Continue</button></div>`;
     const sc0=$('#introBody .screen'); sc0.tabIndex=-1; sc0.style.outline='none'; setTimeout(()=>sc0.focus({preventScroll:true}),0);
     $('#introBody').querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{buzz(8);a[b.dataset.q]=!a[b.dataset.q];b.setAttribute('aria-pressed',!!a[b.dataset.q]);});
     $('#introBody').querySelectorAll('[data-age]').forEach(b=>b.onclick=()=>{buzz(8);age=b.dataset.age;$('#introBody').querySelectorAll('[data-age]').forEach(y=>y.setAttribute('aria-pressed',y===b));});
+    wireGoalSeg($('#introBody'),g=>{goal=g;});
     $('#scNext').onclick=()=>{
+      setGoal(goal); store.set(WNOTE,true);
       const mode=screenMode(a), cleared=!!(prev&&prev.cleared&&prev.mode===mode);
       store.set(KEY.screen,{mode,answers:a,cleared,date:Date.now()});
       settings.age=age; if(mode==='clear'&&!cleared){settings.jf=true;} saveSettings();
@@ -2499,6 +2535,15 @@ function endEarly(){
   if(activeSecs()>=PARTIAL_SECS) return finish(true);
   closeTimer(); toast('Stopped. Workouts count after 3 minutes.');
 }
+/* what to say about the rest of the week (v25: rest days are part of the plan) */
+function finishTip(wk,goalHit){
+  if(goalHit) return 'Weekly goal reached! Rest well. Extra workouts are a bonus.';
+  if(wk.hit) return 'Bonus workout! Rest days help you get stronger too.';
+  const more=`${wk.need} more workout${wk.need===1?'':'s'} this week`;
+  if(wk.need<wk.left) return `${more}. A rest day tomorrow is fine.`;
+  if(wk.need===wk.left) return `${more}, one a day until Sunday.`;
+  return "This week's goal is out of reach. A fresh week starts Monday.";
+}
 function finish(partial=false){
   T.done=true;clearResume();
   clearInterval(T.int);clearTimeout(T.disarm);beep(988,.2);setTimeout(()=>beep(1318,.4),220);buzz([60,40,60,40,160]);
@@ -2506,26 +2551,26 @@ function finish(partial=false){
   const hasRounds=T.segs.some(s=>s.kind==='amrap'||s.kind==='rounds');
   const r=recordSession(T.w,hasRounds?T.rounds:null,partial,secs);
   LB.queue({client_id:uid(),minutes:Math.max(1,Math.round(secs/60)),planned:T.w.settings.mins,kind:T.w.fmt==='strength'?'strength':T.w.fmt==='gentle'?'gentle':'mixed',done_at:new Date().toISOString()});
-  const from = r.firstToday ? Math.max(0,r.n-1) : r.n;
+  const from = r.goalHit ? r.prevN : r.n, wk=r.week;
+  const tip = finishTip(wk,r.goalHit);
   // A2: offer the next level once, after 12+ finished workouts at this level in 4 weeks (not while light mode is on)
   const asked=store.get('wod.stepAsked',{}), lv=lvlKey(T.w.settings.level);
   const step = !partial && !T.w.settings.light && lvlKey(settings.level)===lv && readyToStepUp(lv) && !asked[lv] ? nextLevel(lv) : null;
   if(step){asked[lv]=true;store.set('wod.stepAsked',asked);}
-  say(partial?'Nice! That still counts.':`Tapos na! Great job. ${r.n} day streak.`);
+  say(partial?'Nice! That still counts.':r.goalHit?`Tapos na! Weekly goal reached. ${wks(r.n)} in a row.`:`Tapos na! Great job. ${wk.n} of ${wk.goal} this week.`);
   const recs=newRecaps(r), rec=recs.find(x=>x.kind==='year')||recs.find(x=>x.kind==='m')||recs[0];
   const seen=new Set(), wlLeft=T.segs.slice(0,T.i+1).filter(x=>x.wlog&&!(T.wl&&T.wl[x.id])&&!seen.has(x.id)&&seen.add(x.id));
   const tm=$('#timer'); tm.className='ph-done';
   tm.innerHTML=`<div class="t-wrap"><div class="done">
       <div class="finish" aria-hidden="true"><i class="tape l"></i><i class="tape r"></i><svg class="big-medal"><use href="#medal"/></svg></div>
-      <div class="streak-big"><span id="d-n">${from}</span>${r.firstToday?'<span class="plus">+1</span>':''}</div>
-      <p class="streak-lbl">day streak</p>
+      <div class="streak-big"><span id="d-n">${from}</span>${r.goalHit&&from!==r.n?'<span class="plus">+1</span>':''}</div>
+      <p class="streak-lbl">week streak · ${wk.hit?'goal reached':`${wk.n} of ${wk.goal} this week`}</p>
       <h2>${partial?'Counts pa rin!':'Tapos na!'}</h2>
       <p class="vs">You beat yesterday's you.</p>
-      ${r.milestone?`<div class="badge">${icon('i-trophy')}<span>${r.n}-day milestone! Grabe, ang galing mo!</span></div>`:''}
+      ${r.milestone?`<div class="badge">${icon('i-trophy')}<span>${wks(r.n)} in a row! Grabe, ang galing mo!</span></div>`:''}
       ${step?`<div class="badge">${icon('i-trophy')}<span>${atLevel(T.w.settings.level)} workouts in 4 weeks. Ready for ${esc(levelLabel(step))}? <button class="linkish" id="stepUp">Step up</button></span></div>`:''}
       ${r.course&&r.course.medal?courseMedalBadge(r.course.medal):''}
       ${rec?`<div class="badge gold">${icon('i-flag')}<span>${rec.kind==='aid'?'A short recap of this part of your course is ready.':`Your ${rec.kind==='year'?'one-year':rec.m+'-workout'} recap is ready!`} <button class="linkish" id="seeRecap">See recap</button></span></div>`:''}
-      ${r.earned?`<div class="badge ice">${icon('i-snow')}<span>You earned a streak freeze. It saves your streak if you miss a day.</span></div>`:''}
       ${wlLeft.length?`<div class="wl-fin">${wlLeft.map(x=>wlogHtml(x,false)).join('')}</div>`:''}
       <div id="d-rank"></div>
       <div class="stats">
@@ -2533,7 +2578,7 @@ function finish(partial=false){
         <div class="stat"><b>${hasRounds?T.rounds:T.w.items.length}</b><small>${hasRounds?'rounds':'moves'}</small></div>
         <div class="stat"><b>${r.total}</b><small>workouts</small></div>
       </div>
-      <p class="tip">Drink water. Kita tayo bukas!</p>
+      <p class="tip">Drink water. ${esc(tip)}</p>
     </div><div class="t-space"></div>
     <button class="cta" id="t-close" style="max-width:520px">Done</button></div>`;
   $('#t-close').onclick=()=>{closeTimer();backHome();};
@@ -2542,7 +2587,7 @@ function finish(partial=false){
   wireWlog(tm);
   const sr=$('#seeRecap'); if(sr) sr.onclick=()=>openRecap(rec);
   rankAfterFinish();
-  if(r.firstToday&&from!==r.n) setTimeout(()=>{const n=$('#d-n');if(n){n.textContent=r.n;n.classList.add('bump');}},reduceMotion()?0:1100);
+  if(r.goalHit&&from!==r.n) setTimeout(()=>{const n=$('#d-n');if(n){n.textContent=r.n;n.classList.add('bump');}},reduceMotion()?0:1100);
 }
 function closeTimer(){
   clearResume();
@@ -2922,7 +2967,7 @@ async function renderRank(){
   el.innerHTML=head(`<button class="icon-btn press" id="lbAcct" aria-label="Your leaderboard account">${icon('i-user')}</button>`)+`
     <div class="seg" role="group" aria-label="Board"><button data-b="week" aria-pressed="${LB.board==='week'}">This week</button><button data-b="streak" aria-pressed="${LB.board==='streak'}">Streak</button></div>
     <div class="chips scroll scopes" role="group" aria-label="Who">${scopes.map(s=>`<button class="chip press" data-s="${esc(s.id)}" aria-pressed="${LB.scope===s.id}">${s.id==='public'?icon('i-globe'):icon('i-users')}${esc(s.name)}</button>`).join('')}<button class="chip press add" id="lbAdd">${icon('i-plus')}Group</button></div>
-    <p class="muted-line">${LB.board==='week'?esc(weekLabel()):'Days in a row with a workout.'}</p>
+    <p class="muted-line">${LB.board==='week'?esc(weekLabel()):'Weeks in a row with workouts on 2 or more days.'}</p>
     <div id="lbBoard" class="board"><p class="muted-line">Loading…</p></div>
     <div id="lbGroupFoot"></div>`;
   el.querySelectorAll('[data-b]').forEach(b=>b.onclick=()=>{buzz(8);LB.board=b.dataset.b;renderRank();});
@@ -2935,7 +2980,7 @@ async function renderRank(){
   try{
     const rows=await LB.board_(); const box=$('#lbBoard'); if(!box)return;
     if(!rows.length||rows.every(r=>r.is_me&&!(LB.board==='week'?r.minutes:r.streak))){
-      box.innerHTML=`<div class="empty small"><p>${LB.board==='week'?'No one has moved yet this week. Be the first!':'No streaks yet. Work out today to start one.'}</p>${g&&g.members<2?'<p>Invite people with the code below.</p>':''}</div>`+(rows.length?boardRows(rows):'');
+      box.innerHTML=`<div class="empty small"><p>${LB.board==='week'?'No one has moved yet this week. Be the first!':'No streaks yet. Work out on 2 days this week to start one.'}</p>${g&&g.members<2?'<p>Invite people with the code below.</p>':''}</div>`+(rows.length?boardRows(rows):'');
     } else box.innerHTML=boardRows(rows);
   }catch(e){ const box=$('#lbBoard'); if(box) box.innerHTML=`<p class="muted-line">Can't load this board. Check your internet.</p>`; }
 }
@@ -2943,7 +2988,7 @@ function boardRows(rows){
   return rows.map(r=>{
     const v = LB.board==='week'
       ? `<b>${r.minutes}</b><small>min, ${r.workouts} workout${r.workouts===1?'':'s'}</small>`
-      : `<b>${r.streak}</b><small>day${r.streak===1?'':'s'}</small>`;
+      : `<b>${r.streak}</b><small>week${r.streak===1?'':'s'}</small>`;
     const p=r.place<=3?`p${r.place}`:'';
     return `<div class="rrow ${r.is_me?'me':''}"><span class="place ${p}">${r.place<=3?`<svg class="m" aria-hidden="true"><use href="#medal"/></svg><i>${r.place}</i>`:r.place}</span>
       <span class="who">${esc(r.nickname)}${r.is_me?' <em>You</em>':''}</span><span class="val">${v}</span></div>`;}).join('');
@@ -3070,7 +3115,7 @@ function rankParts(r){
   out.push({p:r.everyone.minutes?r.everyone.place:null, where:'Worldwide', small:'Worldwide this week',
     detail:r.everyone.minutes?`This week, ${r.everyone.minutes} min`:'No minutes yet this week'});
   out.push({p:r.streak.days?r.streak.place:null, where:`Streak, ${r.streak.where}`, small:r.streak.where==='Worldwide'?'Worldwide streak':`streak in ${esc(r.streak.where)}`,
-    detail:r.streak.days?`${r.streak.days} day${r.streak.days===1?'':'s'} in a row`:'No streak yet on the board', streak:true});
+    detail:r.streak.days?`${wks(r.streak.days)} in a row (2+ workouts)`:'No streak yet on the board', streak:true});
   return out;
 }
 function renderRankStrip(){
@@ -3092,7 +3137,9 @@ function maybeWelcome(force){
   if(!force&&!welcomeDue())return;
   if(T||P||$('#intro').open||$('#sheet').open)return;     // never on top of the timer, practice or another panel
   if(!store.get(KEY.intro,false)||!screenState())return;   // walkthrough / health check first
-  store.set(WKEY,dayKey()); openWelcome();
+  store.set(WKEY,dayKey());
+  if(weeklyNoteDue()){ openWeeklyNote(); return; }          // v25: once, for people who had the daily streak
+  openWelcome();
 }
 /* signing in (Google button or the return from Google's page): show where you stand */
 function onSignedIn(){
@@ -3121,11 +3168,11 @@ function fillWelcomeRanks(){
   box.innerHTML=welcomeRanksHtml(); bindWelcome($('#sheetBody'));
 }
 function openWelcome(){
-  const n=currentStreak(), done=doneDays().has(dayKey()), h=new Date().getHours();
+  const n=currentStreak(), done=doneDays().has(dayKey()), wk=thisWeek(), h=new Date().getHours();
   const hi=h<12?'Magandang umaga':h<18?'Magandang hapon':'Magandang gabi';
   openSheet(`<p class="w-hi" id="wHi" data-hi="${hi}">${hi}!</p>
     <div class="streak w-streak">${streakHtml()}</div>
-    <p class="w-line">${done?'Done today. Ayos!':n?`Work out today to make it ${n+1} days.`:'Start your streak today. Even 5 minutes counts.'}</p>
+    <p class="w-line">${done?'Done today. Ayos!':wk.hit?'Weekly goal reached! Rest or do a bonus workout, your call.':`${wk.need} more workout${wk.need===1?'':'s'} this week ${n&&!wk.hit?`makes it ${wks(n+1)} in a row`:'starts your streak'}. Rest days are part of the plan.`}</p>
     <div id="wRanks">${welcomeRanksHtml()}</div>
     ${(LB.user&&LB.profile&&!BK.on()&&BK.avail!==false&&store.get(BK_NUDGE,0)<3)?`<button class="btn" id="wBk">Back up my progress</button><p class="fine-print">Keeps your course and streak safe if you change phones or reinstall.</p>`:''}
     <button class="btn primary" data-close>Tara na!</button>`, b=>{ b.querySelector('[data-close]').onclick=closeSheet; bindWelcome(b);
@@ -3364,7 +3411,7 @@ $('#helpBtn').onclick=()=>showIntro(0);
 $('#safetyBtn').onclick=()=>showHelp('safety');
 $('#basicsRow').onclick=()=>{buzz(8);openBasics();};
 $('#basicsBtn').onclick=()=>{buzz(8);openBasics();};
-applyFreezes();renderHome();setDock();
+renderHome();setDock();
 /* leaderboard start-up: invite links (?join=CODE) and the return from Google sign-in (?code=...) */
 (function(){ const q=new URLSearchParams(location.search), j=q.get('join');
   if(j){ store.set(LBJOIN,j.toUpperCase().slice(0,6)); history.replaceState(null,'',location.pathname); if(LB.on()) setTimeout(()=>showTab('rank'),0); }
@@ -3386,7 +3433,7 @@ $('#intro').addEventListener('close',()=>{ if(firstRun&&!store.get(WKEY,'')){sto
 setTimeout(()=>{ if(maybeResumePrompt())return; if(welcomeAtStart&&!maybeBasicsOffer()) maybeWelcome(); },350);   // existing users: Basics offer once, then the welcome card
 /* phones often reopen the app without reloading it: treat a new day as a new open */
 document.addEventListener('visibilitychange',()=>{ if(document.visibilityState!=='visible'||T||P)return;
-  if(welcomeDue()){ applyFreezes(); if(!$('#view-home').hidden)renderHome(); refreshRanks(); setTimeout(maybeWelcome,350); }
+  if(welcomeDue()){ if(!$('#view-home').hidden)renderHome(); refreshRanks(); setTimeout(maybeWelcome,350); }
   else if(RS&&Date.now()-RS.at>15*60*1000) refreshRanks(); });
 if('serviceWorker' in navigator && location.protocol.startsWith('http')){
   navigator.serviceWorker.register('sw.js').catch(()=>{});

@@ -1,6 +1,6 @@
 # Outlast Fitness — You vs. You, for life.
 
-Simple, safe workouts for beginners and adults 40+. Race Bib look, Mixed or Strength focus, skip-reason adjustments, a voice-guided timer, a Duolingo-style streak and optional leaderboards.
+Simple, safe workouts for beginners and adults 40+. Race Bib look, Mixed or Strength focus, skip-reason adjustments, a voice-guided timer, a weekly-goal streak and optional leaderboards.
 
 ## Files
 - `index.html` — the whole app. The name is set on the line `const APP_NAME = 'Outlast Fitness';`. Leaderboards turn on when `LB_URL` and `LB_KEY` are filled in (see the setup guide).
