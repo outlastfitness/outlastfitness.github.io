@@ -433,6 +433,20 @@ body.timing #toast{bottom:calc(24px + env(safe-area-inset-bottom))}
 .t-clock{position:absolute;inset:0;display:grid;place-items:center;font-family:var(--display);font-weight:900;font-size:min(17vw,9vh,68px);font-variant-numeric:tabular-nums;line-height:1}
 .t-clock.pulse{animation:pulse .5s}
 @keyframes pulse{50%{transform:scale(1.12)}}
+.wlog{width:100%;max-width:420px;margin:var(--s3) auto 0;padding:var(--s3) var(--s4);border-radius:12px;background:rgba(255,255,255,.12);text-align:center}
+.wlog:not(.dark){background:var(--surface);border:1px solid var(--line);color:var(--ink);margin-bottom:var(--s2)}
+.wlog p{margin:0}.wlog p b{display:block;font-size:var(--t-md)}.wlog p small{opacity:.8;font-size:var(--t-sm)}
+.wl-row{display:flex;align-items:center;justify-content:center;gap:var(--s4);margin:var(--s2) 0}
+.wl-b{width:52px;height:52px;border-radius:50%;border:0;background:#fff;color:var(--red);font-size:30px;font-weight:900;cursor:pointer;box-shadow:0 3px 0 rgba(0,0,0,.2)}
+.wlog:not(.dark) .wl-b{background:var(--red-soft);color:var(--red-ink);box-shadow:none}
+.wl-v{font-family:var(--display);font-size:40px;font-weight:900;min-width:120px;display:flex;align-items:baseline;justify-content:center;gap:6px}
+.wl-u{font:inherit;font-size:20px;color:inherit;background:transparent;border:2px solid currentColor;border-radius:8px;padding:0 8px;cursor:pointer;opacity:.85}
+.wl-act{display:flex;flex-wrap:wrap;justify-content:center;gap:var(--s2)}
+.wl-act button{min-height:44px;padding:0 14px;border-radius:999px;border:2px solid currentColor;background:transparent;color:inherit;font-weight:700;cursor:pointer}
+.wl-act .wl-save{background:#fff;color:var(--ph);border-color:#fff}
+.wlog:not(.dark) .wl-save{background:var(--red);color:var(--on-red);border-color:transparent}
+.wlog-ok{display:flex;align-items:center;justify-content:center;gap:6px;font-weight:700;margin:var(--s3) 0 0}
+.wlog-ok .ico{width:20px;height:20px}
 .t-howbtn{margin-top:var(--s2);border:2px solid rgba(255,255,255,.55);background:transparent;color:#fff;border-radius:8px;min-height:44px;padding:0 16px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:6px}
 .t-howbtn .ico{width:20px;height:20px}
 .t-next{margin-top:var(--s3);display:flex;align-items:center;gap:var(--s2);background:rgba(0,0,0,.2);border-radius:8px;padding:5px 14px 5px 5px;font-weight:700;font-size:var(--t-sm)}
@@ -1319,6 +1333,46 @@ const AGE_HINT  = 'New to lifting or coming back after a break? Start lighter th
 const SLOW_TIP  = 'No weights today, so go slow: 3 seconds down, 1 second up.';
 const lastStrength = () => histAll().find(e=>e.wod&&e.wod.fmt==='strength');
 
+/* ---- Weight log (v23): heaviest weight per lift, on this phone only (never sent to the leaderboard) ---- */
+const LKEY='wod.lifts';
+const KG_LB=2.20462;
+const wUnit=()=>settings.wunit==='lb'?'lb':'kg';
+const liftLog=id=>(store.get(LKEY,{})[id]||[]);
+const lastLift=id=>liftLog(id)[0]||null;
+const toUnit=(e,u)=>e.u===u?e.v:u==='lb'?Math.round(e.v*KG_LB):Math.round(e.v/KG_LB*2)/2;
+const wText=e=>{const u=wUnit();return `${toUnit(e,u)} ${u}`;};
+const kgOf=e=>e.u==='kg'?e.v:e.v/KG_LB;
+function liftHint(id){
+  const L=liftLog(id); if(!L.length) return '';
+  const same=L.length>=2&&Math.abs(kgOf(L[0])-kgOf(L[1]))<0.3;
+  return ` Last time: ${wText(L[0])}.`+(same?' Same weight 2 times in a row. If the last reps felt easy, go a bit heavier.':'');
+}
+function saveLift(id,v,u){
+  const all=store.get(LKEY,{}), L=all[id]||[], today=dayKey();
+  if(L[0]&&L[0].day===today) L.shift();          // one entry per lift per day
+  L.unshift({v,u,day:today,d:Date.now()}); all[id]=L.slice(0,60); store.set(LKEY,all);
+}
+const wStep=(v,u)=>u==='lb'?(v<20?1:5):(v<20?1:2.5);
+function wlogHtml(seg,dark){
+  const e=lastLift(seg.id), u=wUnit(), v=e?toUnit(e,u):(u==='lb'?10:5);
+  return `<div class="wlog ${dark?'dark':''}" data-wl="${esc(seg.id)}" data-v="${v}">
+    <p><b>What weight for ${esc(twoNames(seg)[0])}?</b><small>Your heaviest set. Two dumbbells? Count one.</small></p>
+    <div class="wl-row"><button class="wl-b" data-d="-1" aria-label="Less">−</button><span class="wl-v"><b>${v}</b> <button class="wl-u" aria-label="Switch kg or lb">${u}</button></span><button class="wl-b" data-d="1" aria-label="More">+</button></div>
+    <div class="wl-act">${e?`<button class="wl-same">Same as last time</button>`:''}<button class="wl-save">Save</button><button class="wl-skip">Skip</button></div></div>`;
+}
+function wireWlog(root,onDone){
+  root.querySelectorAll('[data-wl]').forEach(c=>{
+    const id=c.dataset.wl, vb=c.querySelector('.wl-v b'), ub=c.querySelector('.wl-u');
+    let v=+c.dataset.v;
+    const show=()=>{vb.textContent=v;ub.textContent=wUnit();};
+    c.querySelectorAll('.wl-b').forEach(b=>b.onclick=()=>{const u=wUnit(),st=wStep(+b.dataset.d<0?v-0.01:v,u);v=Math.max(u==='lb'?1:0.5,Math.round((v+(+b.dataset.d)*st)*2)/2);buzz(8);show();});
+    ub.onclick=()=>{const u=wUnit(),nu=u==='kg'?'lb':'kg';v=toUnit({v,u},nu);settings.wunit=nu;saveSettings();show();};
+    const done=(txt)=>{c.outerHTML=`<p class="wlog-ok">${icon('i-check')}${txt}</p>`;if(T)T.wl=Object.assign(T.wl||{}, {[id]:1});onDone&&onDone();};
+    c.querySelector('.wl-save').onclick=()=>{saveLift(id,v,wUnit());beep(1200,.08);done(`Saved: ${v} ${wUnit()}`);};
+    const sm=c.querySelector('.wl-same'); if(sm) sm.onclick=()=>{const e=lastLift(id),u=wUnit(),x=toUnit(e,u);saveLift(id,x,u);beep(1200,.08);done(`Saved: ${x} ${u}`);};
+    c.querySelector('.wl-skip').onclick=()=>done('Skipped');
+  });
+}
 function strengthDay(s,R,ok,prepMin=0){
   const sp=STR_SPLIT[s.mins], M=(sp.m-prepMin)*60, lvl=s.level, tired=R.has('tired');
   const weighted=hasWeights(s.equip);
@@ -1360,11 +1414,13 @@ function strengthDay(s,R,ok,prepMin=0){
     return Math.max(3,Math.round(base*(tired&&!slow?0.8:1))); };
   const each=m=>m.each?' each side':'';
   const tip = (slow ? SLOW_HEAVY_TIP : weighted ? `${LOAD_TIP} ${LOAD_HINT[lvl]}` : SLOW_TIP) + (weighted&&(s.age==='40'||s.age==='60')&&weeksActive()<2?' '+AGE_HINT:'');
-  const liftItems=lifts.map(m=>({...item(m,`${sets} sets of ${reps(m)} times${each(m)}`),load:tip}));
+  const liftItems=lifts.map(m=>({...item(m,`${sets} sets of ${reps(m)} times${each(m)}`),load:tip+(weighted?liftHint(m.id):'')}));
   const segs=[];
   for(let k=1;k<=sets;k++) lifts.forEach((m,i)=>{
     const d=`${reps(m)} times${each(m)}`;
-    segs.push({...workSeg(liftItems[i],W,d,`Set ${k} of ${sets}`,slow?'Slow: 3 seconds down, 3 seconds up':'Done early? Rest till the beep.'),str:true,tempo:slow});
+    const lw=weighted?lastLift(m.id):null;
+    segs.push({...workSeg(liftItems[i],W,d,`Set ${k} of ${sets}`,slow?'Slow: 3 seconds down, 3 seconds up':'Done early? Rest till the beep.'),str:true,tempo:slow,
+      ...(weighted?{wlog:k===sets,last:lw?wText(lw):''}:{})});
     if(!(k===sets&&i===lifts.length-1)) segs.push({kind:'rest',secs:rest,title:'Rest',
       sub:k===1&&weighted?'Too easy? Go a bit heavier next set.':'Breathe and shake it out'});
   });
@@ -1613,7 +1669,7 @@ function openCustomize(){
 /* ================= REPORT A PROBLEM =================
    Reports go to Supabase through submit_feedback() (see 2026-12-08-outlast-feedback-schema.sql).
    Signing in is not needed. Offline reports wait on the phone (FBQ) and go out later. */
-const APP_VER = '22';
+const APP_VER = '23';
 const FBQ = 'wod.feedback.queue';
 const FB_KINDS = [{id:'bug',label:"Something's broken"},{id:'complaint',label:'Complaint'},{id:'idea',label:'Suggestion'},{id:'unsafe',label:'Unsafe or painful'}];
 function deviceInfo(){
@@ -2184,6 +2240,8 @@ function renderSeg(){
       : `<h2 class="t-name">${nameHtml(s)}</h2>${sd?`<p class="t-dose">${esc(sd.big)}${sd.small?` <small>${esc(sd.small)}</small>`:''}</p>`:''}
          ${s.kind==='warm'||s.kind==='cool'?`<p class="t-sub">${esc(s.how||'')}</p>`:s.sub?`<p class="t-sub">${esc(s.sub)}${s.str&&s.note?'. '+esc(s.note):''}</p>`:''}
          ${s.kind==='work'&&formCheck(s.id)?`<p class="t-fc">${icon('i-check')}<span>${esc(formCheck(s.id))}</span></p>`:''}`;
+  const pv=T.segs[T.i-1], wl=(s.kind==='rest'||s.kind==='ready')&&pv&&pv.wlog&&!(T.wl&&T.wl[pv.id]) ? wlogHtml(pv,true) : '';
+  const lastLine = s.str&&s.last ? `<p class="t-sub">Last time: <b>${esc(s.last)}</b></p>` : '';
   const list = s.list?`<div class="t-list">${s.list.map((i,ix)=>{const d=shortDose(i.dose);return `<button data-li="${ix}">${demoHtml(i.id,patternOf(i.id,i.pattern),'sm')}<b>${nameHtml(i)}${formCheck(i.id)?`<small class="t-fc-li">${icon('i-check')}${esc(formCheck(i.id))}</small>`:''}</b><em>${esc(d.big)}</em></button>`;}).join('')}</div>`:'';
   const roundsUi = s.list?`<div class="t-rounds"><div><div class="count" id="t-r">${T.rounds}</div><small>${s.target?'of '+s.target+' rounds':'rounds'}</small></div><button class="t-plus" id="t-plus">+1 round</button></div>`:'';
   const howBtn = s.kind==='work'&&s.steps?`<button class="t-howbtn" id="t-howbtn">${icon(T.how?'i-x':'i-help')}${T.how?'Close':'How?'}</button>`:'';
@@ -2192,7 +2250,7 @@ function renderSeg(){
     <div class="t-top"><button class="t-ico" id="t-sound" aria-label="${settings.voice?'Turn voice off':'Turn voice on'}">${icon(settings.voice?'i-vol':'i-mute')}</button>
       <div class="t-prog" aria-hidden="true"><i id="t-prog"></i></div><span class="t-left" id="t-left"></span></div>
     <div class="t-phase" aria-live="polite">${s.phase&&s.kind!=='ready'?esc(s.phase):PHASE[s.kind]}</div>
-    ${stage}${head}
+    ${wl?'':stage}${head}${lastLine}${wl}
     <div class="track"><svg viewBox="0 0 200 100" aria-hidden="true"><path class="bg" d="${TRACK}"/><path class="lane2" d="${TRACK2}"/><path class="start" d="M50 0V24"/><path class="fg" id="t-ring" d="${TRACK}" pathLength="100"/><circle class="runner" id="t-run" r="7" cx="50" cy="6"/></svg><div class="t-clock" id="t-clock" role="timer">0:00</div></div>
     ${howBtn}${list}${roundsUi}${nextChip}
     <div class="t-space"></div>
@@ -2207,6 +2265,7 @@ function renderSeg(){
   const hb=$('#t-howbtn'); if(hb)hb.onclick=()=>{T.how=!T.how;renderSeg();tick();};
   const p=$('#t-plus'); if(p)p.onclick=()=>{T.rounds++;saveResume();$('#t-r').textContent=T.rounds;beep(1200,.08);buzz(20);say(`${T.rounds} round${T.rounds===1?'':'s'}`);};
   tm.querySelectorAll('[data-li]').forEach(b=>b.onclick=()=>openMove(s.list[+b.dataset.li]));
+  wireWlog(tm);
 }
 function tick(){
   if(!T)return;
@@ -2266,6 +2325,7 @@ function finish(partial=false){
   const step = !partial && !T.w.settings.light && lvlKey(settings.level)===lv && readyToStepUp(lv) && !asked[lv] ? nextLevel(lv) : null;
   if(step){asked[lv]=true;store.set('wod.stepAsked',asked);}
   say(partial?'Nice! That still counts.':`Tapos na! Great job. ${r.n} day streak.`);
+  const seen=new Set(), wlLeft=T.segs.slice(0,T.i+1).filter(x=>x.wlog&&!(T.wl&&T.wl[x.id])&&!seen.has(x.id)&&seen.add(x.id));
   const tm=$('#timer'); tm.className='ph-done';
   tm.innerHTML=`<div class="t-wrap"><div class="done">
       <div class="finish" aria-hidden="true"><i class="tape l"></i><i class="tape r"></i><svg class="big-medal"><use href="#medal"/></svg></div>
@@ -2277,6 +2337,7 @@ function finish(partial=false){
       ${step?`<div class="badge">${icon('i-trophy')}<span>${atLevel(T.w.settings.level)} workouts in 4 weeks. Ready for ${esc(levelLabel(step))}? <button class="linkish" id="stepUp">Step up</button></span></div>`:''}
       ${r.course&&r.course.medal?courseMedalBadge(r.course.medal):''}
       ${r.earned?`<div class="badge ice">${icon('i-snow')}<span>You earned a streak freeze. It saves your streak if you miss a day.</span></div>`:''}
+      ${wlLeft.length?`<div class="wl-fin">${wlLeft.map(x=>wlogHtml(x,false)).join('')}</div>`:''}
       <div id="d-rank"></div>
       <div class="stats">
         <div class="stat"><b>${Math.max(1,Math.round(secs/60))}</b><small>minutes</small></div>
@@ -2289,6 +2350,7 @@ function finish(partial=false){
   $('#t-close').onclick=()=>{closeTimer();backHome();};
   const cs=$('#courseStep'); if(cs) cs.onclick=()=>{settings.level=cs.dataset.lv;saveSettings();cs.parentNode.textContent=`Level set to ${levelLabel(cs.dataset.lv)}. Kaya mo 'yan!`;};
   const su=$('#stepUp'); if(su) su.onclick=()=>{settings.level=step;saveSettings();su.parentNode.textContent=`Level set to ${levelLabel(step)}. Kaya mo 'yan!`;};
+  wireWlog(tm);
   rankAfterFinish();
   if(r.firstToday&&from!==r.n) setTimeout(()=>{const n=$('#d-n');if(n){n.textContent=r.n;n.classList.add('bump');}},reduceMotion()?0:1100);
 }
