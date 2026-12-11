@@ -1736,7 +1736,7 @@ function openCustomize(){
 /* ================= REPORT A PROBLEM =================
    Reports go to Supabase through submit_feedback() (see 2026-12-08-outlast-feedback-schema.sql).
    Signing in is not needed. Offline reports wait on the phone (FBQ) and go out later. */
-const APP_VER = '25.1';
+const APP_VER = '25.2';
 const FBQ = 'wod.feedback.queue';
 const FB_KINDS = [{id:'bug',label:"Something's broken"},{id:'complaint',label:'Complaint'},{id:'idea',label:'Suggestion'},{id:'unsafe',label:'Unsafe or painful'}];
 function deviceInfo(){
@@ -2510,7 +2510,7 @@ function renderSeg(){
       <button class="t-ctrl" id="t-skip"><span class="c">${icon('i-skip')}</span>Skip</button>
     </div></div>`;
   hydrateDemos(tm);
-  $('#t-pause').onclick=togglePause;$('#t-skip').onclick=()=>{buzz(10);nextSeg();};$('#t-end').onclick=endEarly;
+  $('#t-pause').onclick=togglePause;$('#t-skip').onclick=()=>{buzz(10);skipSeg();};$('#t-end').onclick=endEarly;
   $('#t-sound').onclick=()=>{settings.voice=!settings.voice;saveSettings();if(!settings.voice&&'speechSynthesis' in window)speechSynthesis.cancel();else say('Voice on');renderSeg();tick();};
   const hb=$('#t-howbtn'); if(hb)hb.onclick=()=>{T.how=!T.how;renderSeg();tick();};
   const p=$('#t-plus'); if(p)p.onclick=()=>{T.rounds++;saveResume();$('#t-r').textContent=T.rounds;beep(1200,.08);buzz(20);say(`${T.rounds} round${T.rounds===1?'':'s'}`);};
@@ -2546,6 +2546,13 @@ function nextSeg(){
   T.i++; const k=T.segs[T.i].kind;
   beep(k==='rest'?440:880,.3); buzz(k==='rest'?[80,60,80]:200);
   startSeg();
+}
+/* Skip: skipping the last step finishes the workout, so it must meet the same 3-minute rule as Stop */
+function skipSeg(){
+  if(T.i>=T.segs.length-1 && activeSecs()<PARTIAL_SECS){
+    clearTimeout(T.disarm); closeTimer(); toast('Stopped. Workouts count after 3 minutes.'); return;
+  }
+  nextSeg();
 }
 function togglePause(){
   buzz(10);
