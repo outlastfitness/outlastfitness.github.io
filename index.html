@@ -2349,7 +2349,7 @@ function sprintInfo(c){
   const fd=firstDone(), days=fd?Math.floor((Date.now()-fd)/DAY):0;
   if(c.count<UNITS[0].len||days<21) return {state:'locked',why:'Sprint road opens after Unit 1 and 3 weeks of workouts.'};
   if(c.comeback) return {state:'rest',stage,why:'Finish your comeback route first, then sprint.'};
-  if(screenBlocked()) return {state:'doctor',why:'Your health check says to see a doctor before all-out efforts. Tap "My doctor said OK" in the bib settings once cleared.'};
+  if(screenBlocked()) return {state:'doctor',why:'Your health check says to see a doctor before all-out efforts. Tap "I\'ve seen my doctor: turn off light mode" in the bib settings once cleared.'};
   const since=c.sprint.last?Math.floor((Date.now()-c.sprint.last)/DAY):99;
   if(since<7) return {state:'wait',stage,why:`Sprint once a week. Next sprint in ${7-since} day${7-since===1?'':'s'}.`};
   const y=histAll().find(e=>dayKey(new Date(e.done))===dayKey(addDays(new Date(),-1))&&e.wod&&e.wod.fmt==='strength');
@@ -2943,18 +2943,18 @@ function showScreen(){
         ?`<h2>Check with your doctor first</h2><p>Your answers mean a doctor should OK exercise for you before you start. Until then, Outlast keeps it light: First-timer level, joint-friendly, at a pace where you can still talk.</p>`
         :`<h2>Keep it moderate</h2><p>With that condition, moderate exercise is usually fine, but ask your doctor before going harder. Until then, Outlast skips the all-out styles and keeps the work-and-rest timing gentle.</p>`}
       <button class="btn primary" id="scOk">OK, keep it light</button>
-      <button class="btn" id="scDoc">My doctor said OK</button></div>`;
+      <button class="btn" id="scDoc">I've seen my doctor: turn off light mode</button></div>`;
     $('#scOk').onclick=()=>{$('#intro').close();renderHome();};
-    $('#scDoc').onclick=()=>{doctorOk();$('#intro').close();};
+    $('#scDoc').onclick=()=>{if(doctorOk())$('#intro').close();};
   };
   draw(); if(!$('#intro').open)$('#intro').showModal();
 }
-function doctorOk(){const sc=screenState();if(!sc)return;sc.cleared=true;store.set(KEY.screen,sc);toast('Light mode off. Build up slowly.');renderHome();}
+function doctorOk(){const sc=screenState();if(!sc||!confirm('Only tap this if a doctor said you can exercise harder.'))return false;sc.cleared=true;store.set(KEY.screen,sc);toast('Light mode off. Build up slowly.');renderHome();return true;}
 function lightNote(){const sc=screenState();if(!sc||sc.cleared||sc.mode==='ok')return '';
-  return `<p class="note">${sc.mode==='clear'?'Light mode is on from your health check, so workouts stay at First-timer.':'Moderate mode is on from your health check.'} <button class="linkish" id="doctorOk">My doctor said OK</button></p>`;}
+  return `<p class="note">${sc.mode==='clear'?'Light mode is on from your health check, so workouts stay at First-timer.':'Moderate mode is on from your health check.'} <button class="linkish" id="doctorOk">I've seen my doctor: turn off light mode</button></p>`;}
 
 /* ================= YOUR PLAN: SETUP QUESTIONS (v26, spec section 3) =================
-   wod.plan (goal, setupDone) may go in the optional backup. wod.planPrivate (joints, exercise history, chair-test numbers, "avoid") stays on this phone:
+   wod.plan (goal, setupDone) may go in the optional backup. wod.planPrivate (joints, "steady" fall answer, exercise history, chair-test numbers, "avoid") stays on this phone:
    never in the backup, never restored over, never on the leaderboard or a share card. */
 const PKEY='wod.plan', PPKEY='wod.planPrivate';
 const PLAN_GOALS=[{id:'stronger',l:'Get stronger'},{id:'easier',l:'Move easier every day'},{id:'stamina',l:'More stamina'},{id:'everything',l:'A bit of everything'}];
@@ -2964,6 +2964,7 @@ function planState(){ const p=store.get(PKEY,null); const o=(p&&typeof p==='obje
   return Object.assign({v:1,setupDone:false,setupAt:0},o,{goal:PLAN_GOALS.some(g=>g.id===o.goal)?o.goal:'everything',setupDone:o.setupDone===true}); }
 function planPrivate(){ const p=store.get(PPKEY,null); const o=(p&&typeof p==='object'&&!Array.isArray(p))?p:{};
   return Object.assign({},o,{joints:Array.isArray(o.joints)?o.joints.filter(j=>PLAN_JOINTS.some(x=>x.id===j)):[],
+    steady:o.steady===true,
     history:PLAN_HIST.some(h=>h.id===o.history)?o.history:null,
     baseline:Array.isArray(o.baseline)?o.baseline.filter(b=>b&&typeof b.n==='number'&&b.n>=0):[],
     avoid:(o.avoid&&typeof o.avoid==='object'&&!Array.isArray(o.avoid))?o.avoid:{}}); }
@@ -3007,7 +3008,7 @@ function openSetup(o={}){
   const first=!planState().setupDone, ps=planState(), pp=planPrivate(), STEPS=4;
   /* a: answers given so far. Prefilled from the current plan; a skipped question changes nothing. */
   const a={}, pre=!first;
-  if(pre){ a.goal=ps.goal; a.joints=pp.joints.slice(); if(pp.history) a.history=pp.history; }
+  if(pre){ a.goal=ps.goal; a.joints=pp.joints.slice(); a.steady=pp.steady; if(pp.history) a.history=pp.history; }
   a.days=weeklyGoal(); a.mins=MINS.includes(settings.mins)?settings.mins:15; const touched={};
   let i=0;
   const dots=()=>`<div class="setup-dots" aria-label="Question ${i+1} of ${STEPS}">${Array.from({length:STEPS},(_,j)=>`<i class="${j===i?'on':j<i?'past':''}"></i>`).join('')}</div>`;
@@ -3020,7 +3021,7 @@ function openSetup(o={}){
     if(touched.days||first) store.set(WNOTE,true);
     if(touched.mins){ settings.mins=a.mins; const pm=planState(); pm.mins=a.mins; savePlan(pm); }
     const q=planPrivate();
-    if(touched.joints){ q.joints=a.joints.slice(); if(q.joints.length) settings.jf=true; }
+    if(touched.joints){ q.joints=a.joints.slice(); q.steady=!!a.steady; if(q.joints.length||q.steady) settings.jf=true; }
     if(touched.history){ q.history=a.history; if(first&&!screenBlocked()){
       const want=a.history==='regular'?'beginner':'first', cur=lvlKey(settings.level);
       const existing=histAll().length||courseState().count>0||restoredDays().length;   // anyone with workouts, course steps or restored days already has a level
@@ -3049,12 +3050,13 @@ function openSetup(o={}){
       wire(b,()=>{ touched.days=touched.days||a.days!==weeklyGoal(); touched.mins=true; }); });
     else if(i===2) openSheet(`${dots()}<h2>Anything to go easy on?</h2><p class="muted-line">Tick any that apply.</p>
       <div class="pick-list">${PLAN_JOINTS.map(j=>`<button class="chk-row" data-j="${j.id}" aria-pressed="${!!(a.joints&&a.joints.includes(j.id))}"><span class="chk-box">${icon('i-check')}</span><span>${esc(j.l)}</span></button>`).join('')}
-      <button class="chk-row" data-j="none" aria-pressed="${!!(a.joints&&!a.joints.length)}"><span class="chk-box">${icon('i-check')}</span><span>None</span></button></div>
+      <button class="chk-row" data-j="steady" aria-pressed="${!!a.steady}"><span class="chk-box">${icon('i-check')}</span><span>I've fallen in the past year, or I feel unsteady on my feet</span></button>
+      <button class="chk-row" data-j="none" aria-pressed="${!!(a.joints&&!a.joints.length&&!a.steady)}"><span class="chk-box">${icon('i-check')}</span><span>None</span></button></div>
       <p class="muted-line" id="suJf" hidden>We'll turn on Joint-friendly for you.</p>${nav('Next',a.joints!==undefined)}`,b=>{
-      const sync=()=>{ b.querySelectorAll('[data-j]').forEach(y=>y.setAttribute('aria-pressed',y.dataset.j==='none'?(a.joints.length===0):a.joints.includes(y.dataset.j))); b.querySelector('#suJf').hidden=!a.joints.length; b.querySelector('#suNext').disabled=false; };
+      const sync=()=>{ b.querySelectorAll('[data-j]').forEach(y=>y.setAttribute('aria-pressed',y.dataset.j==='none'?(!a.joints.length&&!a.steady):y.dataset.j==='steady'?!!a.steady:a.joints.includes(y.dataset.j))); b.querySelector('#suJf').hidden=!(a.joints.length||a.steady); b.querySelector('#suNext').disabled=false; };
       b.querySelectorAll('[data-j]').forEach(x=>x.onclick=()=>{ buzz(8); const j=x.dataset.j; touched.joints=true; a.joints=a.joints||[];
-        if(j==='none') a.joints=[]; else a.joints=a.joints.includes(j)?a.joints.filter(z=>z!==j):a.joints.concat(j); sync(); });
-      if(a.joints&&a.joints.length) b.querySelector('#suJf').hidden=false;
+        if(j==='none'){ a.joints=[]; a.steady=false; } else if(j==='steady') a.steady=!a.steady; else a.joints=a.joints.includes(j)?a.joints.filter(z=>z!==j):a.joints.concat(j); sync(); });
+      if((a.joints&&a.joints.length)||a.steady) b.querySelector('#suJf').hidden=false;
       wire(b); });
     else openSheet(`${dots()}<h2>How much have you exercised lately?</h2><div class="pick-list">${single(PLAN_HIST,a.history)}</div>
       ${screenBlocked()?'':`<div id="suChair"><button class="btn" id="suChairGo">Try a 30-second chair test</button><p class="muted-line">Want to try? It is only for you, to see your own change later.</p></div>`}
