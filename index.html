@@ -1699,7 +1699,7 @@ function generate(base,reasons=[]){
     // weekly plan: this session carries the week's one rotate move (swaps a core/cardio/carry/calf slot; never two in a workout)
     if(s.rotate && !moves.some(m=>m.pattern==='rotate')){
       const rm=pick(pool.filter(m=>m.pattern==='rotate'));
-      if(rm){ let ix=moves.findIndex(m=>['core','cardio','carry','calf'].includes(m.pattern)&&!m.spring);
+      if(rm){ const slot=ps=>moves.findIndex(m=>ps.includes(m.pattern)&&!m.spring); let ix=slot(['core','carry','calf']); if(ix<0) ix=slot(['cardio']);   // keep the cardio move when there is another slot (Stamina days stay steady)
         if(ix<0 && moves.filter(m=>m.pattern==='balance').length>=3) ix=moves.map(m=>m.pattern).lastIndexOf('balance');
         if(ix>=0) moves[ix]=rm; else if(moves.length<=k) moves.push(rm); }   // 60+ already used that slot for balance: add the turn as one more move
     }
@@ -1794,6 +1794,7 @@ function setDock(){
 
 /* ================= SHEET (slide-up panel) ================= */
 function openSheet(html,onReady){
+  try{ clearInterval(chairTimer); }catch(e){}   // new sheet content: stop any chair-test countdown
   const d=$('#sheet'); $('#sheetBody').innerHTML=html; $('#sheetBody').scrollTop=0;
   if(!d.open) d.showModal(); $('#sheetBody').focus({preventScroll:true}); $('#sheetBody').scrollTop=0; hydrateDemos($('#sheetBody')); if(onReady) onReady($('#sheetBody'));
 }
@@ -1837,7 +1838,7 @@ function openCustomize(){
     <div class="opt-group" id="styleGroup"><h3>Style <button class="icon-btn" data-help="styles" aria-label="Workout styles explained">${icon('i-help')}</button></h3><div class="chips" role="group">${FORMATS.map(o=>`<button class="chip press" data-k="format" data-v="${o.id}" aria-pressed="${o.id===settings.format}">${esc(o.label)}</button>`).join('')}</div></div>
     <div class="switch-row"><div><b>Joint-friendly</b> <button class="icon-btn" style="width:36px;height:36px;display:inline-grid;vertical-align:middle" data-help="jf" aria-label="What is joint-friendly?">${icon('i-help')}</button><small>No jumping, no heavy overhead</small></div>
       <button class="switch" id="jf" role="switch" aria-checked="${settings.jf}" aria-label="Joint-friendly"></button></div>
-    <div class="switch-row"><div><b>Tendon prep</b> <button class="icon-btn" style="width:36px;height:36px;display:inline-grid;vertical-align:middle" data-help="tendon" aria-label="What is tendon prep?">${icon('i-help')}</button><small>Free-choice workouts start with strong holds (15+ min). Your plan adds a tendon workout once a week.</small></div>
+    <div class="switch-row"><div><b>Tendon prep</b> <button class="icon-btn" style="width:36px;height:36px;display:inline-grid;vertical-align:middle" data-help="tendon" aria-label="What is tendon prep?">${icon('i-help')}</button><small>Free-choice workouts start with strong holds (15+ min). Your plan adds strong holds to one workout a week.</small></div>
       <button class="switch" id="tendon" role="switch" aria-checked="${settings.tendon}" aria-label="Tendon prep"></button></div>
     <button class="btn primary" data-close>Done</button>`, b=>{
       // Style only applies to Mixed; Strength builds its own plan. Nudge Strength users to tick weights.
