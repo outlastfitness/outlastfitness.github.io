@@ -707,6 +707,7 @@ dialog.intro[open]{animation:fade .3s}
   <symbol id="p-core" viewBox="0 0 48 48"><circle cx="37" cy="24" r="3.5"/><path d="M34 27L9 32l-3 3M33 28l-2 7h7M4 37h40"/></symbol>
   <symbol id="p-cardio" viewBox="0 0 48 48"><circle cx="24" cy="7" r="4"/><path d="M24 11l-1 14 8 2-1 9M23 25l-1 15M24 15l7 5M24 15l-7 6M10 42h28"/></symbol>
   <symbol id="p-carry" viewBox="0 0 48 48"><circle cx="24" cy="7" r="4"/><path d="M24 11v15l-5 14M24 26l5 14M24 14l-5 13M24 14l5 13M16 27h6v5h-6zM26 27h6v5h-6zM10 42h28"/></symbol>
+  <symbol id="p-rotate" viewBox="0 0 48 48"><circle cx="24" cy="7" r="4"/><path d="M24 11v15l-5 14M24 26l5 14M24 15l-10 6M24 15l10 6M10 42h28"/></symbol>
   <symbol id="p-stretch" viewBox="0 0 48 48"><circle cx="21" cy="10" r="4"/><path d="M22 14l2 14-4 13M24 28l4 13M22 16l9-11M22 17l-6 8M10 42h28"/></symbol>
   <!-- equipment -->
   <symbol id="e-none" viewBox="0 0 24 24"><circle cx="12" cy="4.5" r="2"/><path d="M12 7v7M7 10h10M12 14l-3.5 7M12 14l3.5 7"/></symbol>
@@ -867,6 +868,12 @@ const MOVES = [
   M("Hands-and-Knees Reach","Bird dog","core","none","reps",[6,8,10],"Reach only an arm, or only a leg",
     ["Start on your hands and knees.","Reach one arm forward and the opposite leg back.","Hold for one breath, return, and switch sides."],
     "Stomach, back and buttocks","Twisting your hips",{each:true,floor:true}),
+  M("Hip-Led Trunk Turn","Standing trunk rotation","rotate","none","reps",[4,6,8],"Make the turn smaller, or do it sitting on a chair",
+    ["Stand with feet planted, hip-width apart, arms crossed on your chest.","Slowly turn from your hips and upper back, 2-3 seconds, in a small comfortable range.","Come back to the middle, 2-3 seconds, then turn the other way. Keep your back long, never rounded."],
+    "Upper back and sides of the stomach","Turning fast or forcing the turn too far",{each:true}),
+  M("Open Book","Thoracic rotation (side-lying)","rotate","none","reps",[4,6,8],"Make the movement smaller, or rest your top arm on a pillow",
+    ["Lie on your side with your knees bent and stacked, arms stretched in front of you, palms together.","Slowly open your top arm across to the other side, eyes following your hand, 2-3 seconds. Keep your knees together.","Return slowly, 2-3 seconds. Finish the reps, then switch sides."],
+    "Upper back","Turning fast or letting your knees fall apart",{each:true,floor:true}),
   M("Slow Knee Drive","Mountain climber (slow)","core","none","reps",[6,8,12],"Put your hands on a bench or table",
     ["Get into a push-up position, hands under your shoulders.","Bring one knee toward your chest, then step it back.","Switch legs at a slow, steady pace."],
     "Stomach and shoulders","Bouncing your hips up and down",{each:true,floor:true}),
@@ -993,6 +1000,9 @@ const MOVES = [
   M("Band Anti-Twist Press","Pallof press","core","band","reps",[6,8,10],"Step closer to where the band is tied",
     ["Tie the band at chest height. Stand sideways and hold it at your chest.","Press your hands straight out without letting the band twist you.","Bring them back. Finish the reps, then face the other way."],
     "Stomach","Letting your body turn",{each:true}),
+  M("Band Rotation","Band rotation","rotate","band","reps",[4,6,8],"Do it with the band loose, or without a band",
+    ["Tie the band at chest height. Stand sideways to it, feet planted, and hold the band with both arms long in front of your chest.","Keeping your hips facing forward, slowly turn your chest away from where the band is tied, 2-3 seconds. Keep it a small, comfortable turn.","Return with control, 2-3 seconds. Finish the reps, then face the other way. Harder: do it half-kneeling."],
+    "Upper back and sides of the stomach","Turning fast, or letting your back round",{each:true}),
   M("Band Spanish Squat","Spanish squat","squat","band","sec",[20,30,40],"Sit back less",
     ["Loop a strong band around a post at knee height and behind both knees.","Step back until the band is tight.","Sit back with your shins upright and hold."],
     "Front of thighs and knee tendons","A band or post that can slip"),
@@ -1079,6 +1089,9 @@ const FORM_CHECK = {
   'band-pull-to-face':"Are your elbows higher than your hands?",
   'band-push-forward':"Are your hands moving straight out from your chest?",
   'band-bow-forward':"Is your back flat while your hips go back?",
+  'hip-led-trunk-turn':"Are your hips and feet staying put while your chest turns?",
+  'open-book':"Are your knees staying together as your arm opens?",
+  'band-rotation':"Is the turn slow, with your back long?",
   'band-anti-twist-press':"Are your hips and chest still facing forward?",
   'band-spanish-squat':"Are your shins staying upright against the band?",
   'hang-from-the-bar':"Is your grip firm and your breathing steady?",
@@ -1330,14 +1343,14 @@ function countDose(m,level,f=1){
   return `${n} ${m.id==='shadow-boxing'?'punches':'steps'}${each}`;
 }
 function pickMoves(pool,k,preferEquip){
-  const ordered = pool.map(m=>({m,r:Math.random()*(preferEquip&&m.equip!=='none'?1.8:1)})).sort((a,b)=>b.r-a.r).map(x=>x.m);
+  const ordered = pool.map(m=>({m,r:Math.random()*(preferEquip&&m.equip!=='none'?1.8:1)*(m.pattern==='rotate'?0.85:1)})).sort((a,b)=>b.r-a.r).map(x=>x.m);
   const chosen=[], used=new Set(), pref=upperPref();
-  for(const g of [['squat','lunge','hinge'],['push','pull'],['core','cardio','carry']]){ if(chosen.length>=k)break;
+  for(const g of [['squat','lunge','hinge'],['push','pull'],['core','cardio','carry','rotate']]){ if(chosen.length>=k)break;
     const first=g[0]==='push'&&pref?[pref]:g;   // push/pull: take the one done less in the last 3 workouts
     const m=ordered.find(x=>first.includes(x.pattern)&&!used.has(x.pattern)&&!chosen.includes(x))||ordered.find(x=>g.includes(x.pattern)&&!used.has(x.pattern)&&!chosen.includes(x));
     if(m){chosen.push(m);used.add(m.pattern);} }
   for(const m of ordered){ if(chosen.length>=k)break; if(!chosen.includes(m)&&!used.has(m.pattern)){chosen.push(m);used.add(m.pattern);} }
-  for(const m of ordered){ if(chosen.length>=k)break; if(!chosen.includes(m))chosen.push(m); }
+  for(const m of ordered){ if(chosen.length>=k)break; if(!chosen.includes(m)&&!(m.pattern==='rotate'&&chosen.some(c=>c.pattern==='rotate')))chosen.push(m); }
   return shuffle(chosen);
 }
 const item = (m,d) => ({id:m.id,name:m.name,gym:m.gym,pattern:m.pattern,dose:d,easier:m.easier,steps:m.steps,feel:m.feel,avoid:m.avoid});
