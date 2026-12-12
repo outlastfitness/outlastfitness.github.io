@@ -587,6 +587,22 @@ dialog.intro[open]{animation:fade .3s}
 .intro .dots i{width:8px;height:8px;border-radius:2px;background:var(--line);transition:width .2s}
 .intro .dots i.on{width:24px;background:var(--red)}
 
+.setup-dots{display:flex;gap:6px;justify-content:center;margin:var(--s2) 0 var(--s4)}
+.setup-dots i{width:8px;height:8px;border-radius:2px;background:var(--line)}
+.setup-dots i.past{background:var(--muted)}
+.setup-dots i.on{width:24px;background:var(--red)}
+.pick-list{margin:var(--s3) 0}
+.pick-row{display:block;width:100%;text-align:left;min-height:52px;padding:12px;border:2px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);margin:0 0 8px;font:inherit;font-weight:700;cursor:pointer}
+.pick-row[aria-pressed=true]{border-color:var(--red);background:var(--sunk)}
+.setup-skips{display:flex;justify-content:space-between;margin-top:var(--s4)}
+.btn:disabled{opacity:.45;cursor:default}
+.ct{margin:var(--s3) 0;text-align:center}.ct p{text-align:left}.ct .btn{margin-top:var(--s3)}
+.ct-warn{color:var(--muted);font-size:var(--t-xs)}
+.ct-time{font-family:var(--display);font-weight:900;font-size:64px;line-height:1}
+.ct-tap{width:100%;min-height:150px;margin:var(--s3) 0;border:0;border-radius:16px;background:var(--red);color:var(--on-red);font-family:var(--display);font-weight:900;font-size:64px;cursor:pointer;box-shadow:0 4px 0 var(--red-deep)}
+.ct-tap:active{transform:translateY(3px);box-shadow:0 1px 0 var(--red-deep)}
+.ct-n{text-align:center!important;font-size:var(--t-md)}
+.ct-in{width:100%;min-height:64px;font-family:var(--display);font-weight:900;font-size:40px;text-align:center;border:2px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)}
 .view-in{animation:viewin .28s var(--ease)}
 @keyframes viewin{from{opacity:0;transform:translateY(8px)}}
 @media (prefers-reduced-motion: reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -1259,10 +1275,13 @@ const keyDate = k => new Date(k+'T12:00:00');
 function streakState(){const s=Object.assign({goals:[]},store.get(KEY.streak,{}));if(!Array.isArray(s.goals))s.goals=[];return s;}
 function weeklyGoal(){const g=streakState().goals;return g.length?g[g.length-1].g:DEF_GOAL;}
 function goalFor(wk){const g=streakState().goals;if(!g.length)return DEF_GOAL;let v=g[0].g;for(const x of g)if(x.w<=wk)v=x.g;return v;}
-function setGoal(n){
+function saveGoal(n){
   n=GOALS.includes(+n)?+n:DEF_GOAL; const st=streakState(), wk=weekKey();
   st.goals=st.goals.filter(x=>x.w!==wk); st.goals.push({w:wk,g:n}); st.goals.sort((a,b)=>a.w<b.w?-1:a.w>b.w?1:0);
   store.set(KEY.streak,st);
+}
+function setGoal(n){
+  saveGoal(n);
 }
 function doneDays(){return new Set([...store.get(KEY.hist,[]).map(e=>dayKey(new Date(e.done))),...restoredDays()]);}
 /* days rebuilt from the leaderboard record after a reinstall (see PROGRESS RESTORE AND BACKUP); same day format as dayKey() */
@@ -2115,6 +2134,7 @@ function renderProfile(){
     <h2 class="pf-h">Settings &amp; help</h2>
     <div class="pf-list">
       <button class="pf-row" id="pfSet">${icon('i-sliders')}<span class="tx"><b>Workout settings</b><small>${esc(sum)}</small></span>${icon('i-chev','chev')}</button>
+      <button class="pf-row" id="pfPlan">${icon('i-flag')}<span class="tx"><b>Your plan</b><small>Goal, days, joints, how active you are</small></span>${icon('i-chev','chev')}</button>
       <button class="pf-row" id="pfChk">${icon('i-shield')}<span class="tx"><b>Health check</b><small>Redo the quick questions</small></span>${icon('i-chev','chev')}</button>
       <button class="pf-row" id="pfBas">${icon('i-learn')}<span class="tx"><b>Learn the basics</b><small>7 moves every workout is built on</small></span>${icon('i-chev','chev')}</button>
       <button class="pf-row" id="pfRep">${icon('i-flag')}<span class="tx"><b>Report a problem</b><small>Bugs, ideas, or if something hurt</small></span>${icon('i-chev','chev')}</button>
@@ -2131,6 +2151,7 @@ function renderProfile(){
   PF_MONTH=monthStart(new Date()); cal();
   el.querySelectorAll('[data-bd]').forEach(b=>b.onclick=()=>{buzz(8);showBadge(b.dataset.bd,s);});
   $('#pfSet').onclick=()=>{buzz(8);openCustomize();};
+  $('#pfPlan').onclick=()=>{buzz(8);openSetup();};
   $('#pfChk').onclick=()=>{buzz(8);showScreen();};
   $('#pfBas').onclick=()=>{buzz(8);openBasics();};
   $('#pfRep').onclick=()=>{buzz(8);openReport();};
@@ -2381,6 +2402,8 @@ function openRecap(rec){
   const check = R.check ? `<div class="rc-check" id="rcCheck"><h3>Feels easier?</h3><p class="muted-line">Compared with when you started. Only on this phone, never shared.</p>
     ${CHECKQ.map(q=>`<div class="rc-q"><span>${q.q}</span><div class="seg" role="group" aria-label="${q.q}">${CHECKA.map(a=>`<button data-q="${q.id}" data-a="${a.id}" aria-pressed="${!!(saved&&saved.a[q.id]===a.id)}">${a.l}</button>`).join('')}</div></div>`).join('')}
     <p class="rc-saved" id="rcSaved">${saved?'Saved.':''}</p></div>` : '';
+  const lastCt=planPrivate().baseline.slice(-1)[0];
+  const chair = R.check&&!screenBlocked() ? `<div class="rc-chair" id="rcChair"><button class="btn" id="rcChairGo">${lastCt?'Try the 30-second chair test again':'Try a 30-second chair test'}</button>${lastCt?`<p class="muted-line">Last time: ${lastCt.n} stands. Only on this phone.</p>`:''}</div>` : '';
   openSheet(`${R.img?`<img class="rc-scene" src="${R.img}" alt="">`:`<div class="rc-medal"><img src="${R.medal}" alt=""></div>`}
     <h2 class="rc-title">${esc(R.title)}</h2><p class="muted-line">${esc(R.sub)}</p>
     <div class="stats rc-stats">
@@ -2392,7 +2415,7 @@ function openRecap(rec){
     ${then}${medals}${lifts}
     ${d.top?`<p class="rc-line">Most done: <b>${esc(mname(d.top.id))}</b> (${d.top.n} times)</p>`:''}
     <p class="rc-line">Next recap at <b>${R.next} workouts</b>.</p>
-    ${check}
+    ${check}${chair}
     <button class="btn" id="rcShare">${icon('i-share')}Share</button>
     <button class="btn primary" data-close>Done</button>`, b=>{
       b.querySelector('[data-close]').onclick=closeSheet;
@@ -2402,6 +2425,9 @@ function openRecap(rec){
         b.querySelectorAll(`[data-q="${x.dataset.q}"]`).forEach(y=>y.setAttribute('aria-pressed',y===x));
         $('#rcSaved').textContent=Object.keys(cur.a).length===3?'Saved. Thank you!':'Saved.';
       });
+      const cg=b.querySelector('#rcChairGo');
+      if(cg) cg.onclick=()=>{ const box=b.querySelector('#rcChair'), prev=planPrivate().baseline.slice(-1)[0];
+        chairTest(box,n=>{ if(n===null){ box.innerHTML=''; return; } saveBaseline(n); box.innerHTML=`<p class="rc-line"><b>${prev?`${prev.n} \u2192 ${n} stands`:`${n} stands`}</b> Saved.</p>`; }); };
       $('#rcShare').onclick=()=>openShare(rec,R,d);
     });
 }
@@ -2606,7 +2632,8 @@ function showScreen(){
     $('#introBody').querySelectorAll('[data-age]').forEach(b=>b.onclick=()=>{buzz(8);age=b.dataset.age;$('#introBody').querySelectorAll('[data-age]').forEach(y=>y.setAttribute('aria-pressed',y===b));});
     wireGoalSeg($('#introBody'),g=>{goal=g;});
     $('#scNext').onclick=()=>{
-      setGoal(goal); store.set(WNOTE,true);
+      if(planSetupDue()||!planState().setupDone) saveGoal(goal); else setGoal(goal);   // the plan setup follows and asks again, so no extra sheet now
+      store.set(WNOTE,true);
       const mode=screenMode(a), cleared=!!(prev&&prev.cleared&&prev.mode===mode);
       store.set(KEY.screen,{mode,answers:a,cleared,date:Date.now()});
       settings.age=age; if(mode==='clear'&&!cleared){settings.jf=true;} saveSettings();
@@ -2629,6 +2656,117 @@ function showScreen(){
 function doctorOk(){const sc=screenState();if(!sc)return;sc.cleared=true;store.set(KEY.screen,sc);toast('Light mode off. Build up slowly.');renderHome();}
 function lightNote(){const sc=screenState();if(!sc||sc.cleared||sc.mode==='ok')return '';
   return `<p class="note">${sc.mode==='clear'?'Light mode is on from your health check, so workouts stay at First-timer.':'Moderate mode is on from your health check.'} <button class="linkish" id="doctorOk">My doctor said OK</button></p>`;}
+
+/* ================= YOUR PLAN: SETUP QUESTIONS (v26, spec section 3) =================
+   wod.plan (goal, setupDone) may go in the optional backup. wod.planPrivate (joints, exercise history, chair-test numbers, "avoid") stays on this phone:
+   never in the backup, never restored over, never on the leaderboard or a share card. */
+const PKEY='wod.plan', PPKEY='wod.planPrivate';
+const PLAN_GOALS=[{id:'stronger',l:'Get stronger'},{id:'easier',l:'Move easier every day'},{id:'stamina',l:'More stamina'},{id:'everything',l:'A bit of everything'}];
+const PLAN_JOINTS=[{id:'knee',l:'Knees'},{id:'back',l:'Back'},{id:'shoulder',l:'Shoulders'},{id:'wrist',l:'Wrists'}];
+const PLAN_HIST=[{id:'none',l:'None in the last 3 months'},{id:'some',l:'Some'},{id:'regular',l:'2+ times a week'}];
+function planState(){ const p=store.get(PKEY,null); const o=(p&&typeof p==='object'&&!Array.isArray(p))?p:{};
+  return Object.assign({v:1,setupDone:false,setupAt:0},o,{goal:PLAN_GOALS.some(g=>g.id===o.goal)?o.goal:'everything',setupDone:o.setupDone===true}); }
+function planPrivate(){ const p=store.get(PPKEY,null); const o=(p&&typeof p==='object'&&!Array.isArray(p))?p:{};
+  return Object.assign({},o,{joints:Array.isArray(o.joints)?o.joints.filter(j=>PLAN_JOINTS.some(x=>x.id===j)):[],
+    history:PLAN_HIST.some(h=>h.id===o.history)?o.history:null,
+    baseline:Array.isArray(o.baseline)?o.baseline.filter(b=>b&&typeof b.n==='number'&&b.n>=0):[],
+    avoid:(o.avoid&&typeof o.avoid==='object'&&!Array.isArray(o.avoid))?o.avoid:{}}); }
+const savePlan=p=>store.set(PKEY,Object.assign({v:1},p));
+const savePlanPrivate=p=>store.set(PPKEY,p);
+const planSetupDue = () => store.get(KEY.intro,false) && !!screenState() && !planState().setupDone;
+
+/* 30-second chair test: a personal baseline only. No norms, no ratings. Draws into root; onDone(n) gets a number, or null when skipped. */
+let CHAIR_SECS=30, chairTimer=null;
+function chairTest(root,onDone){
+  clearInterval(chairTimer);
+  if(screenBlocked()){ root.innerHTML=''; return; }
+  const finish=n=>{ clearInterval(chairTimer); onDone(n); };
+  root.innerHTML=`<div class="ct"><h3>30-second chair test</h3>
+    <p>Put a chair against a wall and sit on it, arms crossed over your chest. When you tap Start, stand up and sit down as many times as you can.</p>
+    <p class="ct-warn"><b>Stop if you feel dizzy or any sharp pain.</b></p>
+    <button class="btn primary" id="ctGo">Start</button><button class="btn" id="ctSkip">Skip</button></div>`;
+  root.querySelector('#ctSkip').onclick=()=>finish(null);
+  root.querySelector('#ctGo').onclick=()=>{
+    let n=0, end=Date.now()+CHAIR_SECS*1000;
+    root.innerHTML=`<div class="ct"><div class="ct-time" id="ctTime" aria-live="off">${CHAIR_SECS}</div><button class="ct-tap" id="ctTap" aria-label="Add one stand">+1</button><p class="ct-n"><b id="ctN">0</b> stands</p>
+      <p class="ct-warn">Stop if you feel dizzy or any sharp pain.</p></div>`;
+    root.querySelector('#ctTap').onclick=()=>{ n++; buzz(8); root.querySelector('#ctN').textContent=n; };
+    const tick=()=>{ const left=Math.max(0,Math.ceil((end-Date.now())/1000)); const t=root.querySelector('#ctTime'); if(t)t.textContent=left;
+      if(left<=0){ clearInterval(chairTimer); beep(660,.4); buzz([200,100,200]); done(); } };
+    const done=()=>{
+      root.innerHTML=`<div class="ct"><h3>Time!</h3><p>How many stands? Change the number if it is not right.</p>
+        <input class="ct-in" id="ctIn" type="number" inputmode="numeric" min="0" max="99" value="${n}" aria-label="Number of stands">
+        <button class="btn primary" id="ctSave">Save</button><button class="btn" id="ctSkip2">Skip</button></div>`;
+      root.querySelector('#ctSave').onclick=()=>{ const v=Math.round(+root.querySelector('#ctIn').value); finish(v>=0&&v<=99?v:null); };
+      root.querySelector('#ctSkip2').onclick=()=>finish(null);
+    };
+    chairTimer=setInterval(tick,250);
+  };
+}
+function saveBaseline(n){ const pp=planPrivate(); pp.baseline=pp.baseline.concat([{at:Date.now(),n}]).slice(-20); savePlanPrivate(pp); }
+
+function openSetup(o={}){
+  const first=!planState().setupDone, ps=planState(), pp=planPrivate(), STEPS=4;
+  /* a: answers given so far. Prefilled from the current plan; a skipped question changes nothing. */
+  const a={}, pre=!first;
+  if(pre){ a.goal=ps.goal; a.joints=pp.joints.slice(); if(pp.history) a.history=pp.history; }
+  a.days=weeklyGoal(); a.mins=MINS.includes(settings.mins)?settings.mins:15; const touched={};
+  let i=0;
+  const dots=()=>`<div class="setup-dots" aria-label="Question ${i+1} of ${STEPS}">${Array.from({length:STEPS},(_,j)=>`<i class="${j===i?'on':j<i?'past':''}"></i>`).join('')}</div>`;
+  const nav=(nextLbl,ok=true)=>`<button class="btn primary" id="suNext" ${ok?'':'disabled'}>${nextLbl}</button>
+    <div class="setup-skips"><button class="linkish" id="suSkip">Skip</button><button class="linkish" id="suAll">Skip all</button></div>`;
+  const finish=skipAll=>{
+    clearInterval(chairTimer);
+    const p=planState(); if(touched.goal&&a.goal) p.goal=a.goal; p.setupDone=true; p.setupAt=Date.now(); savePlan(p);
+    if(touched.days&&a.days!==weeklyGoal()){ saveGoal(a.days); }
+    if(touched.days||first) store.set(WNOTE,true);
+    if(touched.mins){ settings.mins=a.mins; }
+    const q=planPrivate();
+    if(touched.joints){ q.joints=a.joints.slice(); if(q.joints.length) settings.jf=true; }
+    if(touched.history){ q.history=a.history; if(first&&!screenBlocked()){
+      const want=a.history==='regular'?'beginner':'first', cur=lvlKey(settings.level);
+      if(!histAll().length || (LVORD[want]||0)>(LVORD[cur]||0)) settings.level=want; } }   // new users start where they answered; testers only move up
+    savePlanPrivate(q); saveSettings();
+    closeSheet(); renderHome(); if(tab==='profile') renderProfile();
+    if(o.auto) setTimeout(()=>{ if(!maybeBasicsOffer()) maybeWelcome(); },350);
+  };
+  const wire=(b,onNext)=>{
+    b.querySelector('#suNext').onclick=()=>{ buzz(8); onNext&&onNext(); go(i+1); };
+    b.querySelector('#suSkip').onclick=()=>{ buzz(8); go(i+1); };
+    b.querySelector('#suAll').onclick=()=>{ buzz(8); finish(true); };
+  };
+  const single=(list,cur)=>list.map(x=>`<button class="pick-row" data-v="${x.id}" aria-pressed="${x.id===cur}">${esc(x.l)}</button>`).join('');
+  const go=n=>{
+    i=n; if(i>=STEPS){ finish(false); return; }
+    if(i===0) openSheet(`${dots()}<h2>What's your main goal?</h2><div class="pick-list">${single(PLAN_GOALS,a.goal)}</div>${nav('Next',!!a.goal)}`,b=>{
+      b.querySelectorAll('.pick-row').forEach(x=>x.onclick=()=>{ buzz(8); a.goal=x.dataset.v; touched.goal=true; b.querySelectorAll('.pick-row').forEach(y=>y.setAttribute('aria-pressed',y===x)); b.querySelector('#suNext').disabled=false; });
+      wire(b); });
+    else if(i===1) openSheet(`${dots()}<h2>How many days a week, and about how long?</h2>
+      <div class="opt-group"><h3>Days a week</h3>${goalSeg(a.days)}<p class="muted-line" id="suGoalNote" hidden></p></div>
+      <div class="opt-group"><h3>Usual minutes</h3><div class="seg nums" role="group" aria-label="Minutes">${MINS.map(m=>`<button data-m="${m}" aria-pressed="${m===a.mins}">${m}</button>`).join('')}</div></div>${nav('Next')}`,b=>{
+      const note=()=>{ const n=b.querySelector('#suGoalNote'), cur=weeklyGoal(), ch=a.days!==cur; n.hidden=!ch; if(ch) n.textContent=`Your weekly streak goal changes too: ${cur} to ${a.days} workouts a week.`; };
+      wireGoalSeg(b,g=>{ a.days=g; touched.days=true; b.querySelectorAll('[data-goal]').forEach(y=>y.setAttribute('aria-pressed',+y.dataset.goal===g)); note(); });
+      b.querySelectorAll('[data-m]').forEach(x=>x.onclick=()=>{ buzz(8); a.mins=+x.dataset.m; touched.mins=true; b.querySelectorAll('[data-m]').forEach(y=>y.setAttribute('aria-pressed',y===x)); });
+      wire(b,()=>{ touched.days=touched.days||a.days!==weeklyGoal(); touched.mins=true; }); });
+    else if(i===2) openSheet(`${dots()}<h2>Anything to go easy on?</h2><p class="muted-line">Tick any. We keep those parts gentler.</p>
+      <div class="pick-list">${PLAN_JOINTS.map(j=>`<button class="chk-row" data-j="${j.id}" aria-pressed="${!!(a.joints&&a.joints.includes(j.id))}"><span class="chk-box">${icon('i-check')}</span><span>${esc(j.l)}</span></button>`).join('')}
+      <button class="chk-row" data-j="none" aria-pressed="${!!(a.joints&&!a.joints.length)}"><span class="chk-box">${icon('i-check')}</span><span>None</span></button></div>
+      <p class="muted-line" id="suJf" hidden>We'll turn on Joint-friendly for you.</p>${nav('Next',a.joints!==undefined)}`,b=>{
+      const sync=()=>{ b.querySelectorAll('[data-j]').forEach(y=>y.setAttribute('aria-pressed',y.dataset.j==='none'?(a.joints.length===0):a.joints.includes(y.dataset.j))); b.querySelector('#suJf').hidden=!a.joints.length; b.querySelector('#suNext').disabled=false; };
+      b.querySelectorAll('[data-j]').forEach(x=>x.onclick=()=>{ buzz(8); const j=x.dataset.j; touched.joints=true; a.joints=a.joints||[];
+        if(j==='none') a.joints=[]; else a.joints=a.joints.includes(j)?a.joints.filter(z=>z!==j):a.joints.concat(j); sync(); });
+      if(a.joints&&a.joints.length) b.querySelector('#suJf').hidden=false;
+      wire(b); });
+    else openSheet(`${dots()}<h2>How much have you exercised lately?</h2><div class="pick-list">${single(PLAN_HIST,a.history)}</div>
+      ${screenBlocked()?'':`<div id="suChair"><button class="btn" id="suChairGo">Try a 30-second chair test</button><p class="muted-line">Want to try? It is only for you, to see your own change later.</p></div>`}
+      ${nav(first?'Done':'Save',!!a.history)}`,b=>{
+      b.querySelectorAll('.pick-row').forEach(x=>x.onclick=()=>{ buzz(8); a.history=x.dataset.v; touched.history=true; b.querySelectorAll('.pick-row').forEach(y=>y.setAttribute('aria-pressed',y===x)); b.querySelector('#suNext').disabled=false; });
+      const cg=b.querySelector('#suChairGo');
+      if(cg) cg.onclick=()=>{ const box=b.querySelector('#suChair'); chairTest(box,n=>{ if(n!==null){ saveBaseline(n); box.innerHTML=`<p class="muted-line">Saved: ${n} stands.</p>`; } else box.innerHTML=''; }); };
+      wire(b); });
+  };
+  go(0);
+}
 
 /* ================= VOICE + SOUND ================= */
 let actx=null, wake=null, voice=null;
@@ -3002,8 +3140,8 @@ const LB = {
    2) Optional backup (OFF until the user switches it on): a JSON copy of progress in the user's own row (table user_state).
    Never backed up: health-check answers, "feels easier" answers, age group. Stays out of every share card. */
 const BK_ON='wod.bk.on', BK_SESS='wod.bk.sess', BK_DECL='wod.bk.declined', BK_NUDGE='wod.bk.nudge', BK_DAYS='wod.restored';
-const BK_SYNC=new Set([KEY.settings,KEY.saved,KEY.hist,KEY.streak,KEY.intro,CKEY,'wod.basics','wod.recaps','wod.lifts',BK_DAYS]);
-/* Left out on purpose: the "feels easier" answers inside wod.recaps, the age group, and the health check. Lift weights (wod.lifts) are included since 24.2, only when the user switches the backup on. */
+const BK_SYNC=new Set([KEY.settings,KEY.saved,KEY.hist,KEY.streak,KEY.intro,CKEY,'wod.basics','wod.recaps','wod.lifts',BK_DAYS,'wod.plan']);   // wod.plan: goal and setupDone only. wod.planPrivate is NOT in this list on purpose.
+/* Left out on purpose: the "feels easier" answers inside wod.recaps, the age group, the health check, and wod.planPrivate (joints, exercise history, chair-test numbers, avoid list). That key is not in BK_SYNC, so it is never saved or overwritten on restore. Lift weights (wod.lifts) are included since 24.2, only when the user switches the backup on. */
 const BK_MAX=450000;   // characters; the server accepts up to 600000 bytes
 const BK = {
   hold:false, timer:null, dirty:false, avail:true, sig:null, pending:null,
@@ -3016,6 +3154,7 @@ const BK = {
     for(const k of BK_SYNC){ const raw=localStorage.getItem(k); if(raw===null) continue; try{ data[k]=JSON.parse(raw); }catch(e){} }
     if(data[KEY.settings]){ const s={...data[KEY.settings]}; delete s.age; data[KEY.settings]=s; }
     if(data['wod.recaps']&&typeof data['wod.recaps']==='object') data['wod.recaps']={...data['wod.recaps'],checkins:{}};   // check-in answers never leave the phone
+    if(data['wod.plan']&&typeof data['wod.plan']==='object'){ const {goal,setupDone,setupAt,v}=data['wod.plan']; data['wod.plan']={v,goal,setupDone,setupAt}; }   // only these fields, whatever else is stored
     const hist=store.get(KEY.hist,[]);
     let full=40, cap=500;
     const slim=e=>{ const w=e.wod||{}, ws=w.settings||{}; return {...e,wod:{title:w.title,fmt:w.fmt,settings:{mins:ws.mins,level:ws.level},items:[],pruned:true}}; };
@@ -3103,6 +3242,7 @@ const BK = {
       if(k==='wod.lifts'&&(!v||typeof v!=='object'||Array.isArray(v))) continue;
       if(k===CKEY&&!(v&&typeof v.count==='number')) continue;
       if(k===KEY.settings){ if(!v||typeof v!=='object') continue; v={...v}; delete v.age; if(cur.age!==undefined) v.age=cur.age; }
+      if(k==='wod.plan'){ if(!v||typeof v!=='object'||Array.isArray(v)) continue; v={v:1,goal:v.goal,setupDone:v.setupDone===true,setupAt:+v.setupAt||0}; }
       if(k==='wod.recaps'){ if(!v||typeof v!=='object'||!Array.isArray(v.list)) continue; v={...v,checkins:(store.get('wod.recaps',{}).checkins)||{}}; }
       localStorage.setItem(k,JSON.stringify(v));
     }
@@ -3541,6 +3681,11 @@ function openBasicsDone(){
     });
 }
 
+/* setup questions: once, after the walkthrough and health check (new users) or on the next open (testers); the Basics offer and welcome card wait behind it */
+function maybeSetup(){
+  if(T||P||$('#intro').open||$('#sheet').open||!planSetupDue()) return false;
+  openSetup({auto:true}); return true;
+}
 /* one-time offer after the walkthrough and health check (new users), or on the next open (existing users) */
 function maybeBasicsOffer(){
   const b=basicsState();
@@ -3660,9 +3805,9 @@ else if(!screenState()&&$('#intro').showModal) showScreen();   // existing users
 /* welcome card: first open of the day; waits for the walkthrough / health check (skipped on the very first day) */
 const firstRun=!store.get(KEY.intro,false);
 /* Basics offer: once, right after the walkthrough / health check closes (the welcome card waits behind it) */
-$('#intro').addEventListener('close',()=>setTimeout(maybeBasicsOffer,0));
+$('#intro').addEventListener('close',()=>setTimeout(()=>{ if(!maybeSetup()) maybeBasicsOffer(); },0));
 $('#intro').addEventListener('close',()=>{ if(firstRun&&!store.get(WKEY,'')){store.set(WKEY,dayKey());return;} setTimeout(maybeWelcome,350); });
-setTimeout(()=>{ if(maybeResumePrompt())return; if(welcomeAtStart&&!maybeBasicsOffer()) maybeWelcome(); },350);   // existing users: Basics offer once, then the welcome card
+setTimeout(()=>{ if(maybeResumePrompt())return; if(welcomeAtStart&&!maybeSetup()&&!maybeBasicsOffer()) maybeWelcome(); },350);   // existing users: Basics offer once, then the welcome card
 /* phones often reopen the app without reloading it: treat a new day as a new open */
 document.addEventListener('visibilitychange',()=>{ if(document.visibilityState!=='visible'||T||P)return;
   if(welcomeDue()){ if(!$('#view-home').hidden)renderHome(); refreshRanks(); setTimeout(maybeWelcome,350); }
