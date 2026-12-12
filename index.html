@@ -186,7 +186,7 @@ button.split-head{cursor:pointer}
 .demo{position:relative;aspect-ratio:16/9;width:100%;border-radius:8px;overflow:hidden;color:var(--red);display:grid;place-items:center;
   background:repeating-linear-gradient(90deg,transparent 0 22px,rgba(255,255,255,.9) 22px 24px),var(--red-soft)}
 .demo .pg{width:46%;height:74%;stroke-width:2.6}
-.demo .soon{position:absolute;left:8px;bottom:6px;font-size:14px;font-weight:700;color:var(--red-ink);background:var(--surface);border-radius:4px;padding:1px 7px}
+.demo .soon{position:absolute;left:8px;right:8px;width:fit-content;bottom:6px;font-size:14px;font-weight:700;color:var(--red-ink);background:var(--surface);border-radius:4px;padding:1px 7px}
 .demo.sm .soon{display:none}
 .demo.sm .pg{width:58%;height:86%}
 .demo video,.demo img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#fff}
@@ -1204,11 +1204,11 @@ const HELP = {
   wod:{t:'What is a "WOD"?',b:'<p>Gym talk for <b>Workout of the Day</b>. The app makes a new one each time.</p>'},
   level:{t:'Which level am I?',b:'<p><b>First-timer:</b> new, or haven\'t moved in a long time.</p><p><b>Beginner:</b> you exercise sometimes.</p><p><b>Regular:</b> you work out most weeks.</p><p>Pick by how fit you are now, not your age. Not sure? Pick <b>First-timer</b>. The app makes workouts a little harder as you keep showing up.</p>'},
   age:{t:'Why ask my age?',b:'<p>From 40, balance training helps prevent falls, so the app adds a balance move. From 60, it adds one to every workout and keeps the work-and-rest timing gentler.</p><p>Your age group stays on your phone. It is never sent to the leaderboard.</p>'},
-  tendon:{t:'Tendon prep',b:'<p>Two or three strong holds after the warm-up, like a wall sit or a calf-raise hold.</p><p>Tendons get stronger from steady, heavy-feeling load, built up over weeks. Push hard but keep breathing.</p><p>Already have tendon pain? See a physio first.</p>'},
+  tendon:{t:'Strong holds',b:'<p>Two or three strong holds after the warm-up, like a wall sit or a calf-raise hold.</p><p>Tendons get stronger from steady, heavy-feeling load, built up over weeks. Push hard but keep breathing.</p><p>Already have tendon pain? See a physio first.</p>'},
   styles:{t:'Workout styles',b:'<p><b>Every Minute</b> <small>(EMOM)</small> — each minute, do one move. Rest the leftover time.</p><p><b>Work &amp; Rest</b> <small>(Intervals)</small> — move for a set time, then rest.</p><p><b>Max Rounds</b> <small>(AMRAP)</small> — repeat the list until time\'s up. Count your rounds.</p><p><b>Own Pace</b> <small>(Circuit)</small> — go through the list a few times, your speed.</p>'},
   focus:{t:'Mixed or Strength?',b:'<p><b>Mixed</b> — a bit of everything: legs, upper body, core and cardio, done as a circuit.</p><p><b>Strength</b> — weight training with dumbbells or a kettlebell. Do a few sets of each lift with rest in between, then a short finisher.</p><p><b>How heavy?</b> Pick a weight you could lift 2–3 more times. If the last reps feel easy, go a bit heavier next time.</p>'},
   jf:{t:'Joint-friendly',b:'<p>No jumping and no heavy weights overhead — easier on knees, hips, back and shoulders.</p><p>Leave it <b>on</b> if unsure. With it off, Regular users under 60 with 4+ weeks of workouts may also get light, springy hops.</p>'},
-  streak:{t:'Your streak',b:'<p>Pick a weekly goal: <b>2 to 5 workouts a week</b>. Each week (Monday to Sunday) you reach it adds 1 to your streak.</p><p>Any workout counts, even 5 minutes. Stopping early counts after 3 minutes. Two workouts on one day count once.</p><p><b>Rest days are part of the plan.</b> Your body gets stronger while it rests. Extra workouts are a bonus, never a must.</p><p>Change your goal in the bib settings.</p>'},
+  streak:{t:'Your streak',b:'<p>Pick a weekly goal: <b>2 to 5 workouts a week</b>. Each week (Monday to Sunday) you reach it adds 1 to your streak.</p><p>Any workout counts, even 5 minutes. Stopping early counts after 3 minutes. Two workouts on one day count once.</p><p><b>Rest days are part of the plan.</b> Your body gets stronger while it rests. Extra workouts are a bonus, never a must.</p><p>Change your goal in Today\'s settings.</p>'},
   lbprivacy:{t:'What leaderboards store',b:'<p>Your <b>nickname</b>, your <b>Google email</b> (for sign-in) and one short line per finished workout: the <b>date, minutes and type</b> (mixed, strength or gentle).</p><p>No health data, no weights, no location. Groups only see nicknames and totals.</p><p>You can delete it all anytime under Rank, then your account. Data Privacy Act of 2012 (RA 10173).</p>'},
   safety:{t:'Stay safe',b:'<p>This is not medical advice. Check with your doctor before starting, especially if you have a heart, blood-pressure, joint or other health condition.</p><p>Go at a pace where you can still talk. <b>Stop if you feel sharp pain, dizziness, chest discomfort or unusual shortness of breath.</b></p><p>A muscle burn during a set and some soreness the next day are normal.</p><p><b>Dahan-dahan lang, pero tuloy-tuloy.</b></p>'},
 };
@@ -1234,11 +1234,13 @@ function toast(msg,action){
   t.classList.add('show');clearTimeout(toast._t);toast._t=setTimeout(()=>t.classList.remove('show'),action?5000:2200);
 }
 const wc = t => typeof t==='string'?{name:t,how:''}:t;   // older saved workouts stored plain names
-/* Names: gym name first, plain name small in brackets (main-workout moves only).
+/* Names: plain name first, gym name small in brackets (main-workout moves only).
    Brackets in gym names are trimmed: "Goblet squat (dumbbell)" → "Goblet squat". */
 const gymOf = x => String((x&&x.gym)||'').replace(/\s*\(.*\)\s*$/,'').trim();
-const plainOf = x => String((x&&(x.name||x.title))||'');
-const twoNames = x => { const g=gymOf(x), p=plainOf(x); return g&&g.toLowerCase()!==p.toLowerCase()?[g,p]:[g||p,'']; };
+/* Segments keep the stored 'Tendon prep' value (saved workouts have it); only the screen says "Strong holds". */
+const shownTitle = t => t==='Tendon prep'?'Strong holds':t;
+const plainOf = x => shownTitle(String((x&&(x.name||x.title))||''));
+const twoNames = x => { const g=gymOf(x), p=plainOf(x); return g&&g.toLowerCase()!==p.toLowerCase()?[p||g,p?g:'']:[g||p,'']; };
 const nameHtml = x => { const [a,b]=twoNames(x); return esc(a)+(b?` <small class="pname">(${esc(b)})</small>`:''); };
 const nameText = x => { const [a,b]=twoNames(x); return a+(b?` (${b})`:''); };
 const nameSay = x => { const [a,b]=twoNames(x); return a+(b?`… ${b}`:''); };
@@ -1261,7 +1263,7 @@ const patternOf = (id,fallback) => (MOVE_BY_ID[id]&&MOVE_BY_ID[id].pattern)||fal
 const media = {};   // id → 'video' | 'image' | 'none' (remembered so we don't re-request missing files)
 function demoHtml(id,pattern,size=''){
   return `<div class="demo ${size}" data-demo="${esc(id)}" data-sm="${size==='sm'?1:''}" role="img" aria-label="Demo">
-    <svg class="ico pg" aria-hidden="true"><use href="#p-${esc(pattern)}"/></svg><span class="soon">Demo coming soon</span></div>`;
+    <svg class="ico pg" aria-hidden="true"><use href="#p-${esc(pattern)}"/></svg><span class="soon">Picture coming soon. Follow the steps below.</span></div>`;
 }
 function hydrateDemos(root){
   root.querySelectorAll('.demo[data-demo]:not([data-h])').forEach(box=>{
@@ -1357,7 +1359,7 @@ function openWeeklyNote(){
   openSheet(`<h2>Your streak is now weekly</h2>
     <p>Rest days help your body get stronger, so you don't need to work out every day. Pick how many days a week you want to move. Each week you reach it adds 1 to your streak.</p>
     <div class="opt-group"><h3>Workouts a week</h3>${goalSeg()}</div>
-    <p class="muted-line">Not sure? 3 is a good start. You can change it any time in the bib settings.</p>
+    <p class="muted-line">Not sure? 3 is a good start. You can change it any time in Today's settings.</p>
     <button class="btn primary" data-close>Got it</button>`, b=>{ wireGoalSeg(b); b.querySelector('[data-close]').onclick=()=>{closeSheet();renderHome();}; });
 }
 /* the 2–5 goal picker, used by the health check, the bib settings and the note above */
@@ -1864,7 +1866,7 @@ function openCustomize(){
   const rec=recommended(), now=todayChoice();
   const curFocus=now.custom&&now.plan.pick.focus||rec.focus;
   const curFormat=todayPick().format||(rec.formats.length===1?rec.formats[0]:'any');
-  openSheet(`<h2>Today's bib</h2>
+  openSheet(`<h2>Today's settings</h2>
     <div class="rec-note" id="recNote" role="status"></div>
     <div class="opt-group"><h3>Minutes</h3>${seg('mins',MINS.map(m=>({id:m,label:m+''})),settings.mins).replace('class="seg"','class="seg nums"')}</div>
     <div class="opt-group"><h3>Weekly goal <button class="icon-btn" data-help="streak" aria-label="How your streak works">${icon('i-help')}</button></h3>${goalSeg()}<p class="muted-line">Workouts a week. Rest days are part of the plan.</p></div>
@@ -1873,13 +1875,13 @@ function openCustomize(){
     <div class="opt-group"><h3>Level <button class="icon-btn" data-help="level" aria-label="Which level am I?">${icon('i-help')}</button></h3>${seg('level',LEVELS,settings.level)}
       ${lightNote()}${effective(settings,[]).light==='clear'?'<p class="muted-line">(First-timer until your doctor OKs more)</p>':''}</div>
     <div class="opt-group"><h3>Age group <button class="icon-btn" data-help="age" aria-label="Why ask my age?">${icon('i-help')}</button></h3>${seg('age',AGES,settings.age)}</div>
-    <div class="opt-group"><h3>Runner on your course</h3><button class="btn" id="runnerOpen"><img src="images/progress/runner-${settings.runner||'woman'}.png" alt="" style="width:14px;height:32px">Change runner</button></div>
+    <div class="opt-group"><h3>Marker on your course</h3><button class="btn" id="runnerOpen"><img src="images/progress/runner-${settings.runner||'woman'}.png" alt="" style="width:14px;height:32px">Change marker</button></div>
     <div class="opt-group"><h3>Equipment</h3><div class="chips">${EQUIP.map(e=>`<button class="chip press" data-eq="${e.id}" aria-pressed="${settings.equip.includes(e.id)}" ${e.id==='none'?'disabled':''}>${icon('e-'+e.id)}${esc(e.label)}</button>`).join('')}</div></div>
     <div class="opt-group" id="styleGroup"><h3>Style <button class="icon-btn" data-help="styles" aria-label="Workout styles explained">${icon('i-help')}</button></h3><div class="chips" role="group">${FORMATS.map(o=>`<button class="chip press" data-k="format" data-v="${o.id}" aria-pressed="${o.id===curFormat}">${esc(o.label)}</button>`).join('')}</div></div>
     <div class="switch-row"><div><b>Joint-friendly</b> <button class="icon-btn" style="display:inline-grid;vertical-align:middle" data-help="jf" aria-label="What is joint-friendly?">${icon('i-help')}</button><small>No jumping, no heavy overhead</small></div>
       <button class="switch" id="jf" role="switch" aria-checked="${settings.jf}" aria-label="Joint-friendly"></button></div>
-    <div class="switch-row"><div><b>Tendon prep</b> <button class="icon-btn" style="display:inline-grid;vertical-align:middle" data-help="tendon" aria-label="What is tendon prep?">${icon('i-help')}</button><small>Free-choice workouts start with strong holds (15+ min). Your plan adds strong holds to one workout a week.</small></div>
-      <button class="switch" id="tendon" role="switch" aria-checked="${settings.tendon}" aria-label="Tendon prep"></button></div>
+    <div class="switch-row"><div><b>Strong holds</b> <button class="icon-btn" style="display:inline-grid;vertical-align:middle" data-help="tendon" aria-label="What are strong holds?">${icon('i-help')}</button><small>Free-choice workouts start with strong holds (15+ min). Your plan adds strong holds to one workout a week.</small></div>
+      <button class="switch" id="tendon" role="switch" aria-checked="${settings.tendon}" aria-label="Strong holds"></button></div>
     <button class="btn primary" data-close>Done</button>`, b=>{
       // Style only applies to Mixed; Strength builds its own plan. Nudge Strength users to tick weights.
       const sync=()=>{
@@ -2030,7 +2032,7 @@ function renderWod(w,el){
       <ul class="mini" id="warm" hidden>${warm.map(t=>`<li>${esc(t.name)}</li>`).join('')}</ul>
     </section>
     ${prep.length?`<section class="split">
-      <div class="split-head"><span class="lane">2</span><span><b>Tendon prep <button class="icon-btn" style="display:inline-grid;vertical-align:middle" data-help="tendon" aria-label="What is tendon prep?">${icon('i-help')}</button></b><small>${prep.length} strong holds, ${w.p} min</small></span></div>
+      <div class="split-head"><span class="lane">2</span><span><b>Strong holds <button class="icon-btn" style="display:inline-grid;vertical-align:middle" data-help="tendon" aria-label="What are strong holds?">${icon('i-help')}</button></b><small>${prep.length} holds, ${w.p} min</small></span></div>
       ${prep.map((i,ix)=>{const d=shortDose(i.dose);return `<button class="move-row" data-prep="${ix}">${demoHtml(i.id,patternOf(i.id,i.pattern),'sm')}
         <span class="mname">${nameHtml(i)}</span><span class="dose"><b>${esc(d.big)}</b>${d.small?`<small>${esc(d.small)}</small>`:''}</span>${icon('i-chev','chev')}</button>`;}).join('')}
     </section>`:''}
@@ -2072,7 +2074,7 @@ function openChangeIt(w){
     <button class="btn primary" id="chSurp">${icon('i-shuffle')}Surprise me</button>
     <div class="opt-group"><h3>Or tell us how today is</h3><div class="chips" id="chChips"></div>
       <button class="btn" id="chUpd" style="margin-top:var(--s2)">Update my workout</button></div>
-    <button class="btn" id="chBib" style="margin-top:var(--s2)">Open today's bib</button>
+    <button class="btn" id="chBib" style="margin-top:var(--s2)">Open Today's settings</button>
     <button class="btn" data-close style="margin-top:var(--s2)">Keep it</button>`,b=>{
       const chips=()=>{ const rs=todayReasons(), el=b.querySelector('#chChips'); el.innerHTML='';
         REASONS.forEach(r=>{ const x=document.createElement('button'); x.className='chip press'; x.setAttribute('aria-pressed',rs.includes(r.id));
@@ -2095,7 +2097,7 @@ function wodText(w){
   const prep=w.prep||[], n=prep.length?1:0;
   return [`${APP_NAME} — ${w.title} (${levelLabel(w.settings.level)}, ${w.settings.mins} min)`,'',
     `1. Warm-up (${w.w} min, 30 seconds each): ${w.warm.map(t=>wc(t).name).join(', ')}`,'',
-    ...(n?[`2. Tendon prep (${w.p} min, strong holds, 20 seconds rest between):`,...prep.map(line),'']:[]),
+    ...(n?[`2. Strong holds (${w.p} min, 20 seconds rest between):`,...prep.map(line),'']:[]),
     ...main.map(x=>n?x.replace(/^2\. Main/,'3. Main'):x),'',
     `${3+n}. Cool-down (${w.c} min): ${w.cool.map(t=>wc(t).name).join(', ')}`,'',`${w.cheer} 💪`].join('\n');
 }
@@ -2139,13 +2141,14 @@ function renderHist(){
       <div class="date"><b>${d.getDate()}</b><small>${d.toLocaleDateString(undefined,{month:'short'})}</small></div>
       <div class="item-main"><b>${esc(String(e.wod.title).replace(/ · .*$/,''))}</b><small>${e.wod.settings.mins} min${e.partial?', stopped early':''}${e.rounds?`, ${e.rounds} round${e.rounds===1?'':'s'}`:''}</small></div>
       ${e.wod.pruned?'':`<button class="icon-btn press" data-redo="${e.id}" aria-label="Do again">${icon('i-repeat')}</button>`}
-      <button class="icon-btn press" data-del="${e.id}" aria-label="Delete">${icon('i-trash')}</button></div>`;}).join('')
+      <button class="link press" data-del="${e.id}">Delete</button></div>`;}).join('')
     : emptyState('medal','Your medals show up here. The first one is waiting. Kaya mo \'yan!'));
   bindEmpty(el);
   el.querySelectorAll('[data-redo]').forEach(b=>b.onclick=()=>{current=h.find(x=>x.id===b.dataset.redo).wod;showTab('gen');showWod(current);});
   el.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>removeWithUndo(KEY.hist,b.dataset.del,renderHist,'Deleted'));
 }
 function showTab(t){
+  if(t!==tab) $('#toast').classList.remove('show');
   tab=t;
   document.querySelectorAll('.nav button').forEach(b=>{if(b.dataset.tab===t)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});
   $('#tab-gen').hidden=t!=='gen'; $('#tab-saved').hidden=t!=='saved'; $('#tab-hist').hidden=t!=='hist'; $('#tab-rank').hidden=t!=='rank'; $('#tab-profile').hidden=t!=='profile';
@@ -2280,7 +2283,7 @@ function acctChanged(){ if(tab==='rank')renderRank(); if(tab==='profile')renderP
    Kept in its own key so deleting History never moves you back. Stays on this phone. */
 const CKEY='wod.course';
 const UNITS=[
-  {id:'first',name:'Learn the moves',len:8,medal:'beginner',mlabel:'Unit 1 medal',lv:'beginner'},
+  {id:'first',name:'First steps',len:8,medal:'beginner',mlabel:'Unit 1 medal',lv:'beginner'},
   {id:'beginner',name:'Build the habit',len:10,medal:'regular',mlabel:'Unit 2 medal',lv:'regular'},
   {id:'regular',name:'Go further',len:12,medal:'regular',mlabel:'Unit 3 medal',lv:null}];
 /* medals saved before v26 carry the old label text: show the new one (looked up by unit id, or by the old text on saved recaps) */
@@ -2292,7 +2295,7 @@ const BLOCKS=[
   {id:'lakas',name:'Lakas',focus:'Strength',desc:'Lifts and slow strength'},
   {id:'tibay',name:'Tibay',focus:'Stamina',desc:'Longer, steady cardio'},
   {id:'liksi',name:'Liksi',focus:'Quickness',desc:'Quick intervals, with hops where allowed'},
-  {id:'tatag',name:'Tatag',focus:'Steadiness',desc:'Balance moves and tendon prep'},
+  {id:'tatag',name:'Tatag',focus:'Steadiness',desc:'Balance moves and strong holds'},
   {id:'ahon',name:'Ahon',focus:'Climb',desc:'A tougher mix of everything'}];
 const CPOS=[[230,70],[290,72],[330,121],[250,180],[190,180],[130,180],[60,228],[110,294],[240,294],[330,346],[260,408],[190,406],[120,406],[60,460],[120,525],[200,525],[272,525],[330,574],[220,637]]; // snapped to the painted road's centre line (v25.1)
 const LVORD={first:0,beginner:1,regular:2};
@@ -2345,7 +2348,7 @@ function courseAdd(w){
 }
 function courseMedalBadge(u){
   const lower=u.lv&&!effective(settings,[]).light&&LVORD[lvlKey(settings.level)]<LVORD[u.lv];   // no step-up offer in light or moderate mode
-  return `<div class="badge c-medal"><img src="images/progress/medal-${u.medal}.png" alt=""><span>Aid station reached! You earned the ${esc(u.mlabel)}.${lower?` <button class="linkish" id="courseStep" data-lv="${u.lv}">Set level to ${esc(levelLabel(u.lv))}</button>`:''}${u.pick?' Pick your next block on Today.':''}</span></div>`;
+  return `<div class="badge c-medal"><img src="images/progress/medal-${u.medal}.png" alt=""><span>Rest stop reached! You earned the ${esc(u.mlabel)}.${lower?` <button class="linkish" id="courseStep" data-lv="${u.lv}">Set level to ${esc(levelLabel(u.lv))}</button>`:''}${u.pick?' Pick your next block on Today.':''}</span></div>`;
 }
 const cpx=(x,y)=>`left:${(x/3.9).toFixed(2)}%;top:${(y/6.93).toFixed(2)}%`;
 
@@ -2360,7 +2363,7 @@ function sprintInfo(c){
   const fd=firstDone(), days=fd?Math.floor((Date.now()-fd)/DAY):0;
   if(c.count<UNITS[0].len||days<21) return {state:'locked',why:'Sprint road opens after Unit 1 and 3 weeks of workouts.'};
   if(c.comeback) return {state:'rest',stage,why:'Finish your comeback route first, then sprint.'};
-  if(screenBlocked()) return {state:'doctor',why:'Your health check says to see a doctor before all-out efforts. Tap "I\'ve seen my doctor: turn off light mode" in the bib settings once cleared.'};
+  if(screenBlocked()) return {state:'doctor',why:'Your health check says to see a doctor before all-out efforts. Tap "I\'ve seen my doctor: turn off light mode" in Today\'s settings once cleared.'};
   const since=c.sprint.last?Math.floor((Date.now()-c.sprint.last)/DAY):99;
   if(since<7) return {state:'wait',stage,why:`Sprint once a week. Next sprint in ${7-since} day${7-since===1?'':'s'}.`};
   const y=histAll().find(e=>dayKey(new Date(e.done))===dayKey(addDays(new Date(),-1))&&e.wod&&e.wod.fmt==='strength');
@@ -2374,18 +2377,18 @@ function roadList(c){
   const balOpen=s.age==='40'||s.age==='60'||c.count>=UNITS[0].len;
   roads.push({id:'balance',name:'Balance',icon:'i-balance',xy:[52,345],state:balOpen?'open':'locked',why:balOpen?'Balance road. Tap to start.':'Balance road opens after Unit 1.'});
   const sp=sprintInfo(c); roads.push({id:'sprint',name:'Sprint',icon:'i-bolt',xy:[150,225],...sp});
-  const tOpen=c.count>=13; roads.push({id:'tendon',name:'Tendon',icon:'i-shield',xy:[290,470],state:tOpen?'open':'locked',why:tOpen?'Tendon prep road. Tap to start.':'Tendon prep road opens at workout 14.'});
+  const tOpen=c.count>=13; roads.push({id:'tendon',name:'Holds',icon:'i-shield',xy:[290,470],state:tOpen?'open':'locked',why:tOpen?'Strong holds road. Tap to start.':'Strong holds road opens at workout 14.'});
   if(s.age!=='60'){
     const ok=springOK(s);
     roads.push({id:'springy',name:'Springy',icon:'i-bolt',xy:[110,598],state:ok?'open':'locked',
-      why:ok?'Springy road. Tap to start.':s.jf?'Springy road needs Joint-friendly off (bib settings), Regular level and 4+ weeks of workouts.':'Springy road opens at Regular level with 4+ weeks of workouts.'});
+      why:ok?'Springy road. Tap to start.':s.jf?'Springy road needs Joint-friendly off (Today\'s settings), Regular level and 4+ weeks of workouts.':'Springy road opens at Regular level with 4+ weeks of workouts.'});
   }
   return roads;
 }
 /* Names for the three weekly extras that the plan folds in (v26; they used to be "Today's pick") */
 const PICK_TEXT={balance:{n:'Balance workout',why:'to keep you steady on your feet'},
   sprint:{n:'Sprint workout',why:'short, hard efforts with long rests, once a week'},
-  tendon:{n:'Tendon workout',why:'strong holds first, once a week'}};
+  tendon:{n:'Strong holds workout',why:'strong holds first, once a week'}};
 /* Sprint road workout: short all-out efforts with long easy recoveries (spec section 9) */
 const SPRINT_STAGES={1:[4,20],2:[5,20],3:[6,30],4:[6,30]};
 const RUN_SPRINT={id:'running-sprint',name:'Running Sprint',gym:'Sprint',pattern:'cardio',easier:'Fast uphill walk instead',
@@ -2815,9 +2818,9 @@ function renderHomeCourse(){
   const tagName=c.comeback?'Comeback workout':rp&&!plan.mini?PICK_TEXT[rp].n:plan.bonus?plan.name:SESS[plan.type];   // a Mixed day with one balance move added stays "Mixed day"
   // the current leg: a unit, a block, or waiting for a block pick
   let leg=null;
-  if(p.ui<UNITS.length){ const u=UNITS[p.ui], nu=UNITS[p.ui+1]; leg={len:u.len,done:p.done,start:p.start,mlabel:u.mlabel,medal:u.medal,chip:`<b>${esc(u.name)}</b>, ${p.done} of ${u.len}`,next:nu?nu.name:'Blocks'}; }
-  else if(c.block){ const b=blockOf(c.block.id), d=c.count-c.block.start; leg={len:BLOCK_LEN,done:d,start:c.block.start,mlabel:`${b.name} ${c.block.num} medal`,medal:b.id,chip:`<b>${b.name} ${c.block.num}</b>: ${esc(b.focus)}, ${d} of ${BLOCK_LEN}`,next:'Your pick'}; }
-  if(c.comeback&&leg) leg.chip=`<b>Comeback route</b>, ${3-c.comeback.left} of 3. ${leg.chip}`;
+  if(p.ui<UNITS.length){ const u=UNITS[p.ui], nu=UNITS[p.ui+1]; leg={len:u.len,done:p.done,start:p.start,mlabel:u.mlabel,medal:u.medal,chip:`<b>${esc(u.name)}</b>: workout ${p.done+1} of ${u.len}`,next:nu?nu.name:'Blocks'}; }
+  else if(c.block){ const b=blockOf(c.block.id), d=c.count-c.block.start; leg={len:BLOCK_LEN,done:d,start:c.block.start,mlabel:`${b.name} ${c.block.num} medal`,medal:b.id,chip:`<b>${b.name} ${c.block.num}</b>: ${esc(b.focus)}, workout ${d+1} of ${BLOCK_LEN}`,next:'Your pick'}; }
+  if(c.comeback&&leg) leg.chip=`<b>Comeback route</b>: workout ${4-c.comeback.left} of 3. ${leg.chip}`;
   const seen=store.get('wod.courseSeen',c.count), hop=leg&&seen===c.count-1&&leg.done>0&&!reduceMotion();
   let map='', ry=346, rx=195;
   if(leg){
@@ -2832,15 +2835,16 @@ function renderHomeCourse(){
                   : `<span class="cm-flag soon" style="${cpx(x,y)}" role="img" aria-label="Recap at ${n} workouts">${icon('i-flag')}</span>`; }
     }
     const [ax,ay]=CPOS[leg.len], left=leg.len-leg.done;
-    map+=`<button class="cm-tent" style="${cpx(ax,ay)}" aria-label="Aid station: ${esc(leg.mlabel)}, ${left} workout${left===1?'':'s'} away"><img src="images/progress/aid-station.png" alt=""></button>`;
+    map+=`<button class="cm-tent" style="${cpx(ax,ay)}" aria-label="Rest stop: ${esc(leg.mlabel)}, ${left} workout${left===1?'':'s'} away"><img src="images/progress/aid-station.png" alt=""></button>`;
     map+=`<span class="cm-pill cm-aid" data-x="${ax}" data-y="${ay}" style="left:${(ax/3.9).toFixed(2)}%;top:calc(${(ay/6.93).toFixed(2)}% + 26px)"><img src="images/progress/medal-${leg.medal}.png" alt=""><span><b>${esc(leg.mlabel)}</b><br>${left} workout${left===1?'':'s'} away</span></span>`;
     for(let i=leg.len+1;i<CPOS.length;i++) map+=`<span class="cm dim" style="${cpx(...CPOS[i])}"></span>`;
     [rx,ry]=CPOS[leg.done];
     const [hx,hy]=hop?CPOS[leg.done-1]:[rx,ry];
     map+=`<span class="cm-shadow" id="cmShadow" style="${cpx(hx,hy)};margin-top:2px"></span><img class="cm-runner" id="cmRunner" src="images/progress/runner-${run}.png" alt="" style="${cpx(hx,hy)};margin-top:6px">`;
     const passPill=rp?`<button class="cm-pass" id="coursePass" style="left:0;top:0">Regular workout instead</button>`:'';
+    const twice=histAll().filter(e=>dayKey(new Date(e.done))===dayKey()).length>=2;
     map+=doneToday
-      ? `<button class="cm-tag rest" id="courseGo" data-x="${rx}" data-y="${ry}" style="left:0;top:0" aria-label="Done today. Go again">${icon('i-check')}<span><b>Done today!</b><small>Go again</small></span></button>`
+      ? `<button class="cm-tag rest" id="courseGo" data-x="${rx}" data-y="${ry}" style="left:0;top:0" aria-label="${twice?'Done for today':'Done today. Go again'}">${icon('i-check')}<span>${twice?'<b>Done for today</b>':'<b>Done today!</b><small>Go again</small>'}</span></button>`
       : `<button class="cm-tag" id="courseGo" data-x="${rx}" data-y="${ry}" style="left:0;top:0" aria-label="You are here. Start a ${mins}-minute ${tagName.toLowerCase()}, workout ${c.count+1}">${icon('i-play')}<span><b>Start ${mins} min</b><small>${tagName}</small></span></button>`+passPill;
   } else {
     CPOS.forEach(([x,y])=>map+=`<span class="cm dim" style="${cpx(x,y)}"></span>`);
@@ -2850,7 +2854,7 @@ function renderHomeCourse(){
   const chip=leg?leg.chip:'<b>All three units done</b>. Pick a block to keep going';
   const shelf=c.medals.length?`<div class="c-shelf" aria-label="Finished: ${c.medals.length} medals"><b>Finished</b>${c.medals.slice().reverse().map(m=>`<img src="images/progress/medal-${m.id}.png" alt="${esc(medalLabel(m))}" title="${esc(medalLabel(m))}">`).join('')}</div>`:'';
   el.innerHTML=`<div class="cview${courseFull?' full':''}"><div class="cmap" role="img" aria-label="Your course map">${map}</div></div>
-    <div class="c-bar"><span>${chip}</span><span><button class="link" id="courseFull">${courseFull?'Show less':'See whole course'}</button> <button class="link" id="courseRunner">Change runner</button>${recapStore().list.length?' <button class="link" id="courseRecaps">Recaps</button>':''}</span></div>${shelf}`;
+    <div class="c-bar"><span>${chip}</span><span><button class="link" id="courseFull">${courseFull?'Show less':'See whole course'}</button> <button class="link" id="courseRunner">Change marker</button>${recapStore().list.length?' <button class="link" id="courseRecaps">Recaps</button>':''}</span></div>${shelf}`;
   const view=el.querySelector('.cview'), mapEl=el.querySelector('.cmap');
   el.querySelectorAll('.cm-aid').forEach(placeAid);
   const go=$('#courseGo'); if(go) placeTag(go,rp?38:0);
@@ -2896,8 +2900,8 @@ function placeTag(t,extra=0){
 }
 function pickRunner(){
   const cur=settings.runner||'woman';
-  openSheet(`<h2>Pick your runner</h2><p>This runner shows where you are on your course. You can change it any time in the bib settings.</p>
-    <div class="c-runners">${RUNNERS.map(r=>`<button class="press" data-run="${r.id}" aria-pressed="${r.id===cur}" aria-label="${esc(r.label)} runner"><img src="images/progress/runner-${r.id}.png" alt=""></button>`).join('')}</div>
+  openSheet(`<h2>Pick your marker</h2><p>This marker shows where you are on your course. You can change it any time in Today's settings.</p>
+    <div class="c-runners">${RUNNERS.map(r=>`<button class="press" data-run="${r.id}" aria-pressed="${r.id===cur}" aria-label="${esc(r.label)} marker"><img src="images/progress/runner-${r.id}.png" alt=""></button>`).join('')}</div>
     <button class="btn primary" data-close>Done</button>`,b=>{
       b.querySelectorAll('[data-run]').forEach(x=>x.onclick=()=>{buzz(8);settings.runner=x.dataset.run;saveSettings();b.querySelectorAll('[data-run]').forEach(y=>y.setAttribute('aria-pressed',y===x));});
       b.querySelector('[data-close]').onclick=()=>{if(!settings.runner){settings.runner='woman';saveSettings();}closeSheet();if(tab==='gen'&&!$('#view-home').hidden)renderHomeCourse();};
@@ -3122,7 +3126,7 @@ function announce(s){
   else if(s.kind==='rest'){const nx=T.segs[T.i+1];say(`Rest. ${nx?'Next, '+nameSay(nx):''}`);}
   else if(s.kind==='warm')say(T.i===0?`Let's go! Warm-up. ${s.title}.`:s.title);
   else if(s.kind==='cool')say(T.segs[T.i-1]&&T.segs[T.i-1].kind!=='cool'?`Great work. Cool-down. ${s.title}.`:s.title);
-  else if(s.kind==='ready')say(`${s.title==='Finisher next'?'Lifts done. Finisher next':s.title==='Tendon prep'?'Tendon prep':'Get ready'}. ${String(s.sub||'').replace(' · ',', ').replace(/ min$/,' minutes')}.`);
+  else if(s.kind==='ready')say(`${s.title==='Finisher next'?'Lifts done. Finisher next':s.title==='Tendon prep'?'Strong holds':'Get ready'}. ${String(s.sub||'').replace(' · ',', ').replace(/ min$/,' minutes')}.`);
   else if(s.kind==='amrap')say('Max rounds. Go!');
   else if(s.kind==='rounds')say('Your pace. Go!');
 }
@@ -3149,11 +3153,11 @@ function renderSeg(){
   const list = s.list?`<div class="t-list">${s.list.map((i,ix)=>{const d=shortDose(i.dose);return `<button data-li="${ix}">${demoHtml(i.id,patternOf(i.id,i.pattern),'sm')}<b>${nameHtml(i)}${formCheck(i.id)?`<small class="t-fc-li">${icon('i-check')}${esc(formCheck(i.id))}</small>`:''}</b><em>${esc(d.big)}</em></button>`;}).join('')}</div>`:'';
   const roundsUi = s.list?`<div class="t-rounds"><div><div class="count" id="t-r">${T.rounds}</div><small id="t-rl">${roundsLabel(s)}</small></div><button class="t-plus" id="t-plus">+1 round</button></div>`:'';
   const howBtn = s.kind==='work'&&s.steps?`<button class="t-howbtn" id="t-howbtn">${icon(T.how?'i-x':'i-help')}${T.how?'Close':'How?'}</button>`:'';
-  const nextChip = nx && s.kind!=='rest' ? `<div class="t-next">${nx.id?demoHtml(nx.id,patternOf(nx.id,nx.pattern),'sm'):''}<span>Next:</span> ${nx.kind==='rest'?'Rest':nameHtml(nx)}</div>` : (!nx?`<div class="t-next"><span>Last one.</span> Finish strong!</div>`:'');
+  const nextChip = nx && s.kind!=='rest' ? `<div class="t-next">${nx.id?demoHtml(nx.id,patternOf(nx.id,nx.pattern),'sm'):''}<span>Next:</span> <div>${nx.kind==='rest'?'Rest':nameHtml(nx)}</div></div>` : (!nx?`<div class="t-next"><span>Last one.</span> Finish strong!</div>`:'');
   tm.innerHTML=`<div class="t-wrap">
     <div class="t-top"><button class="t-ico" id="t-sound" aria-label="${settings.voice?'Turn voice off':'Turn voice on'}">${icon(settings.voice?'i-vol':'i-mute')}</button>
       <div class="t-prog" aria-hidden="true"><i id="t-prog"></i></div><span class="t-left" id="t-left"></span></div>
-    <div class="t-phase" aria-live="polite">${s.phase&&s.kind!=='ready'?esc(s.phase):PHASE[s.kind]}</div>
+    <div class="t-phase" aria-live="polite">${s.phase&&s.kind!=='ready'?esc(shownTitle(s.phase)):PHASE[s.kind]}</div>
     ${wl?'':stage}${head}${lastLine}${wl}
     <div class="track"><svg viewBox="0 0 200 100" aria-hidden="true"><path class="bg" d="${TRACK}"/><path class="lane2" d="${TRACK2}"/><path class="start" d="M50 0V24"/><path class="fg" id="t-ring" d="${TRACK}" pathLength="100"/><circle class="runner" id="t-run" r="7" cx="50" cy="6"/></svg><div class="t-clock" id="t-clock" role="timer">0:00</div></div>
     ${howBtn}${list}${roundsUi}${nextChip}
@@ -3999,7 +4003,7 @@ function openLesson(i){
       <div class="fact">${icon('i-down')}<div><b>${esc(x.easierT||'Easier')}</b>${esc(x.easier)}</div></div>
       <div class="fact">${icon('i-up')}<div><b>Harder</b>${esc(x.harder)}</div></div>
     </div>
-    <div class="b-btns">${done?nextBtn+tryBtn:tryBtn+nextBtn}</div>`, body=>{
+    <div class="b-btns">${done?nextBtn+tryBtn:tryBtn+`<p class="b-note">Finish the ${t.secs}-second try to mark it learned.</p>`+nextBtn}</div>`, body=>{
       body.querySelector('#bList').onclick=()=>{buzz(8);openBasics();};
       body.querySelector('#bTry').onclick=()=>{buzz(10);startPractice(i);};
       body.querySelector('#bNext').onclick=()=>{buzz(8); if(!last) openLesson(i+1); else if(bAllDone()) openBasicsDone(); else openBasics();};
@@ -4111,7 +4115,7 @@ function practiceEnd(learned){
   markLearned(x.key); beep(1200,.15); buzz([80,60,80]);
   say(t.end||'Ayos! Nice work.');
   if(bAllDone()&&!basicsState().celebrated){const b=basicsState();b.celebrated=true;saveBasics(b);openBasicsDone();return;}
-  openLesson(i); toast(`${gymOf(bMove(x))||bMove(x).name} learned. Ayos!`);
+  openLesson(i); toast(`${twoNames(bMove(x))[0]} learned. Ayos!`);
 }
 
 /* ================= INIT ================= */
