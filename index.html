@@ -1772,7 +1772,7 @@ function bibInner(o){
   return `<i class="pin tl"></i><i class="pin tr"></i><i class="pin bl"></i><i class="pin br"></i>
     <div class="bib-top"><span>${esc(SHORT_NAME.toUpperCase())}</span><span>${esc(todayLabel())}</span></div>
     <div class="bib-body"><div class="bib-num">${o.num}</div><div class="bib-meta"><div class="bib-unit">${esc(o.unit)}</div><div class="bib-name">${o.name}</div></div></div>
-    <div class="bib-tear">${o.rows.filter(Boolean).map(r=>`<span>${r}</span>`).join('')}${o.change?'<span class="bib-change">Change</span>':''}</div>`;
+    <div class="bib-tear">${o.rows.filter(Boolean).map(r=>`<span>${r}</span>`).join('')}${o.change?'<span class="bib-change">Change settings</span>':''}</div>`;
 }
 function renderStreakCard(){ $('#streak').innerHTML=streakHtml(); renderRankStrip(); }
 function streakHtml(){
@@ -1865,7 +1865,7 @@ function openCustomize(){
     <div class="opt-group"><h3>Focus <button class="icon-btn" data-help="focus" aria-label="Mixed or Strength?">${icon('i-help')}</button></h3>${seg('focus',FOCUS,curFocus)}
       <p class="note" id="strNote" hidden>Tick Dumbbells or Kettlebell below for a real strength day.</p></div>
     <div class="opt-group"><h3>Level <button class="icon-btn" data-help="level" aria-label="Which level am I?">${icon('i-help')}</button></h3>${seg('level',LEVELS,settings.level)}
-      ${lightNote()}</div>
+      ${lightNote()}${effective(settings,[]).light==='clear'?'<p class="muted-line">(First-timer until your doctor OKs more)</p>':''}</div>
     <div class="opt-group"><h3>Age group <button class="icon-btn" data-help="age" aria-label="Why ask my age?">${icon('i-help')}</button></h3>${seg('age',AGES,settings.age)}</div>
     <div class="opt-group"><h3>Runner on your course</h3><button class="btn" id="runnerOpen"><img src="images/progress/runner-${settings.runner||'woman'}.png" alt="" style="width:14px;height:32px">Change runner</button></div>
     <div class="opt-group"><h3>Equipment</h3><div class="chips">${EQUIP.map(e=>`<button class="chip press" data-eq="${e.id}" aria-pressed="${settings.equip.includes(e.id)}" ${e.id==='none'?'disabled':''}>${icon('e-'+e.id)}${esc(e.label)}</button>`).join('')}</div></div>
@@ -1901,7 +1901,11 @@ function openCustomize(){
       b.querySelector('#jf').onclick=e=>{settings.jf=!settings.jf;saveSettings();e.currentTarget.setAttribute('aria-checked',settings.jf);renderSummary();};
       b.querySelector('#tendon').onclick=e=>{settings.tendon=!settings.tendon;saveSettings();e.currentTarget.setAttribute('aria-checked',settings.tendon);};
       b.querySelector('#runnerOpen').onclick=()=>{buzz(8);pickRunner();};
-      const dok=b.querySelector('#doctorOk'); if(dok) dok.onclick=()=>{doctorOk();closeSheet();};
+      const dok=b.querySelector('#doctorOk'); if(dok) dok.onclick=()=>{if(doctorOk())closeSheet();};
+      // health check light mode holds the level at First-timer, so the picker is off until a doctor OKs more
+      if(effective(settings,[]).light==='clear') b.querySelectorAll('[data-k="level"]').forEach(x=>{x.disabled=true;x.style.opacity='.5';});
+      // whatever changed here (goal, minutes, level) must show on the screen underneath without a reload
+      $('#sheet').addEventListener('close',()=>{ if(tab==='profile') renderProfile(); else if(tab==='gen'&&!$('#view-home').hidden) renderHome(); },{once:true});
       b.querySelector('[data-close]').onclick=closeSheet;
       sync();
     });
@@ -2333,7 +2337,7 @@ function courseAdd(w){
   store.set(CKEY,c); return {count:c.count,medal};
 }
 function courseMedalBadge(u){
-  const lower=u.lv&&LVORD[lvlKey(settings.level)]<LVORD[u.lv];
+  const lower=u.lv&&!effective(settings,[]).light&&LVORD[lvlKey(settings.level)]<LVORD[u.lv];   // no step-up offer in light or moderate mode
   return `<div class="badge c-medal"><img src="images/progress/medal-${u.medal}.png" alt=""><span>Aid station reached! You earned the ${esc(u.mlabel)}.${lower?` <button class="linkish" id="courseStep" data-lv="${u.lv}">Set level to ${esc(levelLabel(u.lv))}</button>`:''}${u.pick?' Pick your next block on Today.':''}</span></div>`;
 }
 const cpx=(x,y)=>`left:${(x/3.9).toFixed(2)}%;top:${(y/6.93).toFixed(2)}%`;
@@ -2817,7 +2821,7 @@ function renderHomeCourse(){
                   : `<span class="cm-flag soon" style="${cpx(x,y)}" role="img" aria-label="Recap at ${n} workouts">${icon('i-flag')}</span>`; }
     }
     const [ax,ay]=CPOS[leg.len], left=leg.len-leg.done;
-    map+=`<button class="cm-tent" style="${cpx(ax,ay)}" aria-label="Aid station: ${esc(leg.mlabel)}, ${left} workouts away"><img src="images/progress/aid-station.png" alt=""></button>`;
+    map+=`<button class="cm-tent" style="${cpx(ax,ay)}" aria-label="Aid station: ${esc(leg.mlabel)}, ${left} workout${left===1?'':'s'} away"><img src="images/progress/aid-station.png" alt=""></button>`;
     map+=`<span class="cm-pill cm-aid" data-x="${ax}" data-y="${ay}" style="left:${(ax/3.9).toFixed(2)}%;top:calc(${(ay/6.93).toFixed(2)}% + 26px)"><img src="images/progress/medal-${leg.medal}.png" alt=""><span><b>${esc(leg.mlabel)}</b><br>${left} workout${left===1?'':'s'} away</span></span>`;
     for(let i=leg.len+1;i<CPOS.length;i++) map+=`<span class="cm dim" style="${cpx(...CPOS[i])}"></span>`;
     [rx,ry]=CPOS[leg.done];
@@ -3549,7 +3553,7 @@ const BK = {
       localStorage.setItem(k,JSON.stringify(v));
     }
     // answers kept only on this phone win over the restored settings; with none here, the plan questions are asked again
-    if(planPrivate().joints.length){ const st=store.get(KEY.settings,{}); st.jf=true; localStorage.setItem(KEY.settings,JSON.stringify(st)); }
+    if(planPrivate().joints.length||planPrivate().steady){ const st=store.get(KEY.settings,{}); st.jf=true; localStorage.setItem(KEY.settings,JSON.stringify(st)); }
     if(localStorage.getItem(PPKEY)===null){ const pl=planState(); localStorage.setItem(PKEY,JSON.stringify({v:1,goal:pl.goal,setupDone:false,setupAt:pl.setupAt})); }
     localStorage.setItem(BK_ON,'true'); localStorage.setItem(BK_DECL,'-1');
     this.reload('Welcome back! Your progress is restored.');
