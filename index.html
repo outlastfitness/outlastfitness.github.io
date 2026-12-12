@@ -2057,11 +2057,12 @@ function renderWod(w,el){
   el.querySelector('[data-act=copy]').onclick=()=>copyWod(w);
   el.querySelector('[data-act=again]').onclick=()=>{buzz(10);
     // a sprint workout is built by sprintWorkout (its minutes, 13 or so, are not a length the generator knows)
-    if(w.sprint){ current=sprintWorkout(w.sprint.stage); current.session=w.session; current.why=w.why; current.pre=w.pre||''; showWod(current); return; }
+    const undo=()=>toast('New workout.',{label:'Undo',run:()=>{current=w;showWod(w);}});
+    if(w.sprint){ current=sprintWorkout(w.sprint.stage); current.session=w.session; current.why=w.why; current.pre=w.pre||''; showWod(current); undo(); return; }
     current=generate(w.settings,w.reasons||[]);
     // a workout from the plan stays the same kind of session (and keeps its title prefix and why-line)
     if(w.session&&!w.sprint){ current.session=w.session; current.why=w.why; current.pre=w.pre||''; if(w.road&&(w.road!=='tendon'||current.p)) current.road=w.road; if(w.again) current.again=true; if(current.pre&&current.fmt!=='gentle') current.title=current.pre+current.title; }
-    showWod(current);};
+    showWod(current); undo();};
   const ch=el.querySelector('[data-act=change]'); if(ch) ch.onclick=()=>openChangeIt(w);
 }
 /* "Change it": the escape hatch from the plan. Surprise me is Today's normal free-choice workout (your bib settings); the chips are Today's reason chips. */
@@ -3123,6 +3124,7 @@ function announce(s){
   else if(s.kind==='rounds')say('Your pace. Go!');
 }
 function startSeg(){const s=T.segs[T.i];T.end=Date.now()+s.secs*1000;T.lastBeep=null;T.half=false;T.how=false;renderSeg();announce(s);tick();saveResume();}
+const roundsLabel = s => !s.target?'rounds':T.rounds>=s.target?'goal reached':`of ${s.target} rounds`;
 function renderSeg(){
   const s=T.segs[T.i], nx=T.segs[T.i+1], tm=$('#timer');
   tm.className='ph-'+s.kind;
@@ -3142,7 +3144,7 @@ function renderSeg(){
   const pv=T.segs[T.i-1], wl=(s.kind==='rest'||s.kind==='ready')&&pv&&pv.wlog&&!(T.wl&&T.wl[pv.id]) ? wlogHtml(pv,true) : '';
   const lastLine = s.str&&s.last ? `<p class="t-sub">Last time: <b>${esc(s.last)}</b></p>` : '';
   const list = s.list?`<div class="t-list">${s.list.map((i,ix)=>{const d=shortDose(i.dose);return `<button data-li="${ix}">${demoHtml(i.id,patternOf(i.id,i.pattern),'sm')}<b>${nameHtml(i)}${formCheck(i.id)?`<small class="t-fc-li">${icon('i-check')}${esc(formCheck(i.id))}</small>`:''}</b><em>${esc(d.big)}</em></button>`;}).join('')}</div>`:'';
-  const roundsUi = s.list?`<div class="t-rounds"><div><div class="count" id="t-r">${T.rounds}</div><small>${s.target?'of '+s.target+' rounds':'rounds'}</small></div><button class="t-plus" id="t-plus">+1 round</button></div>`:'';
+  const roundsUi = s.list?`<div class="t-rounds"><div><div class="count" id="t-r">${T.rounds}</div><small id="t-rl">${roundsLabel(s)}</small></div><button class="t-plus" id="t-plus">+1 round</button></div>`:'';
   const howBtn = s.kind==='work'&&s.steps?`<button class="t-howbtn" id="t-howbtn">${icon(T.how?'i-x':'i-help')}${T.how?'Close':'How?'}</button>`:'';
   const nextChip = nx && s.kind!=='rest' ? `<div class="t-next">${nx.id?demoHtml(nx.id,patternOf(nx.id,nx.pattern),'sm'):''}<span>Next:</span> ${nx.kind==='rest'?'Rest':nameHtml(nx)}</div>` : (!nx?`<div class="t-next"><span>Last one.</span> Finish strong!</div>`:'');
   tm.innerHTML=`<div class="t-wrap">
@@ -3153,16 +3155,19 @@ function renderSeg(){
     <div class="track"><svg viewBox="0 0 200 100" aria-hidden="true"><path class="bg" d="${TRACK}"/><path class="lane2" d="${TRACK2}"/><path class="start" d="M50 0V24"/><path class="fg" id="t-ring" d="${TRACK}" pathLength="100"/><circle class="runner" id="t-run" r="7" cx="50" cy="6"/></svg><div class="t-clock" id="t-clock" role="timer">0:00</div></div>
     ${howBtn}${list}${roundsUi}${nextChip}
     <div class="t-space"></div>
-    <div class="t-controls">
+    <div class="t-controls" style="grid-template-columns:1fr 1fr auto 1fr">
+      ${T.stopArmed?'<p role="status" id="t-stophint" style="grid-column:1/-1;margin:0;text-align:center;font-weight:700">Tap Stop again to end. This stops accidental taps.</p>':''}
       <button class="t-ctrl ${T.stopArmed?'armed':''}" id="t-end"><span class="c">${icon('i-stop')}</span>${T.stopArmed?'Tap again':'Stop'}</button>
+      <button class="t-ctrl" id="t-back" ${T.i?'':'disabled style="opacity:.4;cursor:default"'}><span class="c">${icon('i-chev')}</span>Back</button>
       <button class="t-ctrl big" id="t-pause" aria-label="${T.paused?'Resume':'Pause'}"><span class="c">${icon(T.paused?'i-play':'i-pause')}</span></button>
       <button class="t-ctrl" id="t-skip"><span class="c">${icon('i-skip')}</span>Skip</button>
     </div></div>`;
   hydrateDemos(tm);
-  $('#t-pause').onclick=togglePause;$('#t-skip').onclick=()=>{buzz(10);skipSeg();};$('#t-end').onclick=endEarly;
+  $('#t-pause').onclick=togglePause;$('#t-skip').onclick=()=>{buzz(10);skipSeg();};$('#t-end').onclick=endEarly;$('#t-back').onclick=()=>{buzz(10);backSeg();};
+  $('#t-back .ico').style.transform='scaleX(-1)';
   $('#t-sound').onclick=()=>{settings.voice=!settings.voice;saveSettings();if(!settings.voice&&'speechSynthesis' in window)speechSynthesis.cancel();else say('Voice on');renderSeg();tick();};
   const hb=$('#t-howbtn'); if(hb)hb.onclick=()=>{T.how=!T.how;renderSeg();tick();};
-  const p=$('#t-plus'); if(p)p.onclick=()=>{T.rounds++;saveResume();$('#t-r').textContent=T.rounds;beep(1200,.08);buzz(20);say(`${T.rounds} round${T.rounds===1?'':'s'}`);};
+  const p=$('#t-plus'); if(p)p.onclick=()=>{T.rounds++;saveResume();$('#t-r').textContent=T.rounds;$('#t-rl').textContent=roundsLabel(s);beep(1200,.08);buzz(20);say(`${T.rounds} round${T.rounds===1?'':'s'}`);};
   tm.querySelectorAll('[data-li]').forEach(b=>b.onclick=()=>openMove(s.list[+b.dataset.li]));
   wireWlog(tm);
 }
@@ -3196,6 +3201,11 @@ function nextSeg(){
   beep(k==='rest'?440:880,.3); buzz(k==='rest'?[80,60,80]:200);
   startSeg();
 }
+function backSeg(){
+  if(!T||T.i<=0)return;
+  if(T.paused){T.pausedMs+=Date.now()-T.pauseAt;T.paused=false;}
+  T.i--; startSeg();
+}
 /* Skip: skipping the last step finishes the workout, so it must meet the same 3-minute rule as Stop */
 function skipSeg(){
   if(T.i>=T.segs.length-1 && activeSecs()<PARTIAL_SECS){
@@ -3205,7 +3215,7 @@ function skipSeg(){
 }
 function togglePause(){
   buzz(10);
-  if(T.paused){T.paused=false;T.end=Date.now()+T.remain;T.pausedMs+=Date.now()-T.pauseAt;say('Resume');}
+  if(T.paused){T.paused=false;T.end=Date.now()+T.remain;T.pausedMs+=Date.now()-T.pauseAt;$('#toast').classList.remove('show');say('Resume');}
   else{T.paused=true;T.remain=T.end-Date.now();T.pauseAt=Date.now();if('speechSynthesis' in window)speechSynthesis.cancel();}
   const b=$('#t-pause');b.innerHTML=`<span class="c">${icon(T.paused?'i-play':'i-pause')}</span>`;b.setAttribute('aria-label',T.paused?'Resume':'Pause');
   saveResume();
@@ -3228,7 +3238,7 @@ function finishTip(wk,goalHit){
   return "This week's goal is out of reach. A fresh week starts Monday.";
 }
 function finish(partial=false){
-  T.done=true;clearResume();
+  T.done=true;clearResume();$('#toast').classList.remove('show');
   clearInterval(T.int);clearTimeout(T.disarm);beep(988,.2);setTimeout(()=>beep(1318,.4),220);buzz([60,40,60,40,160]);
   const secs=Math.round(activeSecs());
   const hasRounds=T.segs.some(s=>s.kind==='amrap'||s.kind==='rounds');
@@ -3240,6 +3250,12 @@ function finish(partial=false){
   const asked=store.get('wod.stepAsked',{}), lv=lvlKey(T.w.settings.level);
   const step = !partial && !T.w.settings.light && lvlKey(settings.level)===lv && readyToStepUp(lv) && !asked[lv] ? nextLevel(lv) : null;
   if(step){asked[lv]=true;store.set('wod.stepAsked',asked);}
+  // the newest history entry is this workout: compare it with the last finished one, and count the workouts on its day
+  const [cur,...older]=histAll(), prev=older.find(e=>!e.partial), mm=x=>Math.max(1,Math.round(x/60));
+  const enough=older.some(e=>dayKey(new Date(e.done))===dayKey(new Date(cur.done)));
+  const beat=prev&&(mm(secs)>mm(prev.secs||0)||(prev.wod&&prev.wod.fmt===T.w.fmt&&T.rounds>0&&prev.rounds!=null&&T.rounds>prev.rounds));
+  const vs=partial?'Every minute counts.':beat?"You beat yesterday's you.":'You showed up. That counts.';
+  const nRounds=hasRounds&&T.rounds>0, count=nRounds?T.rounds:T.w.items.length, noun=(n,w)=>n===1?w:w+'s';   // never "0 rounds"
   say(partial?'Nice! That still counts.':r.goalHit?`Tapos na! Weekly goal reached. ${wks(r.n)} in a row.`:`Tapos na! Great job. ${wk.n} of ${wk.goal} this week.`);
   const recs=newRecaps(r), rec=recs.find(x=>x.kind==='year')||recs.find(x=>x.kind==='m')||recs[0];
   const seen=new Set(), wlLeft=T.segs.slice(0,T.i+1).filter(x=>x.wlog&&!(T.wl&&T.wl[x.id])&&!seen.has(x.id)&&seen.add(x.id));
@@ -3249,7 +3265,8 @@ function finish(partial=false){
       <div class="streak-big"><span id="d-n">${from}</span>${r.goalHit&&from!==r.n?'<span class="plus">+1</span>':''}</div>
       <p class="streak-lbl">week streak · ${wk.hit?'goal reached':`${wk.n} of ${wk.goal} this week`}</p>
       <h2>${partial?'Counts pa rin!':'Tapos na!'}</h2>
-      <p class="vs">You beat yesterday's you.</p>
+      <p class="vs">${vs}</p>
+      ${enough?`<p id="d-enough">That's enough for today. Rest helps you get stronger.</p>`:''}
       ${r.milestone?`<div class="badge">${icon('i-trophy')}<span>${wks(r.n)} in a row! Grabe, ang galing mo!</span></div>`:''}
       ${step?`<div class="badge">${icon('i-trophy')}<span>${atLevel(T.w.settings.level)} workouts in 4 weeks. Ready for ${esc(levelLabel(step))}? <button class="linkish" id="stepUp">Step up</button></span></div>`:''}
       ${r.course&&r.course.medal?courseMedalBadge(r.course.medal):''}
@@ -3257,11 +3274,11 @@ function finish(partial=false){
       ${wlLeft.length?`<div class="wl-fin">${wlLeft.map(x=>wlogHtml(x,false)).join('')}</div>`:''}
       <div id="d-rank"></div>
       <div class="stats">
-        <div class="stat"><b>${Math.max(1,Math.round(secs/60))}</b><small>minutes</small></div>
-        <div class="stat"><b>${hasRounds?T.rounds:T.w.items.length}</b><small>${hasRounds?'rounds':'moves'}</small></div>
-        <div class="stat"><b>${r.total}</b><small>workouts</small></div>
+        <div class="stat"><b>${mm(secs)}</b><small>${noun(mm(secs),'minute')}</small></div>
+        <div class="stat"><b>${count}</b><small>${noun(count,nRounds?'round':'move')}</small></div>
+        <div class="stat"><b>${r.total}</b><small>${noun(r.total,'workout')}</small></div>
       </div>
-      <p class="tip">Drink water. ${esc(tip)}</p>
+      <p class="tip">Drink water.${enough?'':' '+esc(tip)}</p>
     </div><div class="t-space"></div>
     <button class="cta" id="t-close" style="max-width:520px">Done</button></div>`;
   $('#t-close').onclick=()=>{closeTimer();backHome();};
