@@ -1335,13 +1335,18 @@ function bestStreak(){
   return best;
 }
 const wks = n => `${n} week${n===1?'':'s'}`;
-function recordSession(w,rounds,partial,secs){
-  const before=doneDays().has(dayKey()), prevN=currentStreak(), wasHit=thisWeek().hit;
-  const h=store.get(KEY.hist,[]);h.unshift({id:uid(),done:Date.now(),rounds,partial,secs,wod:w});store.set(KEY.hist,h.slice(0,500));
-  const n=currentStreak(), wk=thisWeek(), goalHit=!wasHit&&wk.hit;
+function recordSession(w,rounds,partial,secs,started){
+  // A workout that runs past midnight counts for the day (and week) it started. startAt is set by resumeData() for resumed workouts.
+  const now=new Date(), from=new Date(w.startAt||started||now); delete w.startAt;   // never kept: Redo must be dated afresh
+  const day=dayKey(from), late=day<dayKey(now), done=late?new Date(from).setHours(23,59,59,0):now.getTime();
+  const weekOf=()=>{ if(!late)return thisWeek(); const wk=weekKey(from), goal=goalFor(wk), n=weekCounts()[wk]||0;
+    return {n,goal,hit:n>=goal,need:Math.max(0,goal-n),left:6-((from.getDay()+6)%7)}; };
+  const before=doneDays().has(day), prevN=currentStreak(), wasHit=weekOf().hit;
+  const h=store.get(KEY.hist,[]);h.unshift({id:uid(),done,rounds,partial,secs,wod:w});store.set(KEY.hist,h.slice(0,500));
+  const n=currentStreak(), wk=weekOf(), goalHit=!wasHit&&wk.hit;
   const milestone=goalHit&&isWeekMilestone(n);
   const course=courseAdd(w);
-  return {n,prevN,firstToday:!before,goalHit,week:wk,milestone,total:h.length,course};
+  return {done,n,prevN,firstToday:!before,goalHit,week:wk,milestone,total:h.length,course};
 }
 /* One-time note for people who had the old daily streak (v25). New people pick a goal in the health check. */
 const WNOTE='wod.weeklyNote';
@@ -2443,21 +2448,23 @@ const hasRotate = w => !!(w&&(w.items||[]).some(i=>i.pattern==='rotate'));
    sore day never uses up a lifting day (keeps 2+ Strength a week).
    Two more rules: a partial workout shorter than half its planned time never ticks a Strength slot (it ticks the first open other slot, or
    nothing), and a day rebuilt from the leaderboard (no History entry) is a done slot of unknown type: it fills other slots first, then Strength.
-   An easy workout done as a second one on a Strength day (w.again) ticks nothing. */
+   An easy workout done as a second one on a Strength day (w.again) ticks nothing.
+   One calendar day ticks at most one slot (like the streak); later workouts that day count as extra. */
 const shortPartial = e => !!(e&&e.partial&&e.wod&&e.wod.settings&&(+e.secs||0)<30*(+e.wod.settings.mins||0));
 function planWeek(){
   const wk=weekKey(), tpl=planTemplate(), slots=tpl.map(t=>({t,done:false})), ents=histAll().filter(e=>weekKey(new Date(e.done))===wk).sort((a,b)=>a.done-b.done);
   const histDays=new Set(histAll().map(e=>dayKey(new Date(e.done))));
   const rest=restoredDays().filter(k=>weekKey(keyDate(k))===wk&&!histDays.has(k));
   const seq=[...ents.map(e=>({at:e.done,e})),...rest.map(k=>({at:keyDate(k).getTime(),unk:true}))].sort((a,b)=>a.at-b.at);
-  let extra=0, sDone=0;
+  let extra=0, sDone=0; const ticked=new Set();
   for(const x of seq){ const open=slots.filter(y=>!y.done); let s;
     if(x.unk) s=open.find(y=>y.t!=='S')||open[0];
     else { const e=x.e, t=sessionOf(e.wod);
       if(e.wod&&e.wod.again) continue;
+      if(ticked.has(dayKey(new Date(x.at)))){ extra++; continue; }
       if(t==='S'&&shortPartial(e)) s=open.find(y=>y.t!=='S');
       else { s=open.find(y=>y.t===t)||(t==='S'?open[0]:(open.find(y=>y.t!=='S')||open[0])); if(!s) extra++; } }
-    if(s){ s.done=true; if(s.t==='S'&&(x.unk||sessionOf(x.e.wod)==='S')) sDone++; } }
+    if(s){ s.done=true; ticked.add(dayKey(new Date(x.at))); if(s.t==='S'&&(x.unk||sessionOf(x.e.wod)==='S')) sDone++; } }
   const n=ents.filter(e=>!(e.wod&&e.wod.again)).length+rest.length;
   return {tpl,slots,ents,n,extra,sDone};
 }
@@ -2733,7 +2740,7 @@ function openRecap(rec){
 }
 function openRecapList(){
   const rs=recapStore(), L=rs.list.slice().sort((a,b)=>b.at-a.at);
-  openSheet(`<h2>Your recaps</h2>${L.length?`<div class="rc-all">${L.map((x,i)=>{const R=recapInfo(x);return `<button class="press" data-i="${rs.list.indexOf(x)}">${icon(x.kind==='aid'?'i-trophy':'i-flag')}<span><b>${esc(R.title)}</b><small>${new Date(x.at).toLocaleDateString()}</small></span></button>`;}).join('')}</div>`:`<p>Your first recap comes at ${nextMilestone(courseState().count)} workouts.</p>`}
+  openSheet(`<h2>Your recaps</h2>${L.length?`<div class="rc-all">${L.map((x,i)=>{const R=recapInfo(x);return `<button class="press" data-i="${rs.list.indexOf(x)}">${icon(x.kind==='aid'?'i-trophy':'i-flag')}<span><b>${esc(R.title)}</b><small>${fmtDate(x.at)}</small></span></button>`;}).join('')}</div>`:`<p>Your first recap comes at ${nextMilestone(courseState().count)} workouts.</p>`}
     <button class="btn primary" data-close>Close</button>`, b=>{
       b.querySelector('[data-close]').onclick=closeSheet;
       b.querySelectorAll('[data-i]').forEach(x=>x.onclick=()=>openRecap(rs.list[+x.dataset.i]));
@@ -3225,8 +3232,8 @@ function finish(partial=false){
   clearInterval(T.int);clearTimeout(T.disarm);beep(988,.2);setTimeout(()=>beep(1318,.4),220);buzz([60,40,60,40,160]);
   const secs=Math.round(activeSecs());
   const hasRounds=T.segs.some(s=>s.kind==='amrap'||s.kind==='rounds');
-  const r=recordSession(T.w,hasRounds?T.rounds:null,partial,secs);
-  LB.queue({client_id:uid(),minutes:Math.max(1,Math.round(secs/60)),planned:T.w.settings.mins,kind:T.w.fmt==='strength'?'strength':T.w.fmt==='gentle'?'gentle':'mixed',done_at:new Date().toISOString()});
+  const r=recordSession(T.w,hasRounds?T.rounds:null,partial,secs,T.started);
+  LB.queue({client_id:uid(),minutes:Math.max(1,Math.round(secs/60)),planned:T.w.settings.mins,kind:T.w.fmt==='strength'?'strength':T.w.fmt==='gentle'?'gentle':'mixed',done_at:new Date(r.done).toISOString()});
   const from = r.goalHit ? r.prevN : r.n, wk=r.week;
   const tip = finishTip(wk,r.goalHit);
   // A2: offer the next level once, after 12+ finished workouts at this level in 4 weeks (not while light mode is on)
@@ -3274,7 +3281,7 @@ function closeTimer(){
 }
 /* ================= RESUME: pick up an unfinished workout =================
    Leaving the app (switching apps, locking the phone, closing it) freezes the timer and saves where you were.
-   On the next open, today only, Today shows a Resume banner and a Resume / Discard prompt. Stays on this phone. */
+   On the next open, within 6 hours, Today shows a Resume banner and a Resume / Discard prompt. Stays on this phone. */
 const RKEY='wod.resume';
 let RP=false;
 function saveResume(){
@@ -3285,7 +3292,8 @@ function saveResume(){
 function clearResume(){ try{localStorage.removeItem(RKEY);}catch(e){} }
 function resumeData(){
   const r=store.get(RKEY,null); if(!r)return null;
-  if(!r.w||!Array.isArray(r.w.segments)||r.day!==dayKey()||!(r.i>=0)||r.i>=r.w.segments.length){clearResume();return null;}
+  if(!r.w||!Array.isArray(r.w.segments)||!(Date.now()-r.at<6*36e5)||!(r.i>=0)||r.i>=r.w.segments.length){clearResume();return null;}
+  if(!r.w.startAt) r.w.startAt=r.at-(r.active||0)*1000;   // keep the real start day across a resume
   return r;
 }
 function freezeTimer(){
