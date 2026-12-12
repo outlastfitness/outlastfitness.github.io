@@ -1278,6 +1278,8 @@ function weeklyGoal(){const g=streakState().goals;return g.length?g[g.length-1].
 function goalFor(wk){const g=streakState().goals;if(!g.length)return DEF_GOAL;let v=g[0].g;for(const x of g)if(x.w<=wk)v=x.g;return v;}
 function saveGoal(n){
   n=GOALS.includes(+n)?+n:DEF_GOAL; const st=streakState(), wk=weekKey();
+  // first goal ever saved: keep the default for every earlier week (goalFor() reads the first entry for weeks before it)
+  if(!st.goals.length&&n!==DEF_GOAL) st.goals.push({w:'0000-01-01',g:DEF_GOAL});
   st.goals=st.goals.filter(x=>x.w!==wk); st.goals.push({w:wk,g:n}); st.goals.sort((a,b)=>a.w<b.w?-1:a.w>b.w?1:0);
   store.set(KEY.streak,st);
 }
@@ -1363,14 +1365,15 @@ function countDose(m,level,f=1){
   return `${n} ${m.id==='shadow-boxing'?'punches':'steps'}${each}`;
 }
 function pickMoves(pool,k,preferEquip){
-  const ordered = pool.map(m=>({m,r:Math.random()*(preferEquip&&m.equip!=='none'?1.8:1)*(m.pattern==='rotate'?0.85:1)})).sort((a,b)=>b.r-a.r).map(x=>x.m);
+  // rotation never comes from the random pick: only the weekly plan places one (see generate, s.rotate)
+  const ordered = pool.filter(m=>m.pattern!=='rotate').map(m=>({m,r:Math.random()*(preferEquip&&m.equip!=='none'?1.8:1)})).sort((a,b)=>b.r-a.r).map(x=>x.m);
   const chosen=[], used=new Set(), pref=upperPref();
-  for(const g of [['squat','lunge','hinge'],['push','pull'],['core','cardio','carry','rotate']]){ if(chosen.length>=k)break;
+  for(const g of [['squat','lunge','hinge'],['push','pull'],['core','cardio','carry']]){ if(chosen.length>=k)break;
     const first=g[0]==='push'&&pref?[pref]:g;   // push/pull: take the one done less in the last 3 workouts
     const m=ordered.find(x=>first.includes(x.pattern)&&!used.has(x.pattern)&&!chosen.includes(x))||ordered.find(x=>g.includes(x.pattern)&&!used.has(x.pattern)&&!chosen.includes(x));
     if(m){chosen.push(m);used.add(m.pattern);} }
   for(const m of ordered){ if(chosen.length>=k)break; if(!chosen.includes(m)&&!used.has(m.pattern)){chosen.push(m);used.add(m.pattern);} }
-  for(const m of ordered){ if(chosen.length>=k)break; if(!chosen.includes(m)&&!(m.pattern==='rotate'&&chosen.some(c=>c.pattern==='rotate')))chosen.push(m); }
+  for(const m of ordered){ if(chosen.length>=k)break; if(!chosen.includes(m))chosen.push(m); }
   return shuffle(chosen);
 }
 const item = (m,d) => ({id:m.id,name:m.name,gym:m.gym,pattern:m.pattern,dose:d,easier:m.easier,steps:m.steps,feel:m.feel,avoid:m.avoid});
@@ -1473,11 +1476,13 @@ function effective(base,reasons){
   if(R.has('desk')){ s.equip=['none']; s.jf=true; }
   if(R.has('sore')) s.jf=true;
   // v25: the day after a Strength workout is a lighter day (not on Tired or Sore days, which already go easy)
-  if(liftedYesterday()&&!R.has('tired')&&!R.has('sore')) s.easy=true;
+  // and so is a second workout on a day that already had Strength
+  if((liftedYesterday()||liftedToday())&&!R.has('tired')&&!R.has('sore')) s.easy=true;
   return s;
 }
 /* a Strength workout on the calendar day before today */
-function liftedYesterday(){ const y=dayKey(addDays(new Date(),-1)); return histAll().some(e=>e.wod&&e.wod.fmt==='strength'&&dayKey(new Date(e.done))===y); }
+function liftedOn(n){ const y=dayKey(addDays(new Date(),n)); return histAll().some(e=>e.wod&&e.wod.fmt==='strength'&&dayKey(new Date(e.done))===y); }
+const liftedYesterday=()=>liftedOn(-1), liftedToday=()=>liftedOn(0);
 /* ================= STRENGTH FOCUS =================
    Lifts done as sets x reps with timed rest, then a short finisher circuit.
    With 2-3 lifts, the lifts take turns (A, rest, B, rest, A...), so each lift
@@ -1602,8 +1607,12 @@ function strengthDay(s,R,ok,prepMin=0){
     const fpool=shuffle(MOVES.filter(m=>(m.equip==='none'||s.equip.includes(m.equip))&&(['core','cardio','carry','calf'].includes(m.pattern)||m.id==='kettlebell-swing')
       &&(!s.jf||m.jf)&&(!m.spring||springOK(s))&&ok(m)&&!lifts.includes(m)));
     const bal=s.age==='60'?shuffle(MOVES.filter(m=>m.pattern==='balance'&&ok(m))).slice(0,1):[];
-    const ordered=[...bal,...fpool.filter(m=>m.equip!=='none'),...fpool.filter(m=>m.equip==='none')];
+    // stamina goal (plan): a cardio-heavy finisher, the cardio moves first
+    const cardio=s.finCardio?fpool.filter(m=>m.pattern==='cardio'):[];
+    const ordered=[...bal,...cardio,...fpool.filter(m=>m.equip!=='none'),...fpool.filter(m=>m.equip==='none')];
     const k=finMin>=4?3:2, fm=[], used=new Set();
+    for(const m of bal){fm.push(m);used.add(m.pattern);}
+    for(const m of cardio){if(fm.length>=k||fm.filter(x=>x.pattern==='cardio').length>=2)break;fm.push(m);used.add(m.pattern);}   // up to two different cardio moves
     for(const m of ordered){if(fm.length>=k)break;if(!used.has(m.pattern)){fm.push(m);used.add(m.pattern);}}
     for(const m of ordered){if(fm.length>=k)break;if(!fm.includes(m))fm.push(m);}
     if(fm.length){
@@ -1649,8 +1658,15 @@ function tendonPrep(s,R,ok){
   return {min,items,segs,ids:new Set(picked.map(m=>m.id))};
 }
 
+/* Back ticked in the plan setup: the trunk turn is a smaller dose (about a third fewer, and a small turn) */
+function smallTurn(main){
+  const fix=o=>{ if(!o||o.id!=='hip-led-trunk-turn'||/small turn/.test(o.dose||'')) return; const d=String(o.dose||''), m=d.match(/^(\d+) times( each side)?/);
+    o.dose = m ? `${Math.max(3,Math.round(m[1]*2/3))} times${m[2]||''}, small turn` : d+', small turn'; };
+  (main.items||[]).forEach(fix); (main.segs||[]).forEach(g=>{ fix(g); (g.list||[]).forEach(fix); });
+}
 function generate(base,reasons=[]){
   const R=new Set(reasons), s=effective(base,reasons);
+  if(!SPLIT[s.mins]) s.mins=[5,10,15,20,30].reduce((b,m)=>Math.abs(m-s.mins)<Math.abs(b-s.mins)?m:b,15);   // never a length the splits do not have
   GEN={prog:progFactor(s.level),gentleInt:gentleIntervals(s)};
   let sp=SPLIT[s.mins], str=null;
   const ok = x => !(R.has('desk') && x.floor);
@@ -1676,7 +1692,7 @@ function generate(base,reasons=[]){
     // A3: 60+ always gets one balance move in the main workout (replaces core/cardio/carry/calf, else added)
     if(s.tilt==='balance'){ const bal=shuffle(pool.filter(m=>m.pattern==='balance')); if(bal.length>=2) moves.splice(0,moves.length,...bal.slice(0,Math.max(2,Math.min(k,bal.length)))); }
     if(s.tilt==='springy' && springOK(s) && !moves.some(m=>m.spring)){ const sp=pick(pool.filter(m=>m.spring)); if(sp){const ix=moves.findIndex(m=>['cardio','calf','core'].includes(m.pattern)); if(ix>=0)moves[ix]=sp; else moves.push(sp);} }
-    if((s.age==='60'||s.tilt==='tatag') && !moves.some(m=>m.pattern==='balance')){
+    if((s.age==='60'||s.tilt==='tatag'||s.balanceAdd) && !moves.some(m=>m.pattern==='balance')){   // balanceAdd: a Mixed day carrying the week's balance extra (lower and upper moves stay)
       const b=pick(pool.filter(m=>m.pattern==='balance'));
       if(b){const ix=moves.findIndex(m=>['core','cardio','carry','calf'].includes(m.pattern)); if(ix>=0)moves[ix]=b; else moves.push(b);}
     }
@@ -1688,6 +1704,7 @@ function generate(base,reasons=[]){
         if(ix>=0) moves[ix]=rm; else if(moves.length<=k) moves.push(rm); }   // 60+ already used that slot for balance: add the turn as one more move
     }
     main = buildMain(fmt,moves,mm,s.level,R.has('tired')?0.7:s.lite?0.8:1,R.has('tired')||!!s.easy);
+    if(planPrivate().joints.includes('back')) smallTurn(main);
   }
   const mMin = fmt==='gentle' ? sp.m : sp.m-pm;
   let warm = shuffle(WARMUPS.filter(ok)).slice(0,sp.w*2);
@@ -1755,7 +1772,7 @@ function renderSummary(){
   const rs=todayReasons(), s=effective(settings,rs);
   const fx=REASONS.filter(r=>rs.includes(r.id)&&r.id!=='busy').map(r=>`<b class="adj">${esc(r.effect)}</b>`);
   $('#summary').innerHTML=bibInner({num:s.mins,unit:'minutes',name:esc(levelLabel(s.level)),
-    rows:[s.focus==='strength'&&!rs.includes('sore')?'<b class="adj">Strength</b>':'', esc(equipSummary(s.equip)), s.jf?'Joint-friendly':'', s.light?'<b class="adj">Light mode</b>':'', s.easy?'<b class="adj">Lighter: you lifted yesterday</b>':'', ...fx], change:true});
+    rows:[s.focus==='strength'&&!rs.includes('sore')?'<b class="adj">Strength</b>':'', esc(equipSummary(s.equip)), s.jf?'Joint-friendly':'', s.light?'<b class="adj">Light mode</b>':'', s.easy?`<b class="adj">Lighter: you lifted ${liftedToday()&&!liftedYesterday()?'today':'yesterday'}</b>`:'', ...fx], change:true});
   setDock();
 }
 
@@ -1820,7 +1837,7 @@ function openCustomize(){
     <div class="opt-group" id="styleGroup"><h3>Style <button class="icon-btn" data-help="styles" aria-label="Workout styles explained">${icon('i-help')}</button></h3><div class="chips" role="group">${FORMATS.map(o=>`<button class="chip press" data-k="format" data-v="${o.id}" aria-pressed="${o.id===settings.format}">${esc(o.label)}</button>`).join('')}</div></div>
     <div class="switch-row"><div><b>Joint-friendly</b> <button class="icon-btn" style="width:36px;height:36px;display:inline-grid;vertical-align:middle" data-help="jf" aria-label="What is joint-friendly?">${icon('i-help')}</button><small>No jumping, no heavy overhead</small></div>
       <button class="switch" id="jf" role="switch" aria-checked="${settings.jf}" aria-label="Joint-friendly"></button></div>
-    <div class="switch-row"><div><b>Tendon prep</b> <button class="icon-btn" style="width:36px;height:36px;display:inline-grid;vertical-align:middle" data-help="tendon" aria-label="What is tendon prep?">${icon('i-help')}</button><small>Strong holds after the warm-up (15+ min)</small></div>
+    <div class="switch-row"><div><b>Tendon prep</b> <button class="icon-btn" style="width:36px;height:36px;display:inline-grid;vertical-align:middle" data-help="tendon" aria-label="What is tendon prep?">${icon('i-help')}</button><small>Free-choice workouts start with strong holds (15+ min). Your plan adds a tendon workout once a week.</small></div>
       <button class="switch" id="tendon" role="switch" aria-checked="${settings.tendon}" aria-label="Tendon prep"></button></div>
     <button class="btn primary" data-close>Done</button>`, b=>{
       // Style only applies to Mixed; Strength builds its own plan. Nudge Strength users to tick weights.
@@ -1980,9 +1997,12 @@ function renderWod(w,el){
     else{sv.unshift(w);toast('Saved');buzz(15);}
     store.set(KEY.saved,sv); const on=sv.some(x=>x.id===w.id); b.classList.toggle('on',on); b.querySelector('span').textContent=on?'Saved':'Save';};
   el.querySelector('[data-act=copy]').onclick=()=>copyWod(w);
-  el.querySelector('[data-act=again]').onclick=()=>{buzz(10);current=generate(w.settings,w.reasons||[]);
+  el.querySelector('[data-act=again]').onclick=()=>{buzz(10);
+    // a sprint workout is built by sprintWorkout (its minutes, 13 or so, are not a length the generator knows)
+    if(w.sprint){ current=sprintWorkout(w.sprint.stage); current.session=w.session; current.why=w.why; current.pre=w.pre||''; showWod(current); return; }
+    current=generate(w.settings,w.reasons||[]);
     // a workout from the plan stays the same kind of session (and keeps its title prefix and why-line)
-    if(w.session&&!w.sprint){ current.session=w.session; current.why=w.why; current.pre=w.pre||''; if(w.road) current.road=w.road; if(current.pre&&current.fmt!=='gentle') current.title=current.pre+current.title; }
+    if(w.session&&!w.sprint){ current.session=w.session; current.why=w.why; current.pre=w.pre||''; if(w.road&&(w.road!=='tendon'||current.p)) current.road=w.road; if(w.again) current.again=true; if(current.pre&&current.fmt!=='gentle') current.title=current.pre+current.title; }
     showWod(current);};
   const ch=el.querySelector('[data-act=change]'); if(ch) ch.onclick=()=>openChangeIt(w);
 }
@@ -2257,7 +2277,9 @@ function courseAdd(w){
   }
   if(w&&w.sprint){ c.sprint.n++; c.sprint.last=Date.now(); }
   if(w&&w.road&&w.road!=='sprint') c.last[w.road]=Date.now();
-  c.prevRoad=!!(w&&(w.road||w.sprint));
+  if(w&&(w.p>0)) c.last.tendon=Date.now();                  // any workout with warm-up holds (the tendon road can ride on a balance day)
+  if(hasRotate(w)) c.last.rotate=Date.now();
+  c.prevRoad=!!(w&&((w.road&&w.road!=='tendon')||w.sprint));   // tendon prep is an add-on, not an extra: it never blocks the next one
   if(c.comeback){ c.comeback.left--; if(c.comeback.left<=0) c.comeback=null; }
   store.set(CKEY,c); return {count:c.count,medal};
 }
@@ -2282,6 +2304,7 @@ function sprintInfo(c){
   const since=c.sprint.last?Math.floor((Date.now()-c.sprint.last)/DAY):99;
   if(since<7) return {state:'wait',stage,why:`Sprint once a week. Next sprint in ${7-since} day${7-since===1?'':'s'}.`};
   const y=histAll().find(e=>dayKey(new Date(e.done))===dayKey(addDays(new Date(),-1))&&e.wod&&e.wod.fmt==='strength');
+  if(R.has('desk')||R.has('busy')) return {state:'rest',stage,why:'Sprints need room and time. Save it for a day you are not at work or busy.'};
   if(R.has('sore')||R.has('tired')||y) return {state:'rest',stage,why:'Rest your legs today. Sprint on a fresher day.'};
   return {state:'open',stage,why:`Sprint road, stage ${stage} of 4. Tap to start.`};
 }
@@ -2364,54 +2387,85 @@ function sessionOf(w){
 const hasRotate = w => !!(w&&(w.items||[]).some(i=>i.pattern==='rotate'));
 /* this week's slots, ticked from History (rebalancing, spec 4.4): a workout ticks the first open slot of its own type, else the next open
    one. One change from "next open": a workout that is not Strength skips open S slots when another slot is open, so a cardio day or a
-   sore day never uses up a lifting day (keeps 2+ Strength a week). */
+   sore day never uses up a lifting day (keeps 2+ Strength a week).
+   Two more rules: a partial workout shorter than half its planned time never ticks a Strength slot (it ticks the first open other slot, or
+   nothing), and a day rebuilt from the leaderboard (no History entry) is a done slot of unknown type: it fills other slots first, then Strength.
+   An easy workout done as a second one on a Strength day (w.again) ticks nothing. */
+const shortPartial = e => !!(e&&e.partial&&e.wod&&e.wod.settings&&(+e.secs||0)<30*(+e.wod.settings.mins||0));
 function planWeek(){
   const wk=weekKey(), tpl=planTemplate(), slots=tpl.map(t=>({t,done:false})), ents=histAll().filter(e=>weekKey(new Date(e.done))===wk).sort((a,b)=>a.done-b.done);
-  let extra=0;
-  for(const e of ents){ const t=sessionOf(e.wod), open=slots.filter(x=>!x.done);
-    const s=open.find(x=>x.t===t)||(t==='S'?open[0]:(open.find(x=>x.t!=='S')||open[0]));
-    if(s) s.done=true; else extra++; }
-  return {tpl,slots,ents,n:ents.length,extra};
+  const histDays=new Set(histAll().map(e=>dayKey(new Date(e.done))));
+  const rest=restoredDays().filter(k=>weekKey(keyDate(k))===wk&&!histDays.has(k));
+  const seq=[...ents.map(e=>({at:e.done,e})),...rest.map(k=>({at:keyDate(k).getTime(),unk:true}))].sort((a,b)=>a.at-b.at);
+  let extra=0, sDone=0;
+  for(const x of seq){ const open=slots.filter(y=>!y.done); let s;
+    if(x.unk) s=open.find(y=>y.t!=='S')||open[0];
+    else { const e=x.e, t=sessionOf(e.wod);
+      if(e.wod&&e.wod.again) continue;
+      if(t==='S'&&shortPartial(e)) s=open.find(y=>y.t!=='S');
+      else { s=open.find(y=>y.t===t)||(t==='S'?open[0]:(open.find(y=>y.t!=='S')||open[0])); if(!s) extra++; } }
+    if(s){ s.done=true; if(s.t==='S'&&(x.unk||sessionOf(x.e.wod)==='S')) sDone++; } }
+  const n=ents.filter(e=>!(e.wod&&e.wod.again)).length+rest.length;
+  return {tpl,slots,ents,n,extra,sDone};
 }
 const ordinal = n => ['1st','2nd','3rd','4th','5th','6th'][n-1]||n+'th';
-/* Today's session. opts.noExtras: the plain planned session (after "Regular workout instead", or when going again today). */
+/* Today's session. opts.noExtras: the plain planned session (after "Regular workout instead", or when going again today).
+   Extras (balance, sprint) replace or change one session a week and never come two workouts in a row. Tendon prep is an add-on, not an extra:
+   it goes on the week's first open Strength session of 20+ minutes (else the first open Mixed or Stamina session of 15+), once a week. */
 function planToday(c,opts={}){
   const R=new Set(todayReasons()), W=planWeek(), open=W.slots.filter(x=>!x.done), sore=R.has('sore');
-  const nS=W.ents.filter(e=>sessionOf(e.wod)==='S').length;
-  const out={type:'M',extra:null,bonus:false,swapped:false,sore,rot:false,comeback:!!c.comeback,nth:nS+1};
+  const out={type:'M',extra:null,mini:false,tendon:false,again:false,bonus:false,swapped:false,sore,rot:false,comeback:!!c.comeback,nth:W.sDone+1};
   if(c.comeback){ out.name='Comeback workout'; out.reason='a lighter one to ease back in'; out.why=`${out.name}: ${out.reason}`; return out; }
+  const liftedT=liftedToday(), lifted=liftedYesterday();
   let type;
   if(!open.length){ out.bonus=true; type=W.n>=5?'E':'M'; }
   else { type=open[0].t;
-    if(type==='S'&&liftedYesterday()){ const alt=open.find(x=>x.t!=='S'); if(alt){ type=alt.t; out.swapped=true; } } }
-  const tplS=W.tpl.filter(x=>x==='S').length;
+    // after Strength (yesterday, or earlier today) the next session is not Strength: swap with the next other session; if only Strength is left today, an easy one
+    if(type==='S'&&(lifted||liftedT)){ const alt=open.find(x=>x.t!=='S'); if(alt){ type=alt.t; out.swapped=true; } else if(liftedT){ type='E'; out.swapped=true; out.again=true; } } }
+  const tpl=W.tpl, tplS=tpl.filter(x=>x==='S').length;
   // Lakas block: a Mixed session becomes Strength only when the plan has fewer than 2 Strength a week (2-day plans), so strength never goes above the plan
   if(c.block&&c.block.id==='lakas'&&type==='M'&&!out.bonus&&tplS<2) type='S';
   if(sore) type='E';
   const mins=effective(settings,[...R]).mins;
-  if(!out.bonus&&!sore&&!opts.noExtras&&!c.prevRoad&&c.count>=3&&c.pass!==dayKey()){
+  if(!out.bonus&&!sore&&!opts.noExtras&&c.pass!==dayKey()){
     const openRoads=new Set(roadList(c).filter(r=>r.state==='open').map(r=>r.id)), cand=[];
-    const inWeek=id=>W.ents.some(e=>e.wod&&(id==='sprint'?e.wod.sprint:e.wod.road===id));
-    // tendon prep goes on the week's last Strength session, so the Stamina day after the first one stays free for the sprint
-    if(type==='S'&&!open.some((x,i)=>i>0&&x.t==='S')&&openRoads.has('tendon')&&settings.tendon!==false&&mins>=20&&!inWeek('tendon')) cand.push('tendon');
-    if(type==='M'&&!W.tpl.includes('B')&&openRoads.has('balance')&&!inWeek('balance')&&!W.ents.some(e=>sessionOf(e.wod)==='B')) cand.push('balance');
-    if(type===(W.tpl.includes('T')?'T':'M')&&openRoads.has('sprint')&&!inWeek('sprint')) cand.push('sprint');
-    const lastOf=id=>id==='sprint'?(c.sprint.last||0):(c.last[id]||0);
-    if(cand.length) out.extra=cand.reduce((b,id)=>lastOf(id)<lastOf(b)?id:b,cand[0]);
+    const inWeek=id=>W.ents.some(e=>e.wod&&(id==='sprint'?e.wod.sprint:id==='tendon'?(e.wod.p>0||e.wod.road==='tendon'):e.wod.road===id));
+    if(!c.prevRoad&&c.count>=3){
+      // balance: plans without a B session. With 2+ Mixed sessions one becomes a Balance day; with one Mixed session it stays Mixed and gets a balance move (mini)
+      if(type==='M'&&!tpl.includes('B')&&openRoads.has('balance')&&!inWeek('balance')&&!W.ents.some(e=>sessionOf(e.wod)==='B')) cand.push('balance');
+      // sprint: only on plans that have a Stamina session, and it replaces that one
+      if(type==='T'&&openRoads.has('sprint')&&!inWeek('sprint')) cand.push('sprint');
+      const lastOf=id=>id==='sprint'?(c.sprint.last||0):(c.last[id]||0);
+      if(cand.length) out.extra=cand.reduce((b,id)=>lastOf(id)<lastOf(b)?id:b,cand[0]);
+      if(out.extra==='balance') out.mini=tpl.filter(x=>x==='M').length<2;
+      // the Sprint day takes the plan's Stamina session; if that is the only session that can carry this week's rotation, Sprint and rotation take turns
+      if(out.extra==='sprint'&&mins>=15&&!W.ents.some(e=>hasRotate(e.wod))&&open.filter(x=>'MBT'.includes(x.t)).length<2&&(c.last.rotate||0)<(c.sprint.last||0)) out.extra=null;
+    }
+    if(openRoads.has('tendon')&&settings.tendon!==false&&!inWeek('tendon')){
+      const carry=x=>x==='M'||x==='T', short=mins>=15&&mins<20;
+      // a Sprint day has no warm-up holds. If this is the only Mixed/Stamina session left this week, Sprint and tendon take turns (the one done longer ago goes first)
+      if(out.extra==='sprint'&&short&&open.filter(x=>carry(x.t)).length<2&&(c.last.tendon||0)<(c.sprint.last||0)) out.extra=null;
+      if(out.extra!=='sprint'){
+        if(type==='S'&&mins>=20) out.tendon=true;
+        // under 20 minutes the first open Mixed or Stamina session carries it (a Mixed day with a balance move can hold both); a plan with neither uses its Balance session
+        else if(short&&(carry(type)||(type==='B'&&!tpl.some(carry)))&&(!out.extra||out.mini)) out.tendon=true;
+      }
+    }
   }
   out.type=type;
-  out.rot=(type==='M'||type==='B')&&!sore&&mins>=15&&!W.ents.some(e=>hasRotate(e.wod));
-  const lifted=liftedYesterday();
+  out.rot=(type==='M'||type==='B'||type==='T')&&!sore&&mins>=15&&out.extra!=='sprint'&&!W.ents.some(e=>hasRotate(e.wod));
+  const tend=out.tendon?', with strong holds first':'';
   if(out.bonus){ out.name=type==='E'?'Easy bonus':'Bonus workout'; out.reason="this week's plan is done"; }
   else if(sore){ out.name=SESS.E; out.reason='gentle moves for a sore body'; }
   else if(out.extra==='sprint'){ out.name='Sprint day'; out.reason=PICK_TEXT.sprint.why; }
-  else if(out.extra==='balance'){ out.name=SESS.B; out.reason=PICK_TEXT.balance.why; }
+  else if(out.extra==='balance'&&!out.mini){ out.name=SESS.B; out.reason=PICK_TEXT.balance.why; }
+  else if(out.extra==='balance'){ out.name=SESS.M; out.reason='with a balance move to keep you steady'+tend; }
   else {
     out.name=SESS[type];
-    out.reason = out.swapped ? "a lighter one after yesterday's strength"
-      : type==='S' ? (lifted?"a lighter one after yesterday's lifts":`your ${ordinal(nS+1)} this week`)+(out.extra==='tendon'?', with strong holds first':'')
-      : type==='T' ? 'a steady one today' : type==='B' ? 'to keep you steady on your feet'
-      : type==='E' ? (lifted?"after yesterday's strength":'a lighter one today') : 'a bit of everything';
+    out.reason = out.swapped ? (liftedT?'a lighter one after your strength today':"a lighter one after yesterday's strength")+tend
+      : type==='S' ? (lifted?"a lighter one after yesterday's lifts":`your ${ordinal(W.sDone+1)} this week`)+tend
+      : type==='T' ? 'a steady one today'+tend : type==='B' ? 'to keep you steady on your feet'
+      : type==='E' ? (lifted?"after yesterday's strength":'a lighter one today') : 'a bit of everything'+tend;
   }
   out.why=`${out.name}: ${out.reason}`;
   return out;
@@ -2424,15 +2478,15 @@ function planBase(c,plan){
   delete s.tilt; delete s.easy; delete s.lite; s.focus='mixed'; s.format='any'; s.tendon=false;
   if(plan.rot) s.rotate=true;
   const blockTilt=()=>{ if(!B) return; if(B.tilt) s.tilt=B.tilt; if(B.tendon&&settings.tendon!==false) s.tendon=true; };
-  if(t==='S'){ s.focus='strength'; s.tendon=plan.extra==='tendon'; }
-  else if(t==='T'){ s.format=pick(['rounds','intervals']); blockTilt(); if(B&&B.format&&B.format!=='amrap') s.format=B.format; }
-  else if(t==='B'||plan.extra==='balance'){ s.format='intervals'; s.tilt='balance'; }
+  if(t==='S'){ s.focus='strength'; s.tendon=!!plan.tendon; if(planState().goal==='stamina') s.finCardio=true; }
+  else if(t==='T'){ s.format=pick(['rounds','intervals']); blockTilt(); if(B&&B.format&&B.format!=='amrap') s.format=B.format; if(plan.tendon) s.tendon=true; }
+  else if(t==='B'||(plan.extra==='balance'&&!plan.mini)){ s.format='intervals'; s.tilt='balance'; if(plan.tendon) s.tendon=true; }
   else if(t==='E'){ s.easy=true; s.lite=true; s.jf=true; s.format=pick(['rounds','emom']); }
-  else { blockTilt(); if(B&&B.format) s.format=B.format; }   // M and bonus
+  else { blockTilt(); if(B&&B.format) s.format=B.format; if(plan.tendon) s.tendon=true; if(plan.extra==='balance') s.balanceAdd=true; }   // M and bonus; mini balance adds one balance move
   return s;
 }
 function startCourse(plan){
-  const c=courseState(); buzz(10); plan=plan||planToday(c);
+  const c=courseState(); buzz(10); plan=plan||planToday(c,{noExtras:doneDays().has(dayKey())});   // a workout is already done today: no extra (same as Go again)
   let pre='';
   if(plan.extra==='sprint'){ current=sprintWorkout(sprintInfo(c).stage); }
   else {
@@ -2440,15 +2494,15 @@ function startCourse(plan){
     const gentle=current.fmt==='gentle';
     if(plan.comeback) pre='Comeback: ';
     else if(c.block) pre=`${blockOf(c.block.id).name} ${c.block.num}: `;
-    else if(plan.extra==='tendon') pre=current.p?'Tendon workout: ':'';
-    else if(plan.extra==='balance') pre='Balance day: ';
+    else if(plan.extra==='balance'&&!plan.mini) pre='Balance day: ';
     else if(plan.type==='S'||gentle) pre='';
     else pre=plan.bonus?'Bonus: ':`${SESS[plan.type]}: `;
     if(pre) current.title=pre+current.title;
     if(plan.extra==='balance') current.road='balance';
-    if(plan.extra==='tendon'&&current.p) current.road='tendon';
+    if(plan.tendon&&current.p) current.road=current.road||'tendon';   // the week's balance extra keeps its mark; tendon is then found by its holds
+    if(plan.again) current.again=true;
   }
-  current.session=current.fmt==='gentle'?'E':(plan.extra==='balance'?'M':plan.type);   // what it ticks off this week (the balance extra is a Mixed session turned Balance)
+  current.session=current.fmt==='gentle'?'E':(plan.extra==='balance'&&!plan.mini?'M':plan.type);   // what it ticks off this week (the balance extra is a Mixed session turned Balance)
   current.why=plan.why; current.pre=pre;
   showWod(current);
 }
@@ -2626,6 +2680,7 @@ function renderHomeCourse(){
   if(c.count>0&&ld&&Date.now()-ld>=21*DAY&&!c.comeback&&c.comebackFor!==ld){ c.comeback={left:3}; c.comebackFor=ld; store.set(CKEY,c); }
   const doneToday=doneDays().has(dayKey()), mins=effective(courseBase(c),todayReasons()).mins;
   const plan=planToday(c,{noExtras:doneToday}), rp=doneToday?null:plan.extra;
+  const tagName=c.comeback?'Comeback workout':rp&&!plan.mini?PICK_TEXT[rp].n:plan.bonus?plan.name:SESS[plan.type];   // a Mixed day with one balance move added stays "Mixed day"
   // the current leg: a unit, a block, or waiting for a block pick
   let leg=null;
   if(p.ui<UNITS.length){ const u=UNITS[p.ui], nu=UNITS[p.ui+1]; leg={len:u.len,done:p.done,start:p.start,mlabel:u.mlabel,medal:u.medal,chip:`<b>${esc(u.name)}</b>, ${p.done} of ${u.len}`,next:nu?nu.name:'Blocks'}; }
@@ -2654,7 +2709,7 @@ function renderHomeCourse(){
     const passPill=rp?`<button class="cm-pass" id="coursePass" style="left:0;top:0">Regular workout instead</button>`:'';
     map+=doneToday
       ? `<button class="cm-tag rest" id="courseGo" data-x="${rx}" data-y="${ry}" style="left:0;top:0" aria-label="Done today. Go again">${icon('i-check')}<span><b>Done today!</b><small>Go again</small></span></button>`
-      : `<button class="cm-tag" id="courseGo" data-x="${rx}" data-y="${ry}" style="left:0;top:0" aria-label="You are here. Start a ${mins}-minute ${(c.comeback?'Comeback workout':rp?PICK_TEXT[rp].n:plan.bonus?plan.name:SESS[plan.type]).toLowerCase()}, workout ${c.count+1}">${icon('i-play')}<span><b>Start ${mins} min</b><small>${c.comeback?'Comeback workout':rp?PICK_TEXT[rp].n:plan.bonus?plan.name:SESS[plan.type]}</small></span></button>`+passPill;
+      : `<button class="cm-tag" id="courseGo" data-x="${rx}" data-y="${ry}" style="left:0;top:0" aria-label="You are here. Start a ${mins}-minute ${tagName.toLowerCase()}, workout ${c.count+1}">${icon('i-play')}<span><b>Start ${mins} min</b><small>${tagName}</small></span></button>`+passPill;
   } else {
     CPOS.forEach(([x,y])=>map+=`<span class="cm dim" style="${cpx(x,y)}"></span>`);
     ry=405;
@@ -2757,7 +2812,7 @@ function showScreen(){
     $('#introBody').querySelectorAll('[data-age]').forEach(b=>b.onclick=()=>{buzz(8);age=b.dataset.age;$('#introBody').querySelectorAll('[data-age]').forEach(y=>y.setAttribute('aria-pressed',y===b));});
     wireGoalSeg($('#introBody'),g=>{goal=g;});
     $('#scNext').onclick=()=>{
-      if(planSetupDue()||!planState().setupDone) saveGoal(goal); else setGoal(goal);   // the plan setup follows and asks again, so no extra sheet now
+      saveGoal(goal);   // the weekly goal (the plan setup that follows asks it again and can change it)
       store.set(WNOTE,true);
       const mode=screenMode(a), cleared=!!(prev&&prev.cleared&&prev.mode===mode);
       store.set(KEY.screen,{mode,answers:a,cleared,date:Date.now()});
@@ -2823,12 +2878,13 @@ function chairTest(root,onDone,onRun){
       root.innerHTML=`<div class="ct"><h3>Time!</h3><p>How many stands? Change the number if it is not right.</p>
         <input class="ct-in" id="ctIn" type="number" inputmode="numeric" min="0" max="99" value="${n}" aria-label="Number of stands">
         <button class="btn primary" id="ctSave">Save</button><button class="btn" id="ctSkip2">Skip</button></div>`;
-      root.querySelector('#ctSave').onclick=()=>{ const v=Math.round(+root.querySelector('#ctIn').value); finish(v>=0&&v<=99?v:null); };
+      root.querySelector('#ctSave').onclick=()=>{ const raw=root.querySelector('#ctIn').value.trim(), v=Math.round(+raw); finish(raw!==''&&v>=0&&v<=99?v:null); };   // an empty box is a skip, not a 0
       root.querySelector('#ctSkip2').onclick=()=>finish(null);
     };
     chairTimer=setInterval(tick,250);
   };
 }
+$('#sheet').addEventListener('close',()=>clearInterval(chairTimer));   // the sheet closed mid-test: no beep or buzz afterwards
 function saveBaseline(n){ const pp=planPrivate(); pp.baseline=pp.baseline.concat([{at:Date.now(),n}]).slice(-20); savePlanPrivate(pp); }
 
 function openSetup(o={}){
@@ -2851,7 +2907,8 @@ function openSetup(o={}){
     if(touched.joints){ q.joints=a.joints.slice(); if(q.joints.length) settings.jf=true; }
     if(touched.history){ q.history=a.history; if(first&&!screenBlocked()){
       const want=a.history==='regular'?'beginner':'first', cur=lvlKey(settings.level);
-      if(!histAll().length || (LVORD[want]||0)>(LVORD[cur]||0)) settings.level=want; } }   // new users start where they answered; testers only move up
+      const existing=histAll().length||courseState().count>0||restoredDays().length;   // anyone with workouts, course steps or restored days already has a level
+      if(!existing || (LVORD[want]||0)>(LVORD[cur]||0)) settings.level=want; } }   // new users start where they answered; everyone else only moves up
     savePlanPrivate(q); saveSettings();
     closeSheet(); renderHome(); if(tab==='profile') renderProfile();
     if(o.auto) setTimeout(()=>{ if(!maybeBasicsOffer()) maybeWelcome(); },350);
@@ -2874,7 +2931,7 @@ function openSetup(o={}){
       wireGoalSeg(b,g=>{ a.days=g; touched.days=true; b.querySelectorAll('[data-goal]').forEach(y=>y.setAttribute('aria-pressed',+y.dataset.goal===g)); note(); });
       b.querySelectorAll('[data-m]').forEach(x=>x.onclick=()=>{ buzz(8); a.mins=+x.dataset.m; touched.mins=true; b.querySelectorAll('[data-m]').forEach(y=>y.setAttribute('aria-pressed',y===x)); });
       wire(b,()=>{ touched.days=touched.days||a.days!==weeklyGoal(); touched.mins=true; }); });
-    else if(i===2) openSheet(`${dots()}<h2>Anything to go easy on?</h2><p class="muted-line">Tick any. We keep those parts gentler.</p>
+    else if(i===2) openSheet(`${dots()}<h2>Anything to go easy on?</h2><p class="muted-line">Tick any that apply.</p>
       <div class="pick-list">${PLAN_JOINTS.map(j=>`<button class="chk-row" data-j="${j.id}" aria-pressed="${!!(a.joints&&a.joints.includes(j.id))}"><span class="chk-box">${icon('i-check')}</span><span>${esc(j.l)}</span></button>`).join('')}
       <button class="chk-row" data-j="none" aria-pressed="${!!(a.joints&&!a.joints.length)}"><span class="chk-box">${icon('i-check')}</span><span>None</span></button></div>
       <p class="muted-line" id="suJf" hidden>We'll turn on Joint-friendly for you.</p>${nav('Next',a.joints!==undefined)}`,b=>{
@@ -3373,6 +3430,9 @@ const BK = {
       if(k==='wod.recaps'){ if(!v||typeof v!=='object'||!Array.isArray(v.list)) continue; v={...v,checkins:(store.get('wod.recaps',{}).checkins)||{}}; }
       localStorage.setItem(k,JSON.stringify(v));
     }
+    // answers kept only on this phone win over the restored settings; with none here, the plan questions are asked again
+    if(planPrivate().joints.length){ const st=store.get(KEY.settings,{}); st.jf=true; localStorage.setItem(KEY.settings,JSON.stringify(st)); }
+    if(localStorage.getItem(PPKEY)===null){ const pl=planState(); localStorage.setItem(PKEY,JSON.stringify({v:1,goal:pl.goal,setupDone:false,setupAt:pl.setupAt})); }
     localStorage.setItem(BK_ON,'true'); localStorage.setItem(BK_DECL,'-1');
     this.reload('Welcome back! Your progress is restored.');
   },
