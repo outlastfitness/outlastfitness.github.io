@@ -639,6 +639,7 @@ dialog.intro[open]{animation:fade .3s}
 @keyframes cmPop{0%{transform:translate(-50%,-50%) scale(0)}70%{transform:translate(-50%,-50%) scale(1.4)}100%{transform:translate(-50%,-50%) scale(1)}}
 .cm-tag.rest{background:#fff;color:#24282C;border-bottom-color:#C9CDD1}.cm-tag.rest .ico{fill:none;stroke:var(--green)}.cm-tag.rest small{color:var(--red-ink);text-decoration:underline}
 .c-pickline{margin:8px 2px 0;font-size:var(--t-xs);color:var(--ink);line-height:1.35}
+.why-row{display:flex;align-items:center;justify-content:space-between;gap:var(--s3);margin:var(--s3) 2px 0}.why{margin:0;font-size:var(--t-sm);line-height:1.35;color:var(--ink)}.why-row .link{flex:none;min-height:44px;padding:0 4px}
 .cm-road{position:absolute;transform:translate(-50%,-50%);height:32px;display:flex;align-items:center;gap:5px;padding:0 10px;border:2px solid #1F4E99;border-radius:999px;background:#fff;color:#1F4E99;font:700 14px var(--body);box-shadow:0 1px 4px rgba(23,25,27,.35);cursor:pointer}
 .cm-road .ico{width:15px;height:15px}
 .cm-road.off{border:2px dashed #fff;background:rgba(36,40,44,.6);color:#fff;font-weight:600;box-shadow:none}
@@ -1664,6 +1665,8 @@ function generate(base,reasons=[]){
   } else {
     const mm=sp.m-pm;
     let pool=MOVES.filter(m=>(m.equip==='none'||s.equip.includes(m.equip))&&(!s.jf||m.jf)&&(!m.spring||springOK(s))&&ok(m)&&notPrep(m));
+    // back ticked in the plan setup: the only rotation allowed is the small standing turn
+    if(planPrivate().joints.includes('back')) pool=pool.filter(m=>m.pattern!=='rotate'||m.id==='hip-led-trunk-turn');
     const k = mm<=5?2:mm<=12?3:4;
     if(R.has('bored')){const recent=recentMoveNames();const fresh=pool.filter(m=>!recent.has(m.name));if(fresh.length>=k+2)pool=fresh;}
     // the health check's light/moderate modes and 60+ skip all-out Max Rounds
@@ -1677,7 +1680,14 @@ function generate(base,reasons=[]){
       const b=pick(pool.filter(m=>m.pattern==='balance'));
       if(b){const ix=moves.findIndex(m=>['core','cardio','carry','calf'].includes(m.pattern)); if(ix>=0)moves[ix]=b; else moves.push(b);}
     }
-    main = buildMain(fmt,moves,mm,s.level,R.has('tired')?0.7:1,R.has('tired')||!!s.easy);
+    // weekly plan: this session carries the week's one rotate move (swaps a core/cardio/carry/calf slot; never two in a workout)
+    if(s.rotate && !moves.some(m=>m.pattern==='rotate')){
+      const rm=pick(pool.filter(m=>m.pattern==='rotate'));
+      if(rm){ let ix=moves.findIndex(m=>['core','cardio','carry','calf'].includes(m.pattern)&&!m.spring);
+        if(ix<0 && moves.filter(m=>m.pattern==='balance').length>=3) ix=moves.map(m=>m.pattern).lastIndexOf('balance');
+        if(ix>=0) moves[ix]=rm; else if(moves.length<=k) moves.push(rm); }   // 60+ already used that slot for balance: add the turn as one more move
+    }
+    main = buildMain(fmt,moves,mm,s.level,R.has('tired')?0.7:s.lite?0.8:1,R.has('tired')||!!s.easy);
   }
   const mMin = fmt==='gentle' ? sp.m : sp.m-pm;
   let warm = shuffle(WARMUPS.filter(ok)).slice(0,sp.w*2);
@@ -1932,6 +1942,7 @@ function renderWod(w,el){
   el.innerHTML=`<button class="back press" data-act="back">${icon('i-back')} Today</button>
     <div class="bib">${bibInner({num:s.mins,unit:'minutes',name,
       rows:[esc(levelLabel(s.level)), esc(eq.length?eq.join(', '):'No equipment'), s.jf?'Joint-friendly':'', s.light?'<b class="adj">Light mode</b>':'', ...adj.map(r=>`<b class="adj">${icon(r.icon)}${esc(r.label)}</b>`)]})}</div>
+    ${w.why&&dayKey(new Date(w.created))===dayKey()?`<div class="why-row"><p class="why" id="whyLine"><b>${esc(w.why.split(': ')[0])}:</b> ${esc(w.why.split(': ').slice(1).join(': '))}</p><button class="link" data-act="change">Change it</button></div>`:''}
     <p class="lede">${esc(w.short||FMT_SHORT[w.fmt]||'')}</p>
     <div class="tools">
       <button class="tool press ${isSaved?'on':''}" data-act="save">${icon('i-star')}<span>${isSaved?'Saved':'Save'}</span></button>
@@ -1969,7 +1980,31 @@ function renderWod(w,el){
     else{sv.unshift(w);toast('Saved');buzz(15);}
     store.set(KEY.saved,sv); const on=sv.some(x=>x.id===w.id); b.classList.toggle('on',on); b.querySelector('span').textContent=on?'Saved':'Save';};
   el.querySelector('[data-act=copy]').onclick=()=>copyWod(w);
-  el.querySelector('[data-act=again]').onclick=()=>{buzz(10);current=generate(w.settings,w.reasons||[]);showWod(current);};
+  el.querySelector('[data-act=again]').onclick=()=>{buzz(10);current=generate(w.settings,w.reasons||[]);
+    // a workout from the plan stays the same kind of session (and keeps its title prefix and why-line)
+    if(w.session&&!w.sprint){ current.session=w.session; current.why=w.why; current.pre=w.pre||''; if(w.road) current.road=w.road; if(current.pre&&current.fmt!=='gentle') current.title=current.pre+current.title; }
+    showWod(current);};
+  const ch=el.querySelector('[data-act=change]'); if(ch) ch.onclick=()=>openChangeIt(w);
+}
+/* "Change it": the escape hatch from the plan. Surprise me is Today's normal free-choice workout (your bib settings); the chips are Today's reason chips. */
+function openChangeIt(w){
+  openSheet(`<h2>Change today's workout</h2><p class="lede">Any workout you finish still counts on your course.</p>
+    <button class="btn primary" id="chSurp">${icon('i-shuffle')}Surprise me</button>
+    <div class="opt-group"><h3>Or tell us how today is</h3><div class="chips" id="chChips"></div>
+      <button class="btn" id="chUpd" style="margin-top:var(--s2)">Update my workout</button></div>
+    <button class="btn" id="chBib" style="margin-top:var(--s2)">Open today's bib</button>
+    <button class="btn" data-close style="margin-top:var(--s2)">Keep it</button>`,b=>{
+      const chips=()=>{ const rs=todayReasons(), el=b.querySelector('#chChips'); el.innerHTML='';
+        REASONS.forEach(r=>{ const x=document.createElement('button'); x.className='chip press'; x.setAttribute('aria-pressed',rs.includes(r.id));
+          x.innerHTML=`${icon(rs.includes(r.id)?'i-check':r.icon)}${r.label}`;
+          x.onclick=()=>{ buzz(8); const cur=todayReasons(); setReasons(cur.includes(r.id)?cur.filter(z=>z!==r.id):[...cur,r.id]); chips(); renderReasons(); renderSummary(); };
+          el.appendChild(x); }); };
+      chips();
+      b.querySelector('#chSurp').onclick=()=>{ buzz(10); closeSheet(); current=generate(settings,todayReasons()); showWod(current); };
+      b.querySelector('#chUpd').onclick=()=>{ closeSheet(); startCourse(); };
+      b.querySelector('#chBib').onclick=()=>{ closeSheet(); backHome(); openCustomize(); };
+      b.querySelector('[data-close]').onclick=closeSheet;
+    });
 }
 function wodText(w){
   const st=w.str, line=i=>`• ${nameText(i)} — ${i.dose}`;
@@ -2161,13 +2196,16 @@ function renderProfile(){
 function acctChanged(){ if(tab==='rank')renderRank(); if(tab==='profile')renderProfile(); }
 
 /* ================= COURSE (progress map) =================
-   Every finished workout moves the runner one marker. Units: First steps 8, Beginner 10, Regular 12 (spec 2026-12-11).
+   Every finished workout moves the runner one marker. Units are named by theme, never by level (v26, spec 8.1): Learn the moves 8, Build the habit 10, Go further 12.
    Kept in its own key so deleting History never moves you back. Stays on this phone. */
 const CKEY='wod.course';
 const UNITS=[
-  {id:'first',name:'First steps',len:8,medal:'beginner',mlabel:'Beginner badge',lv:'beginner'},
-  {id:'beginner',name:'Beginner',len:10,medal:'regular',mlabel:'Regular badge',lv:'regular'},
-  {id:'regular',name:'Regular',len:12,medal:'regular',mlabel:'Regular finisher medal',lv:null}];
+  {id:'first',name:'Learn the moves',len:8,medal:'beginner',mlabel:'Unit 1 medal',lv:'beginner'},
+  {id:'beginner',name:'Build the habit',len:10,medal:'regular',mlabel:'Unit 2 medal',lv:'regular'},
+  {id:'regular',name:'Go further',len:12,medal:'regular',mlabel:'Unit 3 medal',lv:null}];
+/* medals saved before v26 carry the old label text: show the new one (looked up by unit id, or by the old text on saved recaps) */
+const OLD_MEDAL_LABEL={'Beginner badge':'Unit 1 medal','Regular badge':'Unit 2 medal','Regular finisher medal':'Unit 3 medal'};
+const medalLabel = m => { const u=UNITS.find(x=>x.id===(m&&m.unit)); return u?u.mlabel:OLD_MEDAL_LABEL[m&&m.label]||(m&&m.label)||'Medal'; };
 const U_END=UNITS.reduce((a,u)=>a+u.len,0), BLOCK_LEN=12;
 /* Blocks after Regular (spec section 4): user picks; the least recently done one is Suggested; Ahon opens after the other four once. */
 const BLOCKS=[
@@ -2199,9 +2237,13 @@ function coursePos(n){
 }
 const blockOf = id => BLOCKS.find(b=>b.id===id);
 const ahonOpen = c => ['lakas','tibay','liksi','tatag'].every(id=>(c.blocks[id]||0)>=1);
+const GOAL_BLOCK={stronger:'lakas',stamina:'tibay',easier:'tatag'};
 function suggestedBlock(c){
   const ids=BLOCKS.filter(b=>b.id!=='ahon'||ahonOpen(c)).map(b=>b.id);
-  return ids.reduce((best,id)=>(c.last[id]||0)<(c.last[best]||0)?id:best,ids[0]);
+  const least=ids.reduce((best,id)=>(c.last[id]||0)<(c.last[best]||0)?id:best,ids[0]);
+  // the goal's block first (v26, spec 8.1), unless it is one of the last two blocks finished
+  const g=GOAL_BLOCK[planState().goal], recent=c.medals.filter(m=>BLOCKS.some(b=>b.id===m.id)).slice(-2).map(m=>m.id);
+  return g&&ids.includes(g)&&!recent.includes(g)?g:least;
 }
 function courseAdd(w){
   const c=courseState(), b=coursePos(c.count); c.count++;
@@ -2234,7 +2276,7 @@ function sprintInfo(c){
   const cap=(s.level==='regular'&&s.age!=='60'&&!s.jf&&!s.light)?4:3;
   const stage=Math.min(cap,Math.floor(c.sprint.n/4)+1);
   const fd=firstDone(), days=fd?Math.floor((Date.now()-fd)/DAY):0;
-  if(c.count<UNITS[0].len||days<21) return {state:'locked',why:'Sprint road opens after First steps and 3 weeks of workouts.'};
+  if(c.count<UNITS[0].len||days<21) return {state:'locked',why:'Sprint road opens after Unit 1 and 3 weeks of workouts.'};
   if(c.comeback) return {state:'rest',stage,why:'Finish your comeback route first, then sprint.'};
   if(screenBlocked()) return {state:'doctor',why:'Your health check says to see a doctor before all-out efforts. Tap "My doctor said OK" in the bib settings once cleared.'};
   const since=c.sprint.last?Math.floor((Date.now()-c.sprint.last)/DAY):99;
@@ -2247,7 +2289,7 @@ function roadList(c){
   const s=effective(settings,todayReasons());
   const roads=[];
   const balOpen=s.age==='40'||s.age==='60'||c.count>=UNITS[0].len;
-  roads.push({id:'balance',name:'Balance',icon:'i-balance',xy:[52,345],state:balOpen?'open':'locked',why:balOpen?'Balance road. Tap to start.':'Balance road opens after First steps.'});
+  roads.push({id:'balance',name:'Balance',icon:'i-balance',xy:[52,345],state:balOpen?'open':'locked',why:balOpen?'Balance road. Tap to start.':'Balance road opens after Unit 1.'});
   const sp=sprintInfo(c); roads.push({id:'sprint',name:'Sprint',icon:'i-bolt',xy:[150,225],...sp});
   const tOpen=c.count>=13; roads.push({id:'tendon',name:'Tendon',icon:'i-shield',xy:[290,470],state:tOpen?'open':'locked',why:tOpen?'Tendon prep road. Tap to start.':'Tendon prep road opens at workout 14.'});
   if(s.age!=='60'){
@@ -2257,19 +2299,10 @@ function roadList(c){
   }
   return roads;
 }
-/* Today's pick (v25.1): once in a while the Start button offers a weekly extra (Balance, Sprint or Tendon prep).
-   One tap on "Regular workout instead" goes back to a normal workout. Never twice in a row, never on a comeback route,
-   never in the first 3 workouts, and only for roads that are open for this person today. */
-const PICK_TEXT={balance:{n:'Balance workout',why:'a weekly extra to keep you steady on your feet'},
+/* Names for the three weekly extras that the plan folds in (v26; they used to be "Today's pick") */
+const PICK_TEXT={balance:{n:'Balance workout',why:'to keep you steady on your feet'},
   sprint:{n:'Sprint workout',why:'short, hard efforts with long rests, once a week'},
-  tendon:{n:'Tendon workout',why:'strong holds that build tendon strength'}};
-function roadPick(c){
-  if(c.comeback||c.prevRoad||c.count<3||c.pass===dayKey()) return null;
-  const open=new Set(roadList(c).filter(r=>r.state==='open').map(r=>r.id)), now=Date.now();
-  const lastOf=id=>id==='sprint'?(c.sprint.last||0):(c.last[id]||0);
-  const due=['balance','sprint','tendon'].filter(id=>open.has(id)&&now-lastOf(id)>=7*DAY);
-  return due.length?due.reduce((b,id)=>lastOf(id)<lastOf(b)?id:b,due[0]):null;
-}
+  tendon:{n:'Tendon workout',why:'strong holds first, once a week'}};
 /* Sprint road workout: short all-out efforts with long easy recoveries (spec section 9) */
 const SPRINT_STAGES={1:[4,20],2:[5,20],3:[6,30],4:[6,30]};
 const RUN_SPRINT={id:'running-sprint',name:'Running Sprint',gym:'Sprint',pattern:'cardio',easier:'Fast uphill walk instead',
@@ -2305,26 +2338,118 @@ function courseBase(c,road){
   else if(road==='tendon'){ s.tendon=true; s.mins=Math.max(15,s.mins); }
   else if(road==='springy'){ s.focus='mixed'; s.tilt='springy'; }
   else if(c.comeback){ s.mins=Math.min(s.mins,15); s.level=({regular:'beginner',beginner:'first'})[lvlKey(s.level)]||'first'; s.jf=true; s.focus='mixed'; }
-  else if(c.block){
-    const id=c.block.id;
-    if(id==='lakas') s.focus='strength';
-    else if(id==='tibay'){ s.focus='mixed'; s.format='rounds'; }
-    else if(id==='liksi'){ s.focus='mixed'; s.format='intervals'; s.tilt='springy'; }
-    else if(id==='tatag'){ s.focus='mixed'; s.tendon=true; s.tilt='tatag'; }
-    else if(id==='ahon'){ s.focus='mixed'; s.format='amrap'; }
-  }
+  else if(c.block) Object.assign(s,BLOCK_SET[c.block.id]);
   return s;
 }
-const ROAD_TITLE={balance:'Balance workout',tendon:'Tendon workout',springy:'Springy workout'};
-function startCourse(road){
-  const c=courseState(); buzz(10);
-  if(road==='sprint'){ current=sprintWorkout(sprintInfo(c).stage); }
-  else {
-    current=generate(courseBase(c,road),todayReasons());
-    if(road) { current.road=road; current.title=`${ROAD_TITLE[road]}: ${current.title}`; }
-    else if(c.comeback) current.title=`Comeback: ${current.title}`;
-    else if(c.block) current.title=`${blockOf(c.block.id).name} ${c.block.num}: ${current.title}`;
+const BLOCK_SET={lakas:{focus:'strength'},tibay:{focus:'mixed',format:'rounds'},liksi:{focus:'mixed',format:'intervals',tilt:'springy'},
+  tatag:{focus:'mixed',tendon:true,tilt:'tatag'},ahon:{focus:'mixed',format:'amrap'}};
+/* ===== WEEKLY PLAN (v26, spec section 4) =====
+   Session types: S strength, T stamina, M mixed, B balance, E easy. The week (Monday to Sunday, like the streak) has a list of
+   sessions from the goal and the days a week. Nothing is stored for it: what is done this week is worked out from History,
+   so deleting or restoring History never leaves a counter out of step. Each workout carries a `session` letter. */
+const SESS={S:'Strength day',T:'Stamina day',M:'Mixed day',B:'Balance day',E:'Easy day'};
+const PLAN_TPL={everything:{2:'SM',3:'STS',4:'STSM',5:'STSMB'},stronger:{2:'SS',3:'SMS',4:'SMSM',5:'SMSTS'},
+  easier:{2:'SB',3:'SBS',4:'SBSM',5:'SBSMB'},stamina:{2:'ST',3:'STS',4:'STST',5:'STSTM'}};
+const planTemplate=()=>PLAN_TPL[planState().goal][Math.min(5,Math.max(2,weeklyGoal()|0))].split('');
+/* the letter for a finished workout: the one saved on it, else worked out from how it was made (free choice) */
+function sessionOf(w){
+  if(!w) return 'M';
+  if(SESS[w.session]) return w.session;
+  if(w.fmt==='strength') return 'S';
+  if(w.fmt==='gentle') return 'E';
+  if(w.road==='balance'||(w.settings&&w.settings.tilt==='balance')) return 'B';
+  if(w.fmt==='rounds') return 'T';
+  return 'M';
+}
+const hasRotate = w => !!(w&&(w.items||[]).some(i=>i.pattern==='rotate'));
+/* this week's slots, ticked from History (rebalancing, spec 4.4): a workout ticks the first open slot of its own type, else the next open
+   one. One change from "next open": a workout that is not Strength skips open S slots when another slot is open, so a cardio day or a
+   sore day never uses up a lifting day (keeps 2+ Strength a week). */
+function planWeek(){
+  const wk=weekKey(), tpl=planTemplate(), slots=tpl.map(t=>({t,done:false})), ents=histAll().filter(e=>weekKey(new Date(e.done))===wk).sort((a,b)=>a.done-b.done);
+  let extra=0;
+  for(const e of ents){ const t=sessionOf(e.wod), open=slots.filter(x=>!x.done);
+    const s=open.find(x=>x.t===t)||(t==='S'?open[0]:(open.find(x=>x.t!=='S')||open[0]));
+    if(s) s.done=true; else extra++; }
+  return {tpl,slots,ents,n:ents.length,extra};
+}
+const ordinal = n => ['1st','2nd','3rd','4th','5th','6th'][n-1]||n+'th';
+/* Today's session. opts.noExtras: the plain planned session (after "Regular workout instead", or when going again today). */
+function planToday(c,opts={}){
+  const R=new Set(todayReasons()), W=planWeek(), open=W.slots.filter(x=>!x.done), sore=R.has('sore');
+  const nS=W.ents.filter(e=>sessionOf(e.wod)==='S').length;
+  const out={type:'M',extra:null,bonus:false,swapped:false,sore,rot:false,comeback:!!c.comeback,nth:nS+1};
+  if(c.comeback){ out.name='Comeback workout'; out.reason='a lighter one to ease back in'; out.why=`${out.name}: ${out.reason}`; return out; }
+  let type;
+  if(!open.length){ out.bonus=true; type=W.n>=5?'E':'M'; }
+  else { type=open[0].t;
+    if(type==='S'&&liftedYesterday()){ const alt=open.find(x=>x.t!=='S'); if(alt){ type=alt.t; out.swapped=true; } } }
+  const tplS=W.tpl.filter(x=>x==='S').length;
+  // Lakas block: a Mixed session becomes Strength only when the plan has fewer than 2 Strength a week (2-day plans), so strength never goes above the plan
+  if(c.block&&c.block.id==='lakas'&&type==='M'&&!out.bonus&&tplS<2) type='S';
+  if(sore) type='E';
+  const mins=effective(settings,[...R]).mins;
+  if(!out.bonus&&!sore&&!opts.noExtras&&!c.prevRoad&&c.count>=3&&c.pass!==dayKey()){
+    const openRoads=new Set(roadList(c).filter(r=>r.state==='open').map(r=>r.id)), cand=[];
+    const inWeek=id=>W.ents.some(e=>e.wod&&(id==='sprint'?e.wod.sprint:e.wod.road===id));
+    // tendon prep goes on the week's last Strength session, so the Stamina day after the first one stays free for the sprint
+    if(type==='S'&&!open.some((x,i)=>i>0&&x.t==='S')&&openRoads.has('tendon')&&settings.tendon!==false&&mins>=20&&!inWeek('tendon')) cand.push('tendon');
+    if(type==='M'&&!W.tpl.includes('B')&&openRoads.has('balance')&&!inWeek('balance')&&!W.ents.some(e=>sessionOf(e.wod)==='B')) cand.push('balance');
+    if(type===(W.tpl.includes('T')?'T':'M')&&openRoads.has('sprint')&&!inWeek('sprint')) cand.push('sprint');
+    const lastOf=id=>id==='sprint'?(c.sprint.last||0):(c.last[id]||0);
+    if(cand.length) out.extra=cand.reduce((b,id)=>lastOf(id)<lastOf(b)?id:b,cand[0]);
   }
+  out.type=type;
+  out.rot=(type==='M'||type==='B')&&!sore&&mins>=15&&!W.ents.some(e=>hasRotate(e.wod));
+  const lifted=liftedYesterday();
+  if(out.bonus){ out.name=type==='E'?'Easy bonus':'Bonus workout'; out.reason="this week's plan is done"; }
+  else if(sore){ out.name=SESS.E; out.reason='gentle moves for a sore body'; }
+  else if(out.extra==='sprint'){ out.name='Sprint day'; out.reason=PICK_TEXT.sprint.why; }
+  else if(out.extra==='balance'){ out.name=SESS.B; out.reason=PICK_TEXT.balance.why; }
+  else {
+    out.name=SESS[type];
+    out.reason = out.swapped ? "a lighter one after yesterday's strength"
+      : type==='S' ? (lifted?"a lighter one after yesterday's lifts":`your ${ordinal(nS+1)} this week`)+(out.extra==='tendon'?', with strong holds first':'')
+      : type==='T' ? 'a steady one today' : type==='B' ? 'to keep you steady on your feet'
+      : type==='E' ? (lifted?"after yesterday's strength":'a lighter one today') : 'a bit of everything';
+  }
+  out.why=`${out.name}: ${out.reason}`;
+  return out;
+}
+/* Settings the generator gets for each session type (one place). Comeback overrides the plan. Blocks: M and T take the block's tilt/format
+   (Ahon's Max Rounds only on M, never on T); S, B and E stay as they are in every block. */
+function planBase(c,plan){
+  if(c.comeback) return courseBase(c);
+  const t=plan.type, s={...settings,equip:[...settings.equip]}, B=c.block?BLOCK_SET[c.block.id]:null;
+  delete s.tilt; delete s.easy; delete s.lite; s.focus='mixed'; s.format='any'; s.tendon=false;
+  if(plan.rot) s.rotate=true;
+  const blockTilt=()=>{ if(!B) return; if(B.tilt) s.tilt=B.tilt; if(B.tendon&&settings.tendon!==false) s.tendon=true; };
+  if(t==='S'){ s.focus='strength'; s.tendon=plan.extra==='tendon'; }
+  else if(t==='T'){ s.format=pick(['rounds','intervals']); blockTilt(); if(B&&B.format&&B.format!=='amrap') s.format=B.format; }
+  else if(t==='B'||plan.extra==='balance'){ s.format='intervals'; s.tilt='balance'; }
+  else if(t==='E'){ s.easy=true; s.lite=true; s.jf=true; s.format=pick(['rounds','emom']); }
+  else { blockTilt(); if(B&&B.format) s.format=B.format; }   // M and bonus
+  return s;
+}
+function startCourse(plan){
+  const c=courseState(); buzz(10); plan=plan||planToday(c);
+  let pre='';
+  if(plan.extra==='sprint'){ current=sprintWorkout(sprintInfo(c).stage); }
+  else {
+    current=generate(planBase(c,plan),todayReasons());
+    const gentle=current.fmt==='gentle';
+    if(plan.comeback) pre='Comeback: ';
+    else if(c.block) pre=`${blockOf(c.block.id).name} ${c.block.num}: `;
+    else if(plan.extra==='tendon') pre=current.p?'Tendon workout: ':'';
+    else if(plan.extra==='balance') pre='Balance day: ';
+    else if(plan.type==='S'||gentle) pre='';
+    else pre=plan.bonus?'Bonus: ':`${SESS[plan.type]}: `;
+    if(pre) current.title=pre+current.title;
+    if(plan.extra==='balance') current.road='balance';
+    if(plan.extra==='tendon'&&current.p) current.road='tendon';
+  }
+  current.session=current.fmt==='gentle'?'E':(plan.extra==='balance'?'M':plan.type);   // what it ticks off this week (the balance extra is a Mixed session turned Balance)
+  current.why=plan.why; current.pre=pre;
   showWod(current);
 }
 function openBlockPicker(){
@@ -2389,7 +2514,7 @@ function recapInfo(rec){
       sub:vsFirst?'Since your first workout':`Since your ${prev.m}-workout recap`,check:'m'+rec.m,next:nextMilestone(rec.m)};
   }
   if(rec.kind==='year') return {title:'One year of Outlast!',img:'images/progress/recap-100.jpg',from:0,vsFirst:true,sub:'Since your first workout',check:'year',next:nextMilestone(rec.n)};
-  return {title:`${rec.label}!`,medal:`images/progress/medal-${rec.medal}.png`,from:rec.from,vsFirst:false,sub:'This part of your course',check:null,next:nextMilestone(rec.n)};
+  return {title:`${medalLabel(rec)}!`,medal:`images/progress/medal-${rec.medal}.png`,from:rec.from,vsFirst:false,sub:'This part of your course',check:null,next:nextMilestone(rec.n)};
 }
 const CHECKQ=[{id:'stairs',q:'Climbing a flight of stairs'},{id:'floor',q:'Getting up from the floor'},{id:'carry',q:'Carrying groceries or a bag of rice'}];
 const CHECKA=[{id:'harder',l:'Harder'},{id:'same',l:'Same'},{id:'easier',l:'Easier'}];
@@ -2398,7 +2523,7 @@ function openRecap(rec){
   const fl=e=>e&&e.wod&&e.wod.settings?`${e.wod.settings.mins} min, ${esc(levelLabel(e.wod.settings.level))}`:'';
   const then = R.vsFirst&&d.first&&d.last&&d.first!==d.last ? `<div class="rc-then"><div><small>First workout</small><b>${fl(d.first)}</b></div>${icon('i-chev')}<div><small>Latest</small><b>${fl(d.last)}</b></div></div>` : '';
   const lifts = d.lifts.length ? `<h3>Lifts</h3><ul class="rc-list">${d.lifts.map(l=>`<li><b>${esc(mname(l.id))}</b> ${wText(l.a)} → ${wText(l.b)}</li>`).join('')}</ul>` : '';
-  const medals = d.medals.length ? `<div class="c-shelf rc-medals"><b>Finished</b>${d.medals.map(m=>`<img src="images/progress/medal-${m.id}.png" alt="${esc(m.label||'Medal')}">`).join('')}</div>` : '';
+  const medals = d.medals.length ? `<div class="c-shelf rc-medals"><b>Finished</b>${d.medals.map(m=>`<img src="images/progress/medal-${m.id}.png" alt="${esc(medalLabel(m))}">`).join('')}</div>` : '';
   const check = R.check ? `<div class="rc-check" id="rcCheck"><h3>Feels easier?</h3><p class="muted-line">Compared with when you started. Only on this phone, never shared.</p>
     ${CHECKQ.map(q=>`<div class="rc-q"><span>${q.q}</span><div class="seg" role="group" aria-label="${q.q}">${CHECKA.map(a=>`<button data-q="${q.id}" data-a="${a.id}" aria-pressed="${!!(saved&&saved.a[q.id]===a.id)}">${a.l}</button>`).join('')}</div></div>`).join('')}
     <p class="rc-saved" id="rcSaved">${saved?'Saved.':''}</p></div>` : '';
@@ -2500,7 +2625,7 @@ function renderHomeCourse(){
   const ld=lastDone();
   if(c.count>0&&ld&&Date.now()-ld>=21*DAY&&!c.comeback&&c.comebackFor!==ld){ c.comeback={left:3}; c.comebackFor=ld; store.set(CKEY,c); }
   const doneToday=doneDays().has(dayKey()), mins=effective(courseBase(c),todayReasons()).mins;
-  const rp=doneToday?null:roadPick(c);
+  const plan=planToday(c,{noExtras:doneToday}), rp=doneToday?null:plan.extra;
   // the current leg: a unit, a block, or waiting for a block pick
   let leg=null;
   if(p.ui<UNITS.length){ const u=UNITS[p.ui], nu=UNITS[p.ui+1]; leg={len:u.len,done:p.done,start:p.start,mlabel:u.mlabel,medal:u.medal,chip:`<b>${esc(u.name)}</b>, ${p.done} of ${u.len}`,next:nu?nu.name:'Blocks'}; }
@@ -2529,22 +2654,22 @@ function renderHomeCourse(){
     const passPill=rp?`<button class="cm-pass" id="coursePass" style="left:0;top:0">Regular workout instead</button>`:'';
     map+=doneToday
       ? `<button class="cm-tag rest" id="courseGo" data-x="${rx}" data-y="${ry}" style="left:0;top:0" aria-label="Done today. Go again">${icon('i-check')}<span><b>Done today!</b><small>Go again</small></span></button>`
-      : `<button class="cm-tag" id="courseGo" data-x="${rx}" data-y="${ry}" style="left:0;top:0" aria-label="You are here. Start a ${mins}-minute ${rp?PICK_TEXT[rp].n.toLowerCase():'workout'}, workout ${c.count+1}">${icon('i-play')}<span><b>Start ${mins} min</b><small>${c.comeback?'Comeback workout':rp?PICK_TEXT[rp].n:'Workout '+(c.count+1)}</small></span></button>`+passPill;
+      : `<button class="cm-tag" id="courseGo" data-x="${rx}" data-y="${ry}" style="left:0;top:0" aria-label="You are here. Start a ${mins}-minute ${(c.comeback?'Comeback workout':rp?PICK_TEXT[rp].n:plan.bonus?plan.name:SESS[plan.type]).toLowerCase()}, workout ${c.count+1}">${icon('i-play')}<span><b>Start ${mins} min</b><small>${c.comeback?'Comeback workout':rp?PICK_TEXT[rp].n:plan.bonus?plan.name:SESS[plan.type]}</small></span></button>`+passPill;
   } else {
     CPOS.forEach(([x,y])=>map+=`<span class="cm dim" style="${cpx(x,y)}"></span>`);
     ry=405;
     map+=`<button class="cm-tag cm-pick" id="coursePick" style="${cpx(195,405)}">${icon('i-play')}<span><b>Pick your next block</b><small>Then start workout ${c.count+1}</small></span></button>`;
   }
   const chip=leg?leg.chip:'<b>All three units done</b>. Pick a block to keep going';
-  const shelf=c.medals.length?`<div class="c-shelf" aria-label="Finished: ${c.medals.length} medals"><b>Finished</b>${c.medals.slice().reverse().map(m=>`<img src="images/progress/medal-${m.id}.png" alt="">`).join('')}</div>`:'';
+  const shelf=c.medals.length?`<div class="c-shelf" aria-label="Finished: ${c.medals.length} medals"><b>Finished</b>${c.medals.slice().reverse().map(m=>`<img src="images/progress/medal-${m.id}.png" alt="${esc(medalLabel(m))}" title="${esc(medalLabel(m))}">`).join('')}</div>`:'';
   el.innerHTML=`<div class="cview${courseFull?' full':''}"><div class="cmap" role="img" aria-label="Your course map">${map}</div></div>
-    ${rp?`<div class="c-pickline">Today's pick: <b>${PICK_TEXT[rp].n}</b>, ${PICK_TEXT[rp].why}.</div>`:''}
+    ${leg&&!doneToday?`<div class="c-pickline" id="whyToday"><b>${esc(plan.name)}:</b> ${esc(plan.reason)}</div>`:''}
     <div class="c-bar"><span>${chip}</span><span><button class="link" id="courseFull">${courseFull?'Show less':'See whole course'}</button> <button class="link" id="courseRunner">Change runner</button>${recapStore().list.length?' <button class="link" id="courseRecaps">Recaps</button>':''}</span></div>${shelf}`;
   const view=el.querySelector('.cview'), mapEl=el.querySelector('.cmap');
   el.querySelectorAll('.cm-aid').forEach(placeAid);
   const go=$('#courseGo'); if(go) placeTag(go,rp?38:0);
   if(!courseFull){ const H=mapEl.clientHeight, V=view.clientHeight, y=ry/693*H; mapEl.style.transform=`translateY(${-Math.max(0,Math.min(H-V,y-V*0.42))}px)`; }
-  const g=$('#courseGo'); if(g) g.onclick=()=>startCourse(rp);
+  const g=$('#courseGo'); if(g) g.onclick=()=>startCourse(plan);
   const ps=$('#coursePass'); if(ps) ps.onclick=()=>{buzz(8);const c2=courseState();c2.pass=dayKey();store.set(CKEY,c2);renderHomeCourse();};
   const pk=$('#coursePick'); if(pk) pk.onclick=()=>{buzz(8);openBlockPicker();};
   if(hop){ const [rx2,ry2]=CPOS[leg.done]; if(g) g.style.opacity='0'; const pp0=$('#coursePass'); if(pp0) pp0.style.opacity='0';
@@ -2677,22 +2802,23 @@ const planSetupDue = () => store.get(KEY.intro,false) && !!screenState() && !pla
 
 /* 30-second chair test: a personal baseline only. No norms, no ratings. Draws into root; onDone(n) gets a number, or null when skipped. */
 let CHAIR_SECS=30, chairTimer=null;
-function chairTest(root,onDone){
+function chairTest(root,onDone,onRun){
   clearInterval(chairTimer);
   if(screenBlocked()){ root.innerHTML=''; return; }
-  const finish=n=>{ clearInterval(chairTimer); onDone(n); };
+  const run=on=>{ if(onRun) onRun(on); };
+  const finish=n=>{ clearInterval(chairTimer); run(false); onDone(n); };
   root.innerHTML=`<div class="ct"><h3>30-second chair test</h3>
     <p>Put a chair against a wall and sit on it, arms crossed over your chest. When you tap Start, stand up and sit down as many times as you can.</p>
     <p class="ct-warn"><b>Stop if you feel dizzy or any sharp pain.</b></p>
     <button class="btn primary" id="ctGo">Start</button><button class="btn" id="ctSkip">Skip</button></div>`;
   root.querySelector('#ctSkip').onclick=()=>finish(null);
   root.querySelector('#ctGo').onclick=()=>{
-    let n=0, end=Date.now()+CHAIR_SECS*1000;
+    let n=0, end=Date.now()+CHAIR_SECS*1000; run(true);
     root.innerHTML=`<div class="ct"><div class="ct-time" id="ctTime" aria-live="off">${CHAIR_SECS}</div><button class="ct-tap" id="ctTap" aria-label="Add one stand">+1</button><p class="ct-n"><b id="ctN">0</b> stands</p>
       <p class="ct-warn">Stop if you feel dizzy or any sharp pain.</p></div>`;
     root.querySelector('#ctTap').onclick=()=>{ n++; buzz(8); root.querySelector('#ctN').textContent=n; };
     const tick=()=>{ const left=Math.max(0,Math.ceil((end-Date.now())/1000)); const t=root.querySelector('#ctTime'); if(t)t.textContent=left;
-      if(left<=0){ clearInterval(chairTimer); beep(660,.4); buzz([200,100,200]); done(); } };
+      if(left<=0){ clearInterval(chairTimer); beep(660,.4); buzz([200,100,200]); run(false); done(); } };
     const done=()=>{
       root.innerHTML=`<div class="ct"><h3>Time!</h3><p>How many stands? Change the number if it is not right.</p>
         <input class="ct-in" id="ctIn" type="number" inputmode="numeric" min="0" max="99" value="${n}" aria-label="Number of stands">
@@ -2762,7 +2888,8 @@ function openSetup(o={}){
       ${nav(first?'Done':'Save',!!a.history)}`,b=>{
       b.querySelectorAll('.pick-row').forEach(x=>x.onclick=()=>{ buzz(8); a.history=x.dataset.v; touched.history=true; b.querySelectorAll('.pick-row').forEach(y=>y.setAttribute('aria-pressed',y===x)); b.querySelector('#suNext').disabled=false; });
       const cg=b.querySelector('#suChairGo');
-      if(cg) cg.onclick=()=>{ const box=b.querySelector('#suChair'); chairTest(box,n=>{ if(n!==null){ saveBaseline(n); box.innerHTML=`<p class="muted-line">Saved: ${n} stands.</p>`; } else box.innerHTML=''; }); };
+      if(cg) cg.onclick=()=>{ const box=b.querySelector('#suChair'); const foot=on=>{ ['#suNext','.setup-skips'].forEach(q=>{ const x=b.querySelector(q); if(x) x.style.display=on?'none':''; }); };
+        chairTest(box,n=>{ if(n!==null){ saveBaseline(n); box.innerHTML=`<p class="muted-line">Saved: ${n} stands.</p>`; } else box.innerHTML=''; },foot); };
       wire(b); });
   };
   go(0);
@@ -3157,7 +3284,7 @@ const BK = {
     if(data['wod.plan']&&typeof data['wod.plan']==='object'){ const {goal,setupDone,setupAt,v}=data['wod.plan']; data['wod.plan']={v,goal,setupDone,setupAt}; }   // only these fields, whatever else is stored
     const hist=store.get(KEY.hist,[]);
     let full=40, cap=500;
-    const slim=e=>{ const w=e.wod||{}, ws=w.settings||{}; return {...e,wod:{title:w.title,fmt:w.fmt,settings:{mins:ws.mins,level:ws.level},items:[],pruned:true}}; };
+    const slim=e=>{ const w=e.wod||{}, ws=w.settings||{}; return {...e,wod:{title:w.title,fmt:w.fmt,settings:{mins:ws.mins,level:ws.level},items:[],pruned:true,session:w.session,sprint:w.sprint?1:undefined,road:w.road}}; };
     const make=()=>{ data[KEY.hist]=hist.slice(0,cap).map((e,i)=>i<full?e:slim(e)); return {v:1,ver:APP_VER,at:Date.now(),data}; };
     let p=make();
     while(JSON.stringify(p).length>BK_MAX&&full>0){ full=full>10?10:0; p=make(); }
@@ -3216,7 +3343,7 @@ const BK = {
       return all;
     }catch(e){ return null; }
   },
-  /* past First steps, Beginner and Regular the block you were in is unknown: land on the last finished block, so you pick the next one */
+  /* past the three units the block you were in is unknown: land on the last finished block, so you pick the next one */
   restoreCount(n){ return n<=U_END ? n : U_END+Math.floor((n-U_END)/BLOCK_LEN)*BLOCK_LEN; },
   applySessions(rows){
     const n=this.restoreCount(rows.length);
