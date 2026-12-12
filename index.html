@@ -838,7 +838,7 @@ function M(name,gym,pattern,equip,unit,reps,easier,steps,feel,avoid,o={}){
   return {id:slug(name),name,gym,pattern,equip,unit,reps,easier,steps,feel,avoid,each:!!o.each,jf:o.jf!==false,floor:!!o.floor,spring:!!o.spring};}
 const MOVES = [
   // ---- Bodyweight
-  M("Squat to Sit","Air squat","squat","none","reps",[8,12,15],"Sit all the way down on a chair, then stand up",
+  M("Squat to Sit","Air squat","squat","none","reps",[8,12,15],"Sit all the way down on a sturdy chair set against a wall, then stand up",
     ["Stand with feet shoulder-width apart, toes slightly out.","Push your hips back and bend your knees, like sitting on a chair.","Go as low as feels OK, then push through your heels to stand."],
     "Front of thighs and buttocks","Knees caving inward or heels lifting"),
   M("Wide-Stance Squat","Sumo squat","squat","none","reps",[8,12,15],"Go only halfway down; hold a wall",
@@ -866,7 +866,7 @@ const MOVES = [
     ["Lie face down with arms stretched forward.","Gently lift your arms, chest and legs a little off the floor.","Hold and breathe slowly, eyes on the floor."],
     "Lower back and buttocks","Lifting too high or straining your neck",{floor:true}),
   M("Under-Table Pull","Inverted row (table)","pull","none","reps",[4,6,8],"Bend your knees and keep your feet closer to the table",
-    ["Lie on your back under a sturdy table, then reach up and grip the edge with both hands.","Keep your body straight and pull your chest up toward the edge.","Lower slowly until your arms are straight."],
+    ["Lie on your back under a sturdy table, then reach up and grip the edge with both hands.","Keep your body straight and pull your chest up toward the edge.","Breathe out as you pull.","Lower slowly until your arms are straight.","To get out: lower to the floor, bend your knees, slide out feet first."],
     "Upper back and arms","Using a table that can slide or tip",{floor:true}),
   M("Floor Y-T Raise","Prone Y-T raise","pull","none","reps",[6,8,10],"Lift only your arms an inch off the floor",
     ["Lie face down, forehead resting on the floor, arms stretched forward in a 'Y'.","Gently lift your arms off the floor, then lower slowly.","Alternate reps: one with arms forward ('Y'), the next with arms out to the sides ('T')."],
@@ -884,7 +884,7 @@ const MOVES = [
     ["Kneel and put your hands on the floor, a bit wider than your shoulders.","Keep a straight line from knees to head and lower your chest.","Push the floor away to come back up."],
     "Chest, shoulders and back of arms","Elbows flaring straight out to the sides",{floor:true}),
   M("Chair Dip","Bench dip","push","none","reps",[5,6,8],"Bend your knees more and go down less",
-    ["Sit on the edge of a sturdy chair, hands gripping the edge beside your hips.","Slide your hips off the chair, feet flat on the floor.","Bend your elbows to lower a little, then push back up."],
+    ["Set a sturdy chair with no wheels against a wall. Sit on its edge, hands gripping the edge beside your hips.","Slide your hips off the chair, feet flat on the floor.","Bend your elbows to lower a little, then push back up."],
     "Back of arms","Going so low your shoulders hurt",{jf:false}),
   M("Plank","Plank","core","none","sec",[15,20,30],"Do it from your knees",
     ["Rest on your forearms and toes, elbows under your shoulders.","Keep your body in a straight line from head to heels.","Tighten your stomach and buttocks, and keep breathing."],
@@ -927,19 +927,19 @@ const MOVES = [
     "Thighs and heart rate","Landing with straight legs",{jf:false}),
   // ---- Balance (WHO 2020 multicomponent activity; Cochrane 2019: balance work cuts falls ~24% in 60+)
   M("One-Leg Stand","Single-leg balance","balance","none","sec",[15,20,30],"Keep a fingertip on the wall",
-    ["Stand next to a wall or sturdy chair.","Lift one foot a little off the floor and stand tall.","Hold steady, then switch legs. Touch the wall whenever you need to."],
+    ["Stand next to a wall or kitchen counter.","Keep one hand on a wall or kitchen counter. Let go only if you feel steady.","Lift one foot a little off the floor and stand tall.","Hold steady, then switch legs. Hold on again whenever you need to."],
     "Ankles, hips and balance","Standing away from a wall or chair",{each:true}),
   M("Heel-to-Toe Walk","Tandem walk","balance","none","sec",[20,30,40],"Keep your feet a little apart and a hand on the wall",
-    ["Stand beside a wall.","Walk forward placing your heel right in front of your other foot's toes.","Look ahead, not down. Turn around and walk back."],
+    ["Stand beside a wall or long kitchen counter.","Keep one hand on a wall or kitchen counter. Let go only if you feel steady.","Walk forward placing your heel right in front of your other foot's toes.","Look ahead, not down. Turn around and walk back."],
     "Balance and ankles","Rushing the steps"),
   M("Walk Backward","Backward walk","balance","none","sec",[20,30,40],"Walk slower with a hand on the wall",
-    ["Clear the floor behind you.","Walk backward slowly, reaching back with your toes first.","Stand tall. Walk forward again when you run out of room."],
+    ["Clear the floor behind you and stand beside a wall or long kitchen counter.","Keep one hand on a wall or kitchen counter. Let go only if you feel steady.","Walk backward slowly, reaching back with your toes first.","Stand tall. Walk forward again when you run out of room."],
     "Balance and back of thighs","Clutter or steps behind you"),
   M("Clock Reach","Single-leg clock reach","balance","none","reps",[3,4,5],"Tap the floor lightly with the reaching foot",
-    ["Stand on one leg near a wall, knee soft.","Reach your other foot forward, then to the side, then behind, like clock hands.","That's one. Finish the reps, then switch legs."],
+    ["Stand on one leg beside a wall or counter, knee soft.","Keep one hand on a wall or kitchen counter. Let go only if you feel steady.","Reach your other foot forward, then to the side, then behind, like clock hands.","That's one. Finish the reps, then switch legs."],
     "Hips, ankles and balance","Locking your standing knee",{each:true}),
   M("Step-Up and Hold","Step-up with balance hold","balance","none","reps",[4,5,6],"Use a lower step and hold the rail",
-    ["Step up onto a sturdy step with one foot.","Stand up and lift your other knee; hold for 2 seconds.","Step down slowly. Finish all reps, then switch legs."],
+    ["Use a sturdy step beside a wall, counter or handrail.","Keep one hand on a wall or kitchen counter. Let go only if you feel steady.","Step up onto the step with one foot.","Stand up and lift your other knee; hold for 2 seconds.","Step down slowly. Finish all reps, then switch legs."],
     "Thighs, buttocks and balance","A step that wobbles",{each:true}),
   // ---- Tendon strength (Bohm 2015: load size drives tendon adaptation; holds and slow lifts both work)
   M("Split-Squat Hold","Split squat isometric","lunge","none","sec",[20,30,40],"Bend your knees less and hold a wall",
@@ -1151,8 +1151,8 @@ const WARMUPS = [
 ];
 /* 40+: one balance move goes into the warm-up */
 const WARM_BAL = [
-  W("One-Leg Stand","Hold a wall; lift one foot and stand tall. Switch halfway."),
-  W("Heel-to-Toe Walk","Walk along a wall, heel right in front of your toes. Look ahead, not down."),
+  W("One-Leg Stand","Keep one hand on a wall or kitchen counter. Let go only if you feel steady. Lift one foot and stand tall. Switch halfway."),
+  W("Heel-to-Toe Walk","Keep one hand on a wall or kitchen counter. Let go only if you feel steady. Walk heel right in front of your toes. Look ahead, not down."),
 ];
 /* Tendon prep holds (after the warm-up). Heavy-feeling holds load tendons (Bohm 2015). */
 const PREP_IDS = ['wall-sit','split-squat-hold','calf-raise-hold','band-spanish-squat'];
@@ -1175,7 +1175,7 @@ const COOLDOWNS = [
   W("Back-of-Thigh Stretch","Put one heel forward, toes up; bend forward at the hips until you feel a stretch. Switch halfway."),
   W("Front-of-Thigh Stretch","Hold a wall; pull one foot toward your buttock. Switch halfway."),
   W("Chest Stretch","Hands on a doorway at shoulder height; step through gently until your chest stretches."),
-  W("Seated Hip Stretch","Sit on a chair, rest one ankle on the other knee, lean forward slightly. Switch halfway."),
+  W("Seated Hip Stretch","Sit on a sturdy chair, rest one ankle on the other knee, lean forward slightly. Switch halfway."),
   W("Calf Stretch","Hands on a wall, one foot back with the heel down; lean in. Switch halfway."),
   W("Shoulder Stretch","Pull one arm across your chest with the other hand. Switch halfway."),
   W("Kneeling Hip Stretch","Kneel on one knee, other foot forward; push your hips forward gently. Switch halfway.",true),
@@ -1185,7 +1185,7 @@ const GENTLE = [
   W("Back Arch and Round","On hands and knees, slowly round your back up, then let it dip down.",true),
   W("Hip Circles","Hands on hips; slow, small circles. Switch direction halfway."),
   W("Wall Arm Slides","Back against a wall, arms in a 'W'; slide them up and down slowly."),
-  W("Chair Sit and Stand","Sit on a chair and stand up slowly. Use your hands if you need to."),
+  W("Chair Sit and Stand","Sit on a sturdy chair set against a wall and stand up slowly. Use your hands if you need to."),
   W("Easy Hip Lifts","Lie on your back, knees bent; lift and lower your hips slowly.",true),
   W("Hands-and-Knees Reach","On hands and knees, slowly reach one arm forward and the opposite leg back. Switch.",true),
   W("Calf Raises","Hold a wall; rise up onto your toes and lower slowly."),
@@ -1195,7 +1195,7 @@ const GENTLE = [
   W("Ankle Circles","Hold a wall; circle one ankle, then the other."),
   W("Side Reach","Reach one arm overhead and lean gently to the other side. Switch."),
   W("Shoulder Rolls","Roll your shoulders up, back and down, slowly."),
-  W("Seated Hip Stretch","Sit on a chair, rest one ankle on the other knee, lean forward slightly. Switch halfway."),
+  W("Seated Hip Stretch","Sit on a sturdy chair, rest one ankle on the other knee, lean forward slightly. Switch halfway."),
 ];
 const CHEERS = ["Kaya mo 'yan!","Dahan-dahan lang, pero tuloy-tuloy.","Laban lang!","Isa pa!","Konti na lang!","Ganda ng form mo!","Hinga lang — inhale, exhale.","You vs. you — and you're winning.","Tuloy lang!"];
 
@@ -1836,6 +1836,8 @@ $('#sheet').addEventListener('click',e=>{if(e.target===$('#sheet'))closeSheet();
 function showHelp(key){const h=HELP[key];if(!h)return;openSheet(`<h2>${h.t}</h2>${h.b}<button class="btn primary" data-close>Got it</button>`,b=>b.querySelector('[data-close]').onclick=closeSheet);}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-help]');if(b){e.preventDefault();e.stopPropagation();showHelp(b.dataset.help);}},true);
 
+const CHAIR_CUE="Use a sturdy chair with no wheels, its back against a wall.";
+const chairFact = x => /chair/i.test([].concat(x.steps||[],x.easier||'',x.how||'').join(' '));
 function openMove(it){
   const pattern=patternOf(it.id,it.pattern), sd=shortDose(it.dose);
   openSheet(`${demoHtml(it.id,pattern)}
@@ -1846,6 +1848,7 @@ function openMove(it){
       ${it.feel?`<div class="fact">${icon('i-target')}<div><b>Feel it in</b>${esc(it.feel)}</div></div>`:''}
       ${it.load?`<div class="fact">${icon('e-db')}<div><b>How heavy?</b>${esc(it.load)}</div></div>`:''}
       ${it.easier?`<div class="fact">${icon('i-down')}<div><b>Too hard?</b>${esc(it.easier)}</div></div>`:''}
+      ${chairFact(it)?`<div class="fact warn">${icon('i-warn')}<div><b>Chair safety</b>${esc(CHAIR_CUE)}</div></div>`:''}
       ${it.avoid?`<div class="fact warn">${icon('i-warn')}<div><b>Avoid</b>${esc(it.avoid)}</div></div>`:''}
     </div><button class="btn primary" data-close>Got it</button>`, b=>b.querySelector('[data-close]').onclick=closeSheet);
 }
@@ -3114,7 +3117,7 @@ function renderSeg(){
   let stage='';
   if(s.kind==='work'||s.kind==='warm'||s.kind==='cool'){
     stage=`<div class="t-stage">${demoHtml(s.id||slug(s.title),patternOf(s.id,s.pattern))}
-      ${T.how&&s.steps?`<div class="t-how"><ol class="steps">${s.steps.map(x=>`<li>${esc(x)}</li>`).join('')}</ol></div>`:''}</div>`;
+      ${T.how&&s.steps?`<div class="t-how"><ol class="steps">${s.steps.map(x=>`<li>${esc(x)}</li>`).join('')}${chairFact({steps:s.steps,easier:(MOVE_BY_ID[s.id]||{}).easier})?`<li><b>${esc(CHAIR_CUE)}</b></li>`:''}</ol></div>`:''}</div>`;
   } else if(s.kind==='rest' && nx && nx.id){
     stage=`<div class="t-stage">${demoHtml(nx.id,patternOf(nx.id,nx.pattern))}</div>`;
   }
