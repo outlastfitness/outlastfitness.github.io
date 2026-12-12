@@ -1156,6 +1156,19 @@ const WARM_BAL = [
 ];
 /* Tendon prep holds (after the warm-up). Heavy-feeling holds load tendons (Bohm 2015). */
 const PREP_IDS = ['wall-sit','split-squat-hold','calf-raise-hold','band-spanish-squat'];
+/* Joint and fall filter: moves left out for the joints ticked in the plan setup, and for planPrivate().steady (fall risk).
+   Works whether or not joint-friendly is on. The under-table pull is also left out at 60+ (a floor move under furniture). */
+const JOINT_AVOID = {
+  knee:['step-up','step-up-and-hold','split-squat-hold','wall-sit','step-back-lunge','step-back-lunge-with-dumbbells','jump-squat'],
+  wrist:['under-table-pull','knee-push-up','table-push-up','get-down-get-up','hands-and-knees-reach','slow-knee-drive'],
+  shoulder:['hang-from-the-bar','jump-assisted-pull-up','dumbbell-overhead-press','kettlebell-circle-around-head','chair-dip','under-table-pull'],
+  steady:['walk-backward','clock-reach','step-up-and-hold','under-table-pull'],
+};
+function jointOK(m,age){
+  if(age==='60' && m.id==='under-table-pull') return false;
+  const p=planPrivate(), on=p.steady===true?[...p.joints,'steady']:p.joints;
+  return !on.some(j=>(JOINT_AVOID[j]||[]).includes(m.id));
+}
 const COOLDOWNS = [
   W("Deep Breathing","Breathe in for 4 counts, out for 6. Let your shoulders drop."),
   W("Kneeling Rest Stretch","Kneel, sit back on your heels and reach your arms forward on the floor. (Gym name: child's pose)",true),
@@ -1682,7 +1695,7 @@ function generate(base,reasons=[]){
   if(!SPLIT[s.mins]) s.mins=[5,10,15,20,30].reduce((b,m)=>Math.abs(m-s.mins)<Math.abs(b-s.mins)?m:b,15);   // never a length the splits do not have
   GEN={prog:progFactor(s.level),gentleInt:gentleIntervals(s)};
   let sp=SPLIT[s.mins], str=null;
-  const ok = x => !(R.has('desk') && x.floor);
+  const ok = x => !(R.has('desk') && x.floor) && jointOK(x,s.age);
   const prep=tendonPrep(s,R,ok), pm=prep?prep.min:0;
   const notPrep = m => !(prep&&prep.ids.has(m.id));
   let fmt, main;
