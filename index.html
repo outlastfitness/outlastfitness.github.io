@@ -2600,11 +2600,13 @@ function renderPlanCard(){
   const t=todayChoice(), {rec,plan,custom}=t, done=doneDays().has(dayKey());
   const title=rec.c.comeback?'Comeback workout':plan.extra==='sprint'?PICK_TEXT.sprint.n:plan.bonus&&!custom?plan.name:plan.name;
   const changedMins=settings.mins!==rec.mins, changed=custom||changedMins;
+  const rest=done&&histAll().filter(e=>dayKey(new Date(e.done))===dayKey()).length>=2;   // two done today: rest first, Go again stays small
   el.className='plan-card'+(changed?' custom':'');
   el.innerHTML=`<div class="pc-head">${changed?'Your pick':'Today\'s plan'}${done?' · done today':''}</div>
     <div class="pc-title">${esc(title)} · ${t.mins} min</div>
     <p class="pc-why">${esc(changed?'You changed it for today. Recommended: '+(rec.c.comeback?'Comeback workout':rec.plan.name)+', '+rec.mins+' min.':plan.reason.charAt(0).toUpperCase()+plan.reason.slice(1)+'.')}</p>
-    <button class="btn primary" id="pcStart">${icon('i-play')} ${done?'Go again':'Start'}</button>
+    ${rest?'<p class="pc-why"><b>Done for today. Rest up.</b></p><button class="link" id="pcStart" style="min-height:44px">Go again</button>'
+      :`<button class="btn primary" id="pcStart">${icon('i-play')} ${done?'Go again':'Start'}</button>`}
     ${changed?'<button class="btn" id="pcRec">Use recommended</button>':''}`;
   $('#pcStart').onclick=()=>startCourse();
   const r=$('#pcRec'); if(r) r.onclick=()=>{buzz(8);useRecommended();};
