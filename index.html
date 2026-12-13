@@ -836,7 +836,7 @@ const SPLIT = {5:{w:1,m:3,c:1},10:{w:3,m:5,c:2},15:{w:3,m:9,c:3},20:{w:4,m:12,c:
    Demo for each move (optional): videos/<id>.mp4 first, then images/<id>.png, else a placeholder. */
 const slug = s => s.toLowerCase().replace(/&/g,'and').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
 function M(name,gym,pattern,equip,unit,reps,easier,steps,feel,avoid,o={}){
-  return {id:slug(name),name,gym,pattern,equip,unit,reps,easier,steps,feel,avoid,each:!!o.each,jf:o.jf!==false,floor:!!o.floor,spring:!!o.spring};}
+  return {id:slug(name),name,gym,pattern,equip,unit,reps,easier,steps,feel,avoid,each:!!o.each,jf:o.jf!==false,floor:!!o.floor,spring:!!o.spring,no60:!!o.no60};}
 const MOVES = [
   // ---- Bodyweight
   M("Squat to Sit","Air squat","squat","none","reps",[8,12,15],"Sit all the way down on a sturdy chair set against a wall, then stand up",
@@ -949,6 +949,31 @@ const MOVES = [
   M("Slow One-Leg Calf Raise","Single-leg calf raise","calf","none","reps",[5,8,10],"Use both feet",
     ["Hold a wall and stand on one foot.","Rise up slowly for 3 counts.","Lower slowly for 3 counts. Finish all reps, then switch."],
     "Calves and Achilles","Bouncing at the bottom",{each:true}),
+  // ---- v27 chain additions (tiers: see TIER)
+  M("Push-Up","Push-up","push","none","reps",[3,5,8],"Do the Knee Push-Up instead, or put your hands on a table",
+    ["Place your hands on the floor under your shoulders, feet together or a little apart. Put a rug under your hands if the floor is slippery.","Tighten your stomach and buttocks so your body makes one straight line.","Bend your elbows and lower your chest toward the floor, slowly.","Push the floor away until your arms are straight."],
+    "Chest, shoulders and arms","Sagging hips or flaring your elbows wide",{jf:false,floor:true}),
+  M("Pause Squat","Pause squat","squat","none","reps",[4,6,8],"Pause for only 1 second, or sit down on a chair set against a wall",
+    ["Stand with feet shoulder-width apart, toes slightly out. Keep a chair against a wall behind you if you want a safe landing.","Push your hips back and bend your knees to lower slowly.","Hold at the bottom for 3 seconds. Keep breathing.","Push through your heels to stand."],
+    "Front of thighs and buttocks","Bouncing out of the bottom or knees caving inward"),
+  M("Split Squat","Split squat","lunge","none","reps",[5,6,8],"Take a shorter stance and hold a wall or chair",
+    ["Stand beside a wall or sturdy chair and rest a hand on it if you need balance.","Take a big step forward, feet hip-width apart, both feet flat or back heel up.","Bend both knees and lower straight down. Stay tall.","Push through your front heel to rise. Finish all reps, then switch legs."],
+    "Thighs and buttocks","Front knee caving inward or leaning far forward",{each:true}),
+  M("Back-Foot-Up Split Squat","Rear-foot-elevated split squat","lunge","none","reps",[4,5,6],"Do the Split Squat with both feet on the floor",
+    ["Set a sturdy chair against a wall so it cannot slide. Stand a long step in front of it, with a wall or a second chair within reach.","Rest the top of one foot on the seat behind you.","Bend your front knee and lower your hips straight down. Stay tall.","Push through your front heel to rise. Finish all reps, then switch legs."],
+    "Front thigh and buttocks","Chair that can slide, or front knee going far past your toes",{each:true,jf:false,no60:true}),
+  M("One-Leg Bow Forward","Single-leg Romanian deadlift (hand on wall)","hinge","none","reps",[4,5,6],"Keep the toes of your back foot on the floor",
+    ["Stand facing a wall, an arm's length away. Keep one hand on the wall the whole time.","Soften the knee of your standing leg. Slowly lift the other leg straight behind you as your chest tips forward.","Keep your back flat, like a tabletop. Go only as far as you can keep it flat.","Stand back up slowly. Finish all reps, then switch legs."],
+    "Back of thighs and buttocks","Rounding your back or letting go of the wall",{each:true}),
+  M("One-Arm Backpack Row","One-arm row (backpack)","pull","none","reps",[5,6,8],"Use the two-arm Backpack Row with fewer things in the bag",
+    ["Put a few books or water bottles in a strong backpack and zip it closed. Check that the handle is not torn.","Rest one hand on a table or sturdy chair. Hold the bag in the other hand, knees soft, back flat.","Pull the bag toward your hip and squeeze your shoulder blade.","Lower it slowly. Finish all reps, then switch arms."],
+    "Upper back and arms","Twisting your body or rounding your back",{each:true}),
+  M("Plank Shoulder Tap","Plank shoulder taps","core","none","reps",[4,6,8],"Do it with your hands on a table, or with your knees down",
+    ["Start in a plank with hands under your shoulders and feet a little wider than your hips. Use a rug if the floor is slippery.","Tighten your stomach and buttocks.","Lift one hand and tap the opposite shoulder, slowly. Keep your hips still.","Put the hand back and switch. One tap each side counts as one rep."],
+    "Stomach and shoulders","Hips swaying side to side",{each:true,jf:false,floor:true}),
+  M("Slow Calf Raise","Standing calf raise","calf","none","reps",[8,10,12],"Hold the wall with both hands and rise only halfway",
+    ["Stand facing a wall, feet hip-width apart, one hand on the wall.","Rise up slowly for 2 counts.","Lower slowly for 2 counts. Keep your weight over your big toes."],
+    "Calves","Bouncing at the bottom or rolling onto the outside of your feet"),
   // ---- Springy (energy storage). Only for fit, younger users with 4+ weeks of history: see springOK()
   M("Pogo Hop","Pogo jumps","cardio","none","reps",[10,15,20],"Do quick calf raises without leaving the floor",
     ["Stand tall, knees almost straight.","Make small, quick hops on the balls of your feet.","Stay light and quiet, like a bouncing ball."],
@@ -1049,6 +1074,22 @@ const MOVES = [
     ["Get on the exercise bike or rowing machine.","Go at an easy-to-medium pace — you should still be able to talk.","Watch the calorie count on the screen."],
     "Heart rate going up","Going all-out on the first try"),
 ];
+/* Tier 1-4 within each pattern (spec 5.3). Carry is not in the spec table: sensible tiers added. */
+const TIER_BY_PATTERN = {
+  push:{'wall-push-up':1,'band-push-forward':1,'table-push-up':2,'lying-dumbbell-press':2,'knee-push-up':3,'dumbbell-overhead-press':3,'push-up':4,'chair-dip':4},
+  squat:{'squat-to-sit':1,'wide-stance-squat':2,'wall-sit':2,'squat-holding-a-dumbbell':2,'squat-holding-a-kettlebell':2,'pause-squat':3,'squat-and-press':3,'jump-squat':4},
+  lunge:{'step-up':1,'split-squat-hold':2,'step-back-lunge':3,'step-back-lunge-with-dumbbells':3,'split-squat':3,'back-foot-up-split-squat':4},
+  hinge:{'bow-forward':1,'hip-lift':1,'band-bow-forward':1,'superman-hold':2,'bend-forward-with-dumbbells':2,'lift-dumbbells-from-the-floor':2,'lift-the-kettlebell':2,'one-leg-hip-lift':3,'dumbbell-pull-to-shoulders':3,'one-leg-bow-forward':4,'kettlebell-swing':4,'one-arm-dumbbell-swing-up':4},
+  pull:{'elbow-back-squeeze':1,'band-stretch-apart':1,'floor-y-t-raise':2,'band-pull':2,'hang-from-the-bar':2,'backpack-row':3,'band-pull-to-face':3,'bent-over-dumbbell-pull':3,'one-arm-kettlebell-pull':3,'shoulder-pull-down-on-the-bar':3,'one-arm-backpack-row':4,'pull-up-with-foot-help':4},
+  core:{'hands-and-knees-reach':1,'lying-arm-and-leg-reach':2,'slow-knee-drive':2,'band-anti-twist-press':2,'plank':3,'side-plank':3,'plank-shoulder-tap':4,'hanging-knee-lift':4,'kettlebell-circle-around-head':4},
+  calf:{'calf-raise-hold':1,'slow-calf-raise':2,'slow-one-leg-calf-raise':3},
+  balance:{'one-leg-stand':1,'heel-to-toe-walk':1,'walk-backward':2,'clock-reach':3,'step-up-and-hold':3},
+  cardio:{'pogo-hop':4,'fast-march':1,'step-jack':1,'shadow-boxing':2,'bike-or-rowing-machine':2,'get-down-get-up':3,'jumping-jack':3,'skip-in-place':4},
+  rotate:{'open-book':1,'band-rotation':2},
+  carry:{'walk-holding-dumbbells':2,'one-side-weight-walk':3},
+};
+MOVES.forEach(m=>{ m.tier=(TIER_BY_PATTERN[m.pattern]||{})[m.id]||2; });
+const moveTier = m => m.tier||2;
 const MOVE_BY_ID = Object.fromEntries(MOVES.map(m=>[m.id,m]));
 /* FORM CHECK: one self-test per main move, shown on the timer. "Yes" means good form. */
 const FORM_CHECK = {
@@ -1113,6 +1154,14 @@ const FORM_CHECK = {
   'band-bow-forward':"Is your back flat while your hips go back?",
   'open-book':"Are your knees staying together as your arm opens?",
   'band-rotation':"Is the turn slow, with your back long?",
+  'push-up':"Is your body one straight line from head to heels?",
+  'pause-squat':"Are you still and steady during the 3-second pause?",
+  'split-squat':"Is your front knee pointing the same way as your toes?",
+  'back-foot-up-split-squat':"Is the chair firm against the wall, with your chest tall?",
+  'one-leg-bow-forward':"Is your hand on the wall and your back flat?",
+  'one-arm-backpack-row':"Is your back flat while your elbow pulls back?",
+  'plank-shoulder-tap':"Are your hips staying still as your hand taps?",
+  'slow-calf-raise':"Is your weight over your big toes, ankles straight?",
   'band-anti-twist-press':"Are your hips and chest still facing forward?",
   'hang-from-the-bar':"Is your grip firm and your breathing steady?",
   'shoulder-pull-down-on-the-bar':"Are your arms straight while your shoulders pull down?",
@@ -1148,13 +1197,15 @@ const PREP_IDS = ['wall-sit','split-squat-hold','calf-raise-hold'];
 /* Joint and fall filter: moves left out for the joints ticked in the plan setup, and for planPrivate().steady (fall risk).
    Works whether or not joint-friendly is on. */
 const JOINT_AVOID = {
-  knee:['step-up','step-up-and-hold','split-squat-hold','wall-sit','step-back-lunge','step-back-lunge-with-dumbbells','jump-squat'],
-  wrist:['knee-push-up','table-push-up','get-down-get-up','hands-and-knees-reach','slow-knee-drive'],
-  shoulder:['hang-from-the-bar','dumbbell-overhead-press','kettlebell-circle-around-head','chair-dip'],
-  steady:['walk-backward','clock-reach','step-up-and-hold'],
+  knee:['step-up','step-up-and-hold','split-squat-hold','wall-sit','step-back-lunge','step-back-lunge-with-dumbbells','jump-squat','pause-squat','split-squat','back-foot-up-split-squat'],
+  wrist:['knee-push-up','table-push-up','get-down-get-up','hands-and-knees-reach','slow-knee-drive','push-up','plank-shoulder-tap'],
+  shoulder:['hang-from-the-bar','dumbbell-overhead-press','kettlebell-circle-around-head','chair-dip','push-up','plank-shoulder-tap'],
+  back:['one-leg-bow-forward','kettlebell-swing','one-arm-dumbbell-swing-up'],
+  steady:['walk-backward','clock-reach','step-up-and-hold','back-foot-up-split-squat'],
 };
 function jointOK(m,age){
   const p=planPrivate(), on=p.steady===true?[...p.joints,'steady']:p.joints;
+  if(m.no60&&age==='60') return false;
   return !on.some(j=>(JOINT_AVOID[j]||[]).includes(m.id));
 }
 const COOLDOWNS = [
