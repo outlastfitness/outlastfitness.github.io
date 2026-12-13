@@ -1227,7 +1227,7 @@ const JOINT_AVOID = {
   knee:['step-up','step-up-and-hold','split-squat-hold','wall-sit','step-back-lunge','step-back-lunge-with-dumbbells','jump-squat','pause-squat','split-squat','back-foot-up-split-squat'],
   wrist:['knee-push-up','table-push-up','get-down-get-up','hands-and-knees-reach','slow-knee-drive','push-up','plank-shoulder-tap'],
   shoulder:['hang-from-the-bar','dumbbell-overhead-press','kettlebell-circle-around-head','chair-dip','push-up','plank-shoulder-tap'],
-  back:['one-leg-bow-forward','kettlebell-swing','one-arm-dumbbell-swing-up'],
+  back:['one-leg-bow-forward','kettlebell-swing','one-arm-dumbbell-swing-up','lift-dumbbells-from-the-floor','lift-the-kettlebell','bend-forward-with-dumbbells','bent-over-dumbbell-pull','one-arm-kettlebell-pull','backpack-row','one-arm-backpack-row'],   // swings, bows, loaded floor lifts and bent-over rows
   steady:['walk-backward','clock-reach','step-up-and-hold','back-foot-up-split-squat'],
 };
 function jointOK(m,age){
@@ -1733,6 +1733,7 @@ const SLOW_HEAVY_TIP = 'Slow and heavy: 3 seconds down, 3 seconds up. Pick a wei
 const LOAD_HINT = {foundation:'Start light — learning the move comes first.',builder:'Keep every rep smooth. No jerking.',advanced:'Hit the top reps on every set? Go heavier next time.',expert:'Hit the top reps on every set? Go heavier next time.'};
 const AGE_HINT  = 'New to lifting or coming back after a break? Start lighter than you think for the first 2 weeks.';
 const SLOW_TIP  = 'No weights today, so go slow: 3 seconds down, 1 second up.';
+const SLOW_TIP_NOWT = 'This one uses your body weight or a band, so go slow: 3 seconds down, 1 second up.';
 const lastStrength = () => histAll().find(e=>e.wod&&e.wod.fmt==='strength');
 
 /* ---- Weight log (v23): heaviest weight per lift, on this phone only (never sent to the leaderboard) ---- */
@@ -1783,7 +1784,12 @@ function strengthDay(s,R,ok,prepMin=0){
   const slow = weighted && lvl!=='foundation' && !(last&&last.wod.str&&last.wod.str.slow);
   const heavy4 = slow && (lvl==='expert' || lvl==='advanced' && weeksActive()>=4);       // 4 x 6 heavier for experienced lifters
   const liftEquip = weighted ? s.equip.filter(e=>e==='db'||e==='kb') : ['none',...s.equip.filter(e=>e==='band'||e==='bar')];
-  let pool=MOVES.filter(m=>liftEquip.includes(m.equip)&&m.unit==='reps'&&[...LOWER,...UPPER].includes(m.pattern)&&!STR_SKIP.has(m.id)&&(!s.jf||m.jf)&&ok(m));
+  const liftOK=m=>m.unit==='reps'&&[...LOWER,...UPPER].includes(m.pattern)&&!STR_SKIP.has(m.id)&&(!s.jf||m.jf)&&ok(m);
+  let pool=MOVES.filter(m=>liftEquip.includes(m.equip)&&liftOK(m));
+  // With weights, a pattern that the gates leave without a dumbbell or kettlebell lift (Back ticked takes the rows and floor lifts) is filled from band, bar and body-weight lifts
+  if(weighted){ const alt=['none',...s.equip.filter(e=>e==='band'||e==='bar')];
+    for(const pat of [...LOWER,...UPPER]) if(!pool.some(m=>m.pattern===pat)) pool.push(...MOVES.filter(m=>alt.includes(m.equip)&&m.pattern===pat&&liftOK(m))); }
+  const wlift=m=>weighted&&(m.equip==='db'||m.equip==='kb');   // a lift that takes a weight (the rest are body-weight or band lifts)
   if(R.has('bored')){const recent=recentMoveNames();const fresh=pool.filter(m=>!recent.has(m.name));if(fresh.length>=4)pool=fresh;}
   const n=STR_LIFTS[s.mins];
   // A6: don't repeat yesterday's exact lifts when there are other choices
@@ -1837,17 +1843,17 @@ function strengthDay(s,R,ok,prepMin=0){
       rest=Math.min(120,Math.max(20,r)); }
     break;
   }
-  const reps=m=>{ const base = slow ? (m.each?5:6) : weighted ? (m.each?STR_REPS[lvl]*0.75:STR_REPS[lvl]) : Math.min(m.reps[Math.min(2,lvI(lvl))]*GEN.prog, capOf(m,lvI(lvl)));
+  const reps=m=>{ const base = slow ? (m.each?5:6) : wlift(m) ? (m.each?STR_REPS[lvl]*0.75:STR_REPS[lvl]) : Math.min(m.reps[Math.min(2,lvI(lvl))]*GEN.prog, capOf(m,lvI(lvl)));
     return Math.max(3,Math.round(base*(tired&&!slow?0.8:1))); };
   const each=m=>m.each?' each side':'';
-  const tip = (slow ? SLOW_HEAVY_TIP : weighted ? `${LOAD_TIP} ${LOAD_HINT[lvl]}` : SLOW_TIP) + (weighted&&(s.age==='40'||s.age==='60')&&weeksActive()<2?' '+AGE_HINT:'');
-  const liftItems=lifts.map(m=>({...item(m,`${sets} sets of ${reps(m)} times${each(m)}`),load:tip+(weighted?liftHint(m.id):'')}));
+  const tip = m => (wlift(m) ? (slow ? SLOW_HEAVY_TIP : `${LOAD_TIP} ${LOAD_HINT[lvl]}`) : weighted ? SLOW_TIP_NOWT : SLOW_TIP) + (wlift(m)&&(s.age==='40'||s.age==='60')&&weeksActive()<2?' '+AGE_HINT:'');
+  const liftItems=lifts.map(m=>({...item(m,`${sets} sets of ${reps(m)} times${each(m)}`),load:tip(m)+(wlift(m)?liftHint(m.id):'')}));
   const segs=[];
   for(let k=1;k<=sets;k++) lifts.forEach((m,i)=>{
     const d=`${reps(m)} times${each(m)}`;
-    const lw=weighted?lastLift(m.id):null;
+    const lw=wlift(m)?lastLift(m.id):null;
     segs.push({...workSeg(liftItems[i],W,d,`Set ${k} of ${sets}`,slow?'Slow: 3 seconds down, 3 seconds up':'Done early? Rest till the beep.'),str:true,tempo:slow,
-      ...(weighted?{wlog:k===sets,last:lw?wText(lw):''}:{})});
+      ...(wlift(m)?{wlog:k===sets,last:lw?wText(lw):''}:{})});
     if(!(k===sets&&i===lifts.length-1)) segs.push({kind:'rest',secs:rest,title:'Rest',
       sub:k===1&&weighted?'Too easy? Go a bit heavier next set.':'Breathe and shake it out'});
   });
