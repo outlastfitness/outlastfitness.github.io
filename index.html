@@ -866,9 +866,9 @@ const MOVES = [
   M("Superman Hold","Superman","hinge","none","sec",[10,15,20],"Lift only your arms, or only your legs",
     ["Lie face down with arms stretched forward.","Gently lift your arms, chest and legs a little off the floor.","Hold and breathe slowly, eyes on the floor."],
     "Lower back and buttocks","Lifting too high or straining your neck",{floor:true}),
-  M("Under-Table Pull","Inverted row (table)","pull","none","reps",[4,6,8],"Bend your knees and keep your feet closer to the table",
-    ["Lie on your back under a sturdy table, then reach up and grip the edge with both hands.","Keep your body straight and pull your chest up toward the edge.","Breathe out as you pull.","Lower slowly until your arms are straight.","To get out: lower to the floor, bend your knees, slide out feet first."],
-    "Upper back and arms","Using a table that can slide or tip",{floor:true}),
+  M("Backpack Row","Bent-over row (backpack)","pull","none","reps",[6,8,10],"Use fewer things in the bag",
+    ["Put a few books or water bottles in a strong backpack and zip it closed. Check that the handle is not torn.","Hold the bag with both hands, knees soft. Push your hips back and keep your back flat.","Pull the bag toward your belly and squeeze your shoulder blades.","Lower it slowly."],
+    "Upper back and arms","Rounding your back"),
   M("Floor Y-T Raise","Prone Y-T raise","pull","none","reps",[6,8,10],"Lift only your arms an inch off the floor",
     ["Lie face down, forehead resting on the floor, arms stretched forward in a 'Y'.","Gently lift your arms off the floor, then lower slowly.","Alternate reps: one with arms forward ('Y'), the next with arms out to the sides ('T')."],
     "Upper back and back of shoulders","Lifting your head or arching your lower back",{floor:true}),
@@ -1034,9 +1034,6 @@ const MOVES = [
   M("Band Rotation","Band rotation","rotate","band","reps",[4,6,8],"Do it with the band loose, or without a band",
     ["Tie the band at chest height. Stand sideways to it, feet planted, and hold the band with both arms long in front of your chest.","Keeping your hips facing forward, slowly turn your chest away from where the band is tied, 2-3 seconds. Keep it a small, comfortable turn.","Return with control, 2-3 seconds. Finish the reps, then face the other way. Harder: do it half-kneeling."],
     "Upper back and sides of the stomach","Turning fast, or letting your back round",{each:true}),
-  M("Band Spanish Squat","Spanish squat","squat","band","sec",[20,30,40],"Sit back less",
-    ["Loop a strong band around a post at knee height and behind both knees.","Step back until the band is tight.","Sit back with your shins upright and hold."],
-    "Front of thighs and knee tendons","A band or post that can slip"),
   // ---- Pull-up bar
   M("Hang from the Bar","Dead hang","pull","bar","sec",[10,15,20],"Keep your feet on a box or the floor",
     ["Grab the bar with hands shoulder-width apart.","Let your body hang, feet off the floor or lightly on a box.","Relax and breathe."],
@@ -1050,9 +1047,6 @@ const MOVES = [
   M("Hanging Knee Lift","Hanging knee raise","core","bar","reps",[4,6,8],"Lie on your back and pull your knees to your chest",
     ["Hang from the bar.","Lift your knees toward your chest.","Lower them slowly without swinging."],
     "Stomach and grip","Swinging back and forth"),
-  M("Jump-Assisted Pull-Up","Jumping pull-up","pull","bar","reps",[4,6,8],"Do the Pull-Up with Foot Help instead",
-    ["Stand under the bar and grab it.","Jump and pull your chin over the bar.","Lower yourself slowly."],
-    "Back and arms","Dropping down fast",{jf:false}),
   // ---- Bike / rowing machine
   M("Bike or Rowing Machine","Bike / row for calories","cardio","cardio","cal",[6,8,10],"Go slower",
     ["Get on the exercise bike or rowing machine.","Go at an easy-to-medium pace — you should still be able to talk.","Watch the calorie count on the screen."],
@@ -1070,7 +1064,7 @@ const FORM_CHECK = {
   'one-leg-hip-lift':"Are both hips level, like a flat table?",
   'bow-forward':"Is your back flat, like a tabletop?",
   'superman-hold':"Are your eyes on the floor, neck long?",
-  'under-table-pull':"Is your body straight, like a plank, as you pull?",
+  'backpack-row':"Is your back flat, like a tabletop?",
   'floor-y-t-raise':"Is your forehead resting down, neck long?",
   'elbow-back-squeeze':"Are your shoulders down, away from your ears?",
   'wall-push-up':"Do your hips move together with your chest?",
@@ -1124,12 +1118,10 @@ const FORM_CHECK = {
   'open-book':"Are your knees staying together as your arm opens?",
   'band-rotation':"Is the turn slow, with your back long?",
   'band-anti-twist-press':"Are your hips and chest still facing forward?",
-  'band-spanish-squat':"Are your shins staying upright against the band?",
   'hang-from-the-bar':"Is your grip firm and your breathing steady?",
   'shoulder-pull-down-on-the-bar':"Are your arms straight while your shoulders pull down?",
   'pull-up-with-foot-help':"Are your shoulders down, away from your ears?",
   'hanging-knee-lift':"Are you lifting your knees without swinging?",
-  'jump-assisted-pull-up':"Are you lowering slowly, not dropping?",
   'bike-or-rowing-machine':"Can you still talk in short sentences?"
 };
 const formCheck = id => FORM_CHECK[id]||'';
@@ -1156,17 +1148,16 @@ const WARM_BAL = [
   W("Heel-to-Toe Walk","Keep one hand on a wall or kitchen counter. Let go only if you feel steady. Walk heel right in front of your toes. Look ahead, not down."),
 ];
 /* Tendon prep holds (after the warm-up). Heavy-feeling holds load tendons (Bohm 2015). */
-const PREP_IDS = ['wall-sit','split-squat-hold','calf-raise-hold','band-spanish-squat'];
+const PREP_IDS = ['wall-sit','split-squat-hold','calf-raise-hold'];
 /* Joint and fall filter: moves left out for the joints ticked in the plan setup, and for planPrivate().steady (fall risk).
-   Works whether or not joint-friendly is on. The under-table pull is also left out at 60+ (a floor move under furniture). */
+   Works whether or not joint-friendly is on. */
 const JOINT_AVOID = {
   knee:['step-up','step-up-and-hold','split-squat-hold','wall-sit','step-back-lunge','step-back-lunge-with-dumbbells','jump-squat'],
-  wrist:['under-table-pull','knee-push-up','table-push-up','get-down-get-up','hands-and-knees-reach','slow-knee-drive'],
-  shoulder:['hang-from-the-bar','jump-assisted-pull-up','dumbbell-overhead-press','kettlebell-circle-around-head','chair-dip','under-table-pull'],
-  steady:['walk-backward','clock-reach','step-up-and-hold','under-table-pull'],
+  wrist:['knee-push-up','table-push-up','get-down-get-up','hands-and-knees-reach','slow-knee-drive'],
+  shoulder:['hang-from-the-bar','dumbbell-overhead-press','kettlebell-circle-around-head','chair-dip'],
+  steady:['walk-backward','clock-reach','step-up-and-hold'],
 };
 function jointOK(m,age){
-  if(age==='60' && m.id==='under-table-pull') return false;
   const p=planPrivate(), on=p.steady===true?[...p.joints,'steady']:p.joints;
   return !on.some(j=>(JOINT_AVOID[j]||[]).includes(m.id));
 }
@@ -1922,7 +1913,7 @@ function openCustomize(){
 /* ================= REPORT A PROBLEM =================
    Reports go to Supabase through submit_feedback() (see 2026-12-08-outlast-feedback-schema.sql).
    Signing in is not needed. Offline reports wait on the phone (FBQ) and go out later. */
-const APP_VER = '26.2';
+const APP_VER = '26.3';
 const FBQ = 'wod.feedback.queue';
 const FB_KINDS = [{id:'bug',label:"Something's broken"},{id:'complaint',label:'Complaint'},{id:'idea',label:'Suggestion'},{id:'unsafe',label:'Unsafe or painful'}];
 function deviceInfo(){
@@ -2005,7 +1996,20 @@ function reportDone(res,kind){
 
 /* ================= WORKOUT VIEW ================= */
 const FMT_SHORT={emom:'Each minute, do one move. Rest the leftover time.',intervals:'Move, then rest. The timer tells you when.',amrap:"Repeat the list until time's up.",rounds:'Go through the list a few times, your speed.',gentle:'Slow, easy moves. No pain.',strength:'Sets of each lift with rest, then a short finisher.'};
+/* Moves taken out for safety (v26.3). Saved, repeated and resumed workouts swap in a safer move; history records stay as they were. */
+const RETIRED = {'under-table-pull':['backpack-row'],'jump-assisted-pull-up':['pull-up-with-foot-help'],'band-spanish-squat':['wall-sit','calf-raise-hold']};
+function swapRetired(w){
+  if(!w) return w;
+  const fix=o=>{ const to=o&&Object.prototype.hasOwnProperty.call(RETIRED,o.id)&&RETIRED[o.id]; if(!to) return;
+    const m=MOVE_BY_ID[to.find(id=>jointOK(MOVE_BY_ID[id],settings.age))||to[to.length-1]];
+    o.id=m.id; if('name' in o) o.name=m.name; if('title' in o) o.title=m.name; if('gym' in o) o.gym=m.gym; if('pattern' in o) o.pattern=m.pattern;
+    for(const k of ['easier','steps','feel','avoid']) if(k in o) o[k]=m[k]; };
+  [...(w.items||[]),...(w.prep||[])].forEach(fix);
+  (w.segments||[]).forEach(g=>{ fix(g); (g.list||[]).forEach(fix); });
+  return w;
+}
 function showWod(w){
+  swapRetired(w);
   $('#view-home').hidden=true; const v=$('#view-wod'); v.hidden=false; v.classList.remove('view-in'); void v.offsetWidth; v.classList.add('view-in');
   renderWod(w,v); setDock(); window.scrollTo({top:0});
 }
@@ -3317,6 +3321,7 @@ function clearResume(){ try{localStorage.removeItem(RKEY);}catch(e){} }
 function resumeData(){
   const r=store.get(RKEY,null); if(!r)return null;
   if(!r.w||!Array.isArray(r.w.segments)||!(Date.now()-r.at<6*36e5)||!(r.i>=0)||r.i>=r.w.segments.length){clearResume();return null;}
+  swapRetired(r.w);
   if(!r.w.startAt) r.w.startAt=r.at-(r.active||0)*1000;   // keep the real start day across a resume
   return r;
 }
