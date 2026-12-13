@@ -1821,7 +1821,7 @@ function strengthDay(s,R,ok,prepMin=0){
   while(normSets>2 && normSets*lifts.length*W+(normSets*lifts.length-1)*30>M) normSets--;
   const L=lifts.length, gentleFin = s.age==='60'||!!s.light||tired||lvl==='foundation';   // these days never get Max Rounds
   // What v26.4 gave for the same length: the finisher never gets longer than that (strength days stay mostly lifting).
-  let capMin=0, capSecs=0, maxSets=normSets;
+  let capMin=0, capSecs=0, maxSets=Math.max(2,normSets-(tired?1:0));
   { let rs=heavy4?Math.max(4,STR_SETS[s.mins]):STR_SETS[s.mins];
     while(rs>2 && rs*L*W+(rs*L-1)*30>M) rs--;
     const rn=rs*L, rNormFin=Math.floor((M-rn*W-(rn-1)*baseRest-10)/60);
@@ -1830,7 +1830,7 @@ function strengthDay(s,R,ok,prepMin=0){
     if(rNormFin<2) rRest=Math.min(120,Math.max(20,Math.floor((M-rWork)/Math.max(1,rN-1))));
     else if(tired) rRest=Math.min(120,Math.max(20,Math.floor((M-rWork-10-rNormFin*60)/(rN-1)/5)*5));
     capSecs=M-(rWork+(rN-1)*rRest)-10; capMin=Math.floor(capSecs/60); if(capMin<2){capMin=0;capSecs=0;}
-    if(lvl!=='foundation') maxSets=Math.max(normSets-(tired?1:0),rsets); }   // Foundation stays at its own sets; the others may take the set v26.4 gave
+    if(lvl!=='foundation'&&!tired) maxSets=Math.max(normSets,rsets); }   // Foundation stays at its own sets; the others may take the set v26.4 gave (not on lighter days: one fewer set stays one fewer)
   // Spare time goes first into longer rests (up to 2 min), then into the v26.4 set count (not Foundation); the finisher stays inside its cap.
   let sets=Math.max(2,normSets-(tired?1:0)), nSets, work, rest=baseRest, finMin=0, finSecs=0;
   for(;;){
