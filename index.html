@@ -1699,6 +1699,7 @@ const gentleIntervals = s => s.age==='60' || (s.age==='40'&&finishedSince(3650).
 const screenState = () => store.get(KEY.screen,null);
 function effective(base,reasons){
   const R=new Set(reasons), s={...base,equip:[...base.equip]};
+  if(s.age===undefined||s.age===null||s.age==='') s.age=settings.age;   // backups strip the age group from saved/History workouts: use today's
   s.level=lvlKey(s.level);
   const sc=screenState();
   if(sc&&sc.mode==='clear'&&!sc.cleared){ s.level='foundation'; s.jf=true; s.light='clear'; }
@@ -1863,7 +1864,7 @@ function strengthDay(s,R,ok,prepMin=0){
   for(let k=1;k<=sets;k++) lifts.forEach((m,i)=>{
     const d=`${reps(m)} times${each(m)}`;
     const lw=wlift(m)?lastLift(m.id):null;
-    segs.push({...workSeg(liftItems[i],W,d,`Set ${k} of ${sets}`,slow?'Slow: 3 seconds down, 3 seconds up':'Done early? Rest till the beep.'),str:true,tempo:slow,
+    segs.push({...workSeg(liftItems[i],W,d,`Set ${k} of ${sets}`,slow?(wlift(lifts[i])?'Slow: 3 seconds down, 3 seconds up':'Slow: 3 seconds down, 1 second up'):'Done early? Rest till the beep.'),str:true,tempo:slow,
       ...(wlift(m)?{wlog:k===sets,last:lw?wText(lw):''}:{})});
     if(!(k===sets&&i===lifts.length-1)) segs.push({kind:'rest',secs:rest,title:'Rest',
       sub:k===1&&weighted?'Too easy? Go a bit heavier next set.':'Breathe and shake it out'});
@@ -2307,10 +2308,10 @@ function swapToFit(w,o={}){
       if(same.length||kind==='prep') return same[0]||null;
       return null;
     };
-    const anyFallback=(old,kind)=>{   // easiest allowed move of any pattern, never above the level's range (lifts: any lift; Every Minute: same unit; strong holds: a hold with the same sides)
+    const anyFallback=(old,kind)=>{   // allowed move of any pattern, nearest the middle of the level's range, never above the level's range (lifts: any lift; Every Minute: same unit; strong holds: a hold with the same sides)
       const lift=kind==='lift', hi=TIER_RANGE[lvl][1], core=old.pattern==='rotate';   // a turning move is best replaced by a core move
       const c=MOVES.filter(c=>ok(c)&&have(c)&&tierOf(c)<=hi&&!used.has(c.id)&&c.pattern!=='rotate'&&(kind!=='prep'||(isHold(c)&&c.each===old.each))&&(!lift||(c.unit==='reps'&&[...LOWER,...UPPER].includes(c.pattern)&&!STR_SKIP.has(c.id)&&['none','db','kb','band','bar'].includes(c.equip)))&&(kind!=='emom'||c.unit===old.unit))
-        .sort((a,b)=>(core?(a.pattern==='core'?0:1)-(b.pattern==='core'?0:1):0)||tierOf(a)-tierOf(b)||(a.equip==='none'?0:1)-(b.equip==='none'?0:1));
+        .sort((a,b)=>(core?(a.pattern==='core'?0:1)-(b.pattern==='core'?0:1):0)||Math.abs(tierOf(a)-(TIER_RANGE[lvl][0]+hi)/2)-Math.abs(tierOf(b)-(TIER_RANGE[lvl][0]+hi)/2)||tierOf(a)-tierOf(b)||(a.equip==='none'?0:1)-(b.equip==='none'?0:1));
       return c[0]||null;
     };
     const replaceAt=(it,old,m,kind,ix)=>{
@@ -2670,7 +2671,7 @@ const CKEY='wod.course';
 const UNITS=[
   {id:'first',name:'First steps',len:8,medal:'beginner',mlabel:'Unit 1 medal',lid:'foundation'},
   {id:'beginner',name:'Build the habit',len:10,medal:'regular',mlabel:'Unit 2 medal',lid:'builder'},
-  {id:'regular',name:'Go further',len:12,medal:'regular',mlabel:'Unit 3 medal',lid:'advanced'}];   // unit ids are stored in medals and recaps, so they keep their old names; level ids are in lv and lid
+  {id:'regular',name:'Go further',len:12,medal:'regular',mlabel:'Unit 3 medal',lid:'advanced'}];   // unit ids are stored in medals and recaps, so they keep their old names; the unit's level id is in lid
 /* medals saved before v26 carry the old label text: show the new one (looked up by unit id, or by the old text on saved recaps) */
 const OLD_MEDAL_LABEL={'Beginner badge':'Unit 1 medal','Regular badge':'Unit 2 medal','Regular finisher medal':'Unit 3 medal'};
 const medalLabel = m => { const u=UNITS.find(x=>x.id===(m&&m.unit)); return u?u.mlabel:OLD_MEDAL_LABEL[m&&m.label]||(m&&m.label)||'Medal'; };
