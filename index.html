@@ -539,6 +539,31 @@ body.timing #toast{bottom:calc(24px + env(safe-area-inset-bottom))}
 .t-ctrl.armed .c{background:var(--yellow);color:#24282C}
 @media (max-height:780px){.t-fc{font-size:var(--t-xs);padding:4px 10px}.t-fc span{display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}.t-name{font-size:32px;margin-top:var(--s2)}.t-dose{font-size:28px}.t-sub{font-size:var(--t-xs)}.t-ctrl.big .c{width:68px;height:68px}.t-ctrl .c{width:50px;height:50px}.t-next{margin-top:var(--s2)}}
 
+
+/* ===== v27: rating, level on the bib, Something hurt, swap note ===== */
+.bib-tear .bib-lvl{flex:0 0 100%;display:flex;align-items:center;gap:10px;font-weight:700}
+.lvl-bar{display:block;flex:1;min-width:48px;max-width:120px;height:8px;border-radius:4px;background:rgba(0,0,0,.14);overflow:hidden}
+.lvl-bar i{display:block;height:100%;background:var(--red)}
+.lvl-now{display:flex;align-items:center;gap:10px;margin:var(--s2) 0 0;font-size:var(--t-sm);font-weight:700}
+.rate{margin:var(--s3) 0;text-align:left}
+.rate h3{margin:0 0 var(--s2);font-size:var(--t-md);text-align:center}
+.rate-help{margin:0 0 var(--s2);text-align:center;color:var(--red-ink);font-weight:700;font-size:var(--t-sm)}
+.rate-btn{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;width:100%;min-height:64px;margin-top:var(--s2);padding:var(--s2) var(--s4);border:2px solid var(--sunk);border-radius:10px;background:var(--sunk);color:var(--ink);text-align:left;cursor:pointer;font:inherit}
+.rate-btn b{font-size:var(--t-md)}
+.rate-btn span{font-size:var(--t-sm);color:var(--muted);font-weight:600}
+.rate-btn:active{border-color:var(--red)}
+.rate.done{text-align:center}
+.rate-thanks{margin:var(--s2) 0;font-weight:700;font-size:var(--t-sm);color:var(--green-ink)}
+.rate-hurt{display:block;margin:0 auto var(--s2);font-size:var(--t-xs)}
+.badge.lvl-up{animation:lvlPop .6s cubic-bezier(.3,1.4,.5,1) both}
+.badge.lvl-up .ico{color:var(--yellow-deep)}
+@keyframes lvlPop{from{transform:scale(.8);opacity:0}to{transform:none;opacity:1}}
+.hurt-list{display:grid;gap:var(--s2);margin:var(--s3) 0}
+.hurt-pick{justify-content:flex-start;padding:0 var(--s4);text-align:left}
+.stop-rule{margin:var(--s3) 0;padding:var(--s3) var(--s4);border-left:4px solid var(--red);background:var(--red-soft);color:var(--red-ink);border-radius:6px;font-weight:700;font-size:var(--t-sm)}
+.swap-note{display:flex;align-items:center;gap:var(--s2);margin:0 0 var(--s3);padding:var(--s2) var(--s3);background:var(--gold-soft);color:var(--ink);border-radius:8px;font-weight:700;font-size:var(--t-sm)}
+body.timing:has(#timer.ph-done) #toast{bottom:calc(96px + env(safe-area-inset-bottom))}
+
 /* ===== Finish: the medal ceremony ===== */
 .done{text-align:center;width:100%;max-width:460px;margin:auto 0;padding-top:var(--s4)}
 .finish{position:relative;height:150px;display:grid;place-items:end center;overflow-x:clip}
@@ -1208,6 +1233,7 @@ const JOINT_AVOID = {
 function jointOK(m,age){
   const p=planPrivate(), on=p.steady===true?[...p.joints,'steady']:p.joints;
   if(m.no60&&age==='60') return false;
+  if((+p.avoid[m.id]||0)>Date.now()) return false;   // "Something hurt": left out for 14 days (v27, spec 6.3)
   return !on.some(j=>(JOINT_AVOID[j]||[]).includes(m.id));
 }
 const COOLDOWNS = [
@@ -1385,11 +1411,11 @@ function recordSession(w,rounds,partial,secs,started){
   const weekOf=()=>{ if(!late)return thisWeek(); const wk=weekKey(from), goal=goalFor(wk), n=weekCounts()[wk]||0;
     return {n,goal,hit:n>=goal,need:Math.max(0,goal-n),left:6-((from.getDay()+6)%7)}; };
   const before=doneDays().has(day), prevN=currentStreak(), wasHit=weekOf().hit;
-  const h=store.get(KEY.hist,[]);h.unshift({id:uid(),done,rounds,partial,secs,wod:w});store.set(KEY.hist,h.slice(0,500));
+  const h=store.get(KEY.hist,[]), hid=uid();h.unshift({id:hid,done,rounds,partial,secs,wod:w});store.set(KEY.hist,h.slice(0,500));
   const n=currentStreak(), wk=weekOf(), goalHit=!wasHit&&wk.hit;
   const milestone=goalHit&&isWeekMilestone(n);
   const course=courseAdd(w);
-  return {done,n,prevN,firstToday:!before,goalHit,week:wk,milestone,total:h.length,course};
+  return {id:hid,done,n,prevN,firstToday:!before,goalHit,week:wk,milestone,total:h.length,course};
 }
 /* One-time note for people who had the old daily streak (v25). New people pick a goal in the health check. */
 const WNOTE='wod.weeklyNote';
@@ -1496,7 +1522,7 @@ const workSeg = (it,secs,d,sub,note) => ({kind:'work',secs,id:it.id,pattern:it.p
 
 /* timed moves that stay still (plank, wall sit) vs. timed moves that keep moving (march, walks, carries) */
 const isHold = m => m.unit==='sec' && !['cardio','carry'].includes(m.pattern) && !/walk/.test(m.id);
-function buildMain(fmt,moves,min,level,f=1,easyIntervals=false){
+function buildMain(fmt,moves,min,level,f=1,easyIntervals=false,fewer=false){
   const segs=[]; let title,desc,short,items,rounds=null;
   if(fmt==='gentle'){
     items = moves.map(g=>({id:g.id,name:g.name,gym:'',pattern:'stretch',dose:'45 seconds, slow and easy',easier:'Make the movement smaller',steps:[g.how],feel:'A gentle stretch — never pain',avoid:'Anything that hurts'}));
@@ -1541,7 +1567,7 @@ function buildMain(fmt,moves,min,level,f=1,easyIntervals=false){
     desc=`Do the moves in order, then start again from the top for ${min} minutes. Go at a pace where you can still talk.`;
   } else {
     items = moves.map(m=>item(m,countDose(m,level,f)));
-    rounds = Math.max(2,Math.min(5,Math.round(min*60/(moves.length*45+60))));
+    rounds = Math.max(2,Math.min(5,Math.round(min*60/(moves.length*45+60)))-(fewer?1:0));   // one fewer after two "too hard" ratings, never under 2
     segs.push({kind:'rounds',secs:min*60,title:'Own Pace',list:items,target:rounds});
     title=`Own Pace`;
     short=`Go through the list ${rounds} times, your speed. Rest when needed.`;
@@ -1579,24 +1605,90 @@ function setStep(n){ const p=planState(); p.step=clampStep(n); savePlan(p); retu
 function setExpertN(n){ const p=planState(); p.expertN=Math.max(0,n|0); savePlan(p); return p.expertN; }
 /* the one way to change level: settings.level plus its step (a manual change starts at step 2, spec 5.4) */
 function setLevel(id,o={}){ const L=lvlKey(id); settings.level=L; saveSettings();
-  const p=planState(); p.step=clampStep(o.step===undefined?2:o.step); p.expertN=L==='expert'?Math.max(0,o.expertN|0):0; p.levelSince=Date.now(); savePlan(p); return levelState(); }
+  const p=planState(); p.step=clampStep(o.step===undefined?2:o.step); p.expertN=L==='expert'?Math.max(0,o.expertN|0):0; p.levelSince=Date.now(); p.stepAt=p.levelSince; savePlan(p); return levelState(); }
 const LADDER=['foundation','builder','advanced','expert'];
 const nextLevel = level => LADDER[LADDER.indexOf(lvlKey(level))+1]||null;
 const prevLevel = level => LADDER[LADDER.indexOf(lvlKey(level))-1]||null;
-/* Step-up prompt (v26 flow, replaced by the automatic level in v27): 12+ finished workouts at Foundation/Builder in 4 weeks */
-const readyToStepUp = level => !!nextLevel(level) && lvlKey(level)!=='advanced' && atLevel(level)>=12;
 /* First run of v27: the saved level is renamed once; people who already have workouts keep their level at step 2 (step 3 with 8+ workouts at it in the last 4 weeks, step 4 with 16+) */
 function migrateLevels(){
   const raw=store.get(KEY.settings,null);
   if(raw&&typeof raw==='object'&&raw.level!==undefined&&raw.level!==settings.level) saveSettings();
-  const sa=store.get('wod.stepAsked',null);   // "asked about stepping up" flags were keyed by the old ids
-  if(sa&&typeof sa==='object'){ const n={}; for(const k of Object.keys(sa)) n[lvlKey(k)]=sa[k]; if(JSON.stringify(n)!==JSON.stringify(sa)) store.set('wod.stepAsked',n); }
   const pl=store.get(PKEY,null);
   if(pl&&typeof pl==='object'&&!Array.isArray(pl)&&Number.isInteger(pl.step)) return;
   const c=store.get(CKEY,null);
   if(!(histAll().length||(c&&c.count>0)||restoredDays().length)) return;   // brand new: the setup questions (or their defaults) decide
   const n=atLevel(settings.level), p=planState();
   p.step=n>=16?4:n>=8?3:2; p.expertN=0; p.levelSince=Date.now(); savePlan(p);
+}
+/* ===== Rating and automatic level (v27, spec 6) =====
+   A rating lives on the History entry (rating: 'easy'|'right'|'hard'). Step, expertN, levelSince and stepAt (when the step last changed) live in wod.plan.
+   The one-shot "easiest format and one fewer set" flag is planPrivate().easyNext (this phone only). */
+const RATINGS = {easy:{l:'Too easy',s:'I could have done a lot more.'},right:{l:'Just right',s:'Hard, but I could do a bit more.'},hard:{l:'Too hard',s:'I had to stop or slow down a lot.'}};
+/* the workout kinds that are never rated: partial, Sore days, E sessions, sprints, comeback route, Tired days */
+function ratingKind(w,partial){
+  if(partial||!w||!w.settings) return false;
+  const R=w.reasons||[];
+  return !(w.sprint||w.comeback||/^Comeback/.test(String(w.pre||'')+String(w.title||''))||w.fmt==='gentle'||sessionOf(w)==='E'||R.includes('sore')||R.includes('tired'));
+}
+/* ... and a level the health check or comeback route forced is not the one the step belongs to */
+const ratingAsked = (w,partial) => ratingKind(w,partial) && lvlKey(w.settings.level)===lvlKey(settings.level);
+const ratedList = () => histAll().filter(e=>!e.partial&&RATINGS[e.rating]);   // newest first; "in a row" counts rated workouts only
+function rateRun(kind,since){ let n=0; for(const e of ratedList()){ if(e.done<since||e.rating!==kind) break; n++; } return n; }
+/* 12 unrated workouts in a row (the ones that could have been rated) while at step 4-5: the rating gets a "help us" line */
+function needsRatingHelp(){
+  if(levelState().step<4) return false;
+  let n=0; for(const e of histAll()){ if(e.partial||!ratingKind(e.wod,false)) continue; if(RATINGS[e.rating]) return false; if(++n>=12) return true; }
+  return false;
+}
+const LVL_GAP=14*DAY, LVL_MIN=6;
+/* null when a level change is allowed: one every 14 days, and only after 6+ finished workouts at this level since the last change */
+function levelChangeBlock(){
+  const ls=levelState();
+  if(ls.levelSince&&Date.now()-ls.levelSince<LVL_GAP) return 'days';
+  const n=histAll().filter(e=>!e.partial&&e.done>=ls.levelSince&&lvlKey(e.wod&&e.wod.settings&&e.wod.settings.level)===ls.level).length;
+  return n<LVL_MIN?'count':null;
+}
+const levelUpBlock = () => levelChangeBlock() || (screenBlocked()||effective(settings,[]).light||courseState().comeback ? 'health' : null);
+function moveStep(n){ const p=planState(); p.step=clampStep(n); p.stepAt=Date.now(); savePlan(p); return p.step; }
+function undoLevel(snap){
+  settings.level=snap.level; saveSettings();
+  const p=planState(); p.step=snap.step; p.expertN=snap.expertN; p.levelSince=snap.levelSince; p.stepAt=snap.stepAt; savePlan(p);
+  const pp=planPrivate(); if(snap.easyNext) pp.easyNext=true; else delete pp.easyNext; savePlanPrivate(pp);
+}
+/* Save the rating on the History entry and apply spec 6.2. Returns {step:'up'|'down'|null, level:'up'|'down'|null, easy, from, to, snap} */
+function applyRating(id,rating){
+  const h=histAll(), e=h.find(x=>x.id===id);
+  if(!e||!RATINGS[rating]||e.rating) return null;
+  e.rating=rating; store.set(KEY.hist,h);
+  const ls=levelState(), pl=planState(), stepAt=+pl.stepAt||0;
+  const snap={level:ls.level,step:ls.step,expertN:ls.expertN,levelSince:ls.levelSince,stepAt,easyNext:!!planPrivate().easyNext};
+  const out={step:null,level:null,easy:false,from:ls.level,to:ls.level,snap};
+  let up=false, down=false;
+  if(rating==='easy') up=true;
+  else if(rating==='right') up=rateRun('right',Math.max(ls.levelSince,stepAt))>=3;
+  else { down=true; out.easy=rateRun('hard',ls.levelSince)>=2; }
+  if(up){
+    if(ls.step<5){ moveStep(ls.step+1); out.step='up'; }
+    else if(!levelUpBlock()){
+      if(ls.level==='expert') setLevel('expert',{step:1,expertN:ls.expertN+1}); else setLevel(nextLevel(ls.level),{step:1});
+      out.level='up'; }
+  } else if(down){
+    if(ls.step>1){ moveStep(ls.step-1); out.step='down'; }
+    else if(out.easy && !(ls.level==='foundation') && !levelChangeBlock()){
+      if(ls.level==='expert'&&ls.expertN>0) setLevel('expert',{step:3,expertN:ls.expertN-1}); else setLevel(prevLevel(ls.level),{step:3});
+      out.level='down'; }
+  }
+  if(out.easy){ const pp=planPrivate(); pp.easyNext=true; savePlanPrivate(pp); }
+  const ns=levelState(); out.to=ns.level; out.snap.after={level:ns.level,step:ns.step,expertN:ns.expertN};
+  return out;
+}
+/* No ratings: 8 unrated finished workouts at this level since the last step change (and inside 4 weeks) give +1 step, up to step 4. Never a level change. */
+function evalFallback(){
+  const ls=levelState(); if(ls.step>=4) return false;
+  const since=Math.max(ls.levelSince,+planState().stepAt||0,Date.now()-28*DAY);
+  const n=histAll().filter(e=>!e.partial&&e.done>=since&&!RATINGS[e.rating]&&lvlKey(e.wod&&e.wod.settings&&e.wod.settings.level)===ls.level).length;
+  if(n<8) return false;
+  moveStep(ls.step+1); return true;
 }
 /* T4 springy moves: Advanced or Expert, joint-friendly off, under 60, 4+ weeks of history, 6+ workouts in the last 4 weeks */
 const springOK = s => lvI(s.level)>=2 && !s.jf && s.age!=='60' && !s.light && weeksActive()>=4 && finishedSince(28).length>=6;
@@ -1804,6 +1896,9 @@ function tendonPrep(s,R,ok){
 const MIX_FMT = {foundation:['rounds','intervals'],builder:['rounds','intervals','emom'],advanced:['emom','intervals','amrap','rounds'],expert:['emom','intervals','amrap','rounds']};
 function generate(base,reasons=[]){
   const R=new Set(reasons), s=effective(base,reasons);
+  // "Too hard" twice in a row (spec 6.2): this one workout is the lighter kind (easiest format, one fewer set), then the flag is gone. Sore days keep it for the next one.
+  let easyNext=false; { const pp=planPrivate(); if(pp.easyNext&&!R.has('sore')){ easyNext=true; delete pp.easyNext; savePlanPrivate(pp); } }
+  if(easyNext) s.easy=true;
   if(!SPLIT[s.mins]) s.mins=[5,10,15,20,30].reduce((b,m)=>Math.abs(m-s.mins)<Math.abs(b-s.mins)?m:b,15);   // never a length the splits do not have
   { const ls=levelState(), same=s.level===ls.level;   // a level the health check or a comeback route forces is not the one the step belongs to: step 1
     GEN={prog:stepFactor(s.level,same?ls.step:1,same?ls.expertN:0),gentleInt:gentleIntervals(s)}; }
@@ -1829,6 +1924,7 @@ function generate(base,reasons=[]){
     // formats Mixed days draw from, by level (spec 5.2); a Style picked by hand still works whenever the safety list above allows it
     const byLevel = (MIX_FMT[s.level]||MIX_FMT.advanced).filter(f=>allowed.includes(f));
     fmt = (s.format==='any'||!allowed.includes(s.format)) ? pick(byLevel) : s.format;
+    if(easyNext) fmt='rounds';   // Own Pace: the easiest format at every level
     const moves = pickMoves(pool,k,s.equip.some(e=>e!=='none'),s.level);
     // A3: 60+ always gets one balance move in the main workout (replaces core/cardio/carry/calf, else added)
     if(s.tilt==='balance'){ const bal=tierOrder(shuffleW(pool.filter(m=>m.pattern==='balance'),s.level),s.level); if(bal.length>=2) moves.splice(0,moves.length,...bal.slice(0,Math.max(2,Math.min(k,bal.length)))); }
@@ -1844,7 +1940,7 @@ function generate(base,reasons=[]){
         if(ix<0 && moves.filter(m=>m.pattern==='balance').length>=3) ix=moves.map(m=>m.pattern).lastIndexOf('balance');
         if(ix>=0) moves[ix]=rm; else if(moves.length<=k) moves.push(rm); }   // 60+ already used that slot for balance: add the turn as one more move
     }
-    main = buildMain(fmt,moves,mm,s.level,R.has('tired')?0.7:s.lite?0.8:1,R.has('tired')||!!s.easy);
+    main = buildMain(fmt,moves,mm,s.level,R.has('tired')?0.7:s.lite?0.8:1,R.has('tired')||!!s.easy,easyNext);
   }
   const mMin = fmt==='gentle' ? sp.m : sp.m-pm;
   let warm = shuffle(WARMUPS.filter(ok)).slice(0,sp.w*2);
@@ -1859,7 +1955,7 @@ function generate(base,reasons=[]){
     ...cool.map((t,i)=>({kind:'cool',secs:30,id:t.id,pattern:'stretch',title:t.name,sub:`Cool-down ${i+1} of ${cool.length}`,how:t.how})),
   ];
   return {id:uid(),created:Date.now(),settings:{...s,equip:[...s.equip]},reasons:[...R],fmt,fmtGym:FORMAT_GYM[fmt],title:main.title,desc:main.desc,short:main.short,
-    items:main.items,warm,cool,w:sp.w,c:sp.c,m:mMin,p:prep&&fmt!=='gentle'?pm:0,prep:prep&&fmt!=='gentle'?prep.items:[],segments,cheer:pick(CHEERS),str};
+    gentleNext:easyNext||undefined,items:main.items,warm,cool,w:sp.w,c:sp.c,m:mMin,p:prep&&fmt!=='gentle'?pm:0,prep:prep&&fmt!=='gentle'?prep.items:[],segments,cheer:pick(CHEERS),str};
 }
 
 /* ================= STATE ================= */
@@ -1871,6 +1967,14 @@ if(!settings.focus) settings.focus='mixed';
 const saveSettings=()=>store.set(KEY.settings,settings);
 let current=null, tab='gen';
 const levelLabel = id => (LEVELS.find(l=>l.id===lvlKey(id))||{}).label||id;
+/* Level on the bib (spec 5.5): "Level: Builder · step 3 of 5" with a small bar; Expert x2 reads "Expert x2 · step 1 of 5".
+   A level the health check forces has no step of its own, so it shows the name only. */
+function levelLine(level){
+  const ls=levelState(), L=lvlKey(level);
+  if(L!==ls.level) return `<span class="lvl-text">Level: ${esc(levelLabel(L))}</span>`;
+  const name=ls.level==='expert'&&ls.expertN>0?`Expert x${ls.expertN+1}`:`Level: ${levelLabel(ls.level)}`;
+  return `<span class="lvl-text">${esc(name)} · step ${ls.step} of 5</span><i class="lvl-bar" role="img" aria-label="Step ${ls.step} of 5"><i style="width:${ls.step*20}%"></i></i>`;
+}
 
 /* ================= HOME ================= */
 function renderHome(){
@@ -1886,7 +1990,7 @@ function bibInner(o){
   return `<i class="pin tl"></i><i class="pin tr"></i><i class="pin bl"></i><i class="pin br"></i>
     <div class="bib-top"><span>${esc(SHORT_NAME.toUpperCase())}</span><span>${esc(todayLabel())}</span></div>
     <div class="bib-body"><div class="bib-num">${o.num}</div><div class="bib-meta"><div class="bib-unit">${esc(o.unit)}</div><div class="bib-name">${o.name}</div></div></div>
-    <div class="bib-tear">${o.rows.filter(Boolean).map(r=>`<span>${r}</span>`).join('')}${o.change?'<span class="bib-change">Change settings</span>':''}</div>`;
+    <div class="bib-tear">${o.level?`<span class="bib-lvl">${o.level}</span>`:''}${o.rows.filter(Boolean).map(r=>`<span>${r}</span>`).join('')}${o.change?'<span class="bib-change">Change settings</span>':''}</div>`;
 }
 function renderStreakCard(){ $('#streak').innerHTML=streakHtml(); renderRankStrip(); }
 function streakHtml(){
@@ -1912,6 +2016,7 @@ function renderSummary(){
   const rs=todayReasons(), tc=todayChoice(), s=effective(tc.base||settings,rs);
   const fx=REASONS.filter(r=>rs.includes(r.id)&&r.id!=='busy').map(r=>`<b class="adj">${esc(r.effect)}</b>`);
   $('#summary').innerHTML=bibInner({num:tc.mins,unit:'minutes',name:esc(levelLabel(s.level)),
+    level:levelLine(s.level),
     rows:[s.focus==='strength'&&!rs.includes('sore')?'<b class="adj">Strength</b>':'', esc(equipSummary(s.equip)), s.jf?'Joint-friendly':'', s.light?'<b class="adj">Light mode</b>':'', s.easy?`<b class="adj">Lighter: you lifted ${liftedToday()&&!liftedYesterday()?'today':'yesterday'}</b>`:'', ...fx], change:true});
   renderPlanCard(); setDock();
 }
@@ -1979,6 +2084,7 @@ function openCustomize(){
     <div class="opt-group"><h3>Focus <button class="icon-btn" data-help="focus" aria-label="Mixed or Strength?">${icon('i-help')}</button></h3>${seg('focus',FOCUS,curFocus)}
       <p class="note" id="strNote" hidden>Tick Dumbbells or Kettlebell below for a real strength day.</p></div>
     <div class="opt-group"><h3>Level <button class="icon-btn" data-help="level" aria-label="Which level am I?">${icon('i-help')}</button></h3>${seg('level',LEVELS,settings.level)}
+      <p class="lvl-now" id="lvlNow">${levelLine(effective(settings,[]).level)}</p>
       ${lightNote()}${effective(settings,[]).light==='clear'?'<p class="muted-line">(Foundation until your doctor OKs more)</p>':''}</div>
     <div class="opt-group"><h3>Age group <button class="icon-btn" data-help="age" aria-label="Why ask my age?">${icon('i-help')}</button></h3>${seg('age',AGES,settings.age)}</div>
     <div class="opt-group"><h3>Marker on your course</h3><button class="btn" id="runnerOpen"><img src="images/progress/runner-${settings.runner||'woman'}.png" alt="" style="width:14px;height:32px">Change marker</button></div>
@@ -2008,7 +2114,7 @@ function openCustomize(){
       b.querySelectorAll('[data-k]').forEach(x=>x.onclick=()=>{buzz(8);const k=x.dataset.k, v=x.dataset.v;
         if(k==='mins'||k==='focus'||k==='format'){ if(k==='mins'){settings.mins=+v;saveSettings();} else savePick(k,v); sync(); refreshToday(); return; }
         if(k==='level'){ if(lvlKey(v)!==lvlKey(settings.level)) setLevel(v); else return; } else { settings[k]=v;saveSettings(); }
-        x.parentNode.querySelectorAll('button').forEach(y=>y.setAttribute('aria-pressed',y===x));sync();refreshToday();});
+        x.parentNode.querySelectorAll('button').forEach(y=>y.setAttribute('aria-pressed',y===x));if(k==='level'){const ln=b.querySelector('#lvlNow');if(ln)ln.innerHTML=levelLine(effective(settings,[]).level);}sync();refreshToday();});
       b.querySelectorAll('[data-eq]').forEach(x=>x.onclick=()=>{buzz(8);const id=x.dataset.eq;
         settings.equip=settings.equip.includes(id)?settings.equip.filter(e=>e!==id):[...settings.equip,id];saveSettings();
         x.setAttribute('aria-pressed',settings.equip.includes(id));sync();refreshToday();});
@@ -2125,8 +2231,127 @@ function swapRetired(w){
   (w.segments||[]).forEach(g=>{ fix(g); (g.list||[]).forEach(fix); });
   return w;
 }
-function showWod(w){
-  swapRetired(w);
+/* ===== Saved, repeated and resumed workouts follow today's settings (v27, spec 6.4) =====
+   A main move that today's filters leave out (ticked joints and the falls answer, 60+, Joint-friendly, "Something hurt", At work floor/equipment,
+   Back ticked for turning moves) is swapped for an allowed move of the same pattern and the nearest tier (same equipment if possible), with its dose
+   worked out again for the current level. History records are never touched: a repeat works on a copy. Warm-up and cool-down stay as saved. */
+const SWAPPED = new WeakMap();   // workout -> how many moves were swapped (shown as one line on the workout view)
+function fitFilter(){
+  const rs=todayReasons(), s=effective(settings,rs), desk=rs.includes('desk'), back=planPrivate().joints.includes('back');
+  const ok=m=>!!m&&jointOK(m,s.age)&&(!s.jf||m.jf)&&!(desk&&(m.floor||m.equip!=='none'))&&!(back&&m.pattern==='rotate');
+  const have=m=>m.equip==='none'||s.equip.includes(m.equip);
+  return {s,ok,have,desk};
+}
+function liftRepsFor(m,lvl,w){
+  const st=w.str||{}, tired=(w.reasons||[]).includes('tired')||!!(w.settings&&w.settings.easy);
+  const base = st.slow ? (m.each?5:6) : st.weighted&&(m.equip==='db'||m.equip==='kb') ? (m.each?STR_REPS[lvl]*0.75:STR_REPS[lvl]) : Math.min(m.reps[Math.min(2,lvI(lvl))]*GEN.prog, capOf(m,lvI(lvl)));
+  return Math.max(3,Math.round(base*(tired&&!st.slow?0.8:1)));
+}
+function swapToFit(w,o={}){
+  if(!w||w.sprint||!Array.isArray(w.items)) return 0;
+  const {s,ok,have}=fitFilter(), lvl=lvlKey(s.level), ls=levelState(), same=lvl===ls.level;
+  const g0=GEN; GEN={prog:stepFactor(lvl,same?ls.step:1,same?ls.expertN:0),gentleInt:gentleIntervals(s)};
+  const fromW=o.fromWork||0, fromL=o.fromList||0, R=w.reasons||[], st=w.str||null, nl=st?st.lifts:0;
+  const eachN=x=>x.each?' each side':'';
+  let n=0;
+  try{
+    const segs=w.segments||[];
+    const bad=it=>{ const m=MOVE_BY_ID[it.id]; return m?!ok(m):false; };
+    const gentleOk=g=>jointOK(g,s.age)&&!(fitFilter().desk&&g.floor);
+    const gentleBad=it=>{ const g=GENTLE.find(x=>x.id===it.id); return !!g&&!gentleOk(g); };
+    const used=new Set([...w.items,...(w.prep||[])].map(i=>i.id));
+    const pickFor=(it,old,kind)=>{
+      const lift=kind==='lift', oldT=tierOf(old), hi=TIER_RANGE[lvl][1];
+      const baseOk=c=>ok(c)&&have(c)&&!used.has(c.id)&&c.id!==old.id;
+      const liftOk=c=>!lift||(c.unit==='reps'&&[...LOWER,...UPPER].includes(c.pattern)&&!STR_SKIP.has(c.id)&&['none','db','kb','band','bar'].includes(c.equip));
+      const timedOk=c=>kind!=='emom'||c.unit===old.unit;
+      const wt=c=>c.equip==='db'||c.equip==='kb';   // a lift keeps its kind (weights or body weight) when it can, then its exact equipment
+      const rank=(a,b)=>{ const f=c=>[tierOf(c)>hi&&tierOf(c)>oldT?1:0,lift&&wt(c)!==wt(old)?1:0,Math.abs(tierOf(c)-oldT),c.equip===old.equip?0:1,c.unit===old.unit?0:1,c.each===old.each?0:1];
+        const A=f(a),B=f(b); for(let i=0;i<A.length;i++) if(A[i]!==B[i]) return A[i]-B[i]; return 0; };
+      const same=MOVES.filter(c=>baseOk(c)&&liftOk(c)&&timedOk(c)&&c.pattern===old.pattern&&(kind!=='prep'||(PREP_IDS.includes(c.id)&&c.each===old.each))).sort(rank);
+      if(same.length||kind==='prep') return same[0]||null;
+      return null;
+    };
+    const anyFallback=(old,kind)=>{   // easiest allowed move of any pattern (lifts: any lift; timed Every Minute: same unit)
+      const lift=kind==='lift';
+      const c=MOVES.filter(c=>ok(c)&&have(c)&&!used.has(c.id)&&c.pattern!=='rotate'&&(!lift||(c.unit==='reps'&&[...LOWER,...UPPER].includes(c.pattern)&&!STR_SKIP.has(c.id)&&['none','db','kb','band','bar'].includes(c.equip)))&&(kind!=='emom'||c.unit===old.unit))
+        .sort((a,b)=>tierOf(a)-tierOf(b)||(a.equip==='none'?0:1)-(b.equip==='none'?0:1));
+      return c[0]||null;
+    };
+    const replaceAt=(it,old,m,kind,ix)=>{
+      const oldId=it.id, f=R.includes('tired')?0.7:(w.settings&&w.settings.lite)?0.8:1;
+      const finTired=R.includes('tired')||!!(w.settings&&w.settings.easy), ff=finTired?0.7:1;
+      let itemDose, segDose, setSecs=null;
+      if(kind==='lift'){ const r=liftRepsFor(m,lvl,w); itemDose=`${st.sets} sets of ${r} times${eachN(m)}`; segDose=`${r} times${eachN(m)}`; }
+      else if(kind==='prep'){ const sg=segs.find(g=>g.prep&&g.id===oldId), H=sg?sg.secs:45; itemDose=m.each?`${H} seconds each side`:`Hold for ${H} seconds`; segDose=`Hold for ${H} seconds`; }
+      else if(kind==='emom'){ const fx=ix>=nl&&st?ff:f; let v=m.unit==='sec'?Math.min(+(dose(m,lvl,0.7*fx).match(/\d+/)[0]),m.each?20:40):0;
+        itemDose=v?doseText(m,v):dose(m,lvl,0.7*fx); segDose=itemDose; setSecs=v?v*(m.each?2:1):60; if(!v) setSecs=60; }
+      else if(kind==='intervals'){ const sg=segs.find(g=>g.kind==='work'&&g.id===oldId), W=sg?sg.secs:30; itemDose=isHold(m)?`Hold for ${W} seconds`:`${W} seconds, steady pace`; segDose=itemDose; }
+      else { const fx=ix>=nl&&st?ff:f; itemDose=countDose(m,lvl,fx); segDose=itemDose; }
+      const wasLoad=it.load;
+      const put=o=>{ o.id=m.id; if('name' in o) o.name=m.name; if('title' in o) o.title=m.name; if('gym' in o) o.gym=m.gym; if('pattern' in o) o.pattern=m.pattern;
+        for(const k of ['easier','steps','feel','avoid']) if(k in o) o[k]=m[k]; };
+      put(it); it.dose=itemDose;
+      if(kind==='lift'&&st.weighted&&typeof wasLoad==='string'){ const oh=liftHint(oldId)||'', nh=liftHint(m.id)||''; it.load=oh&&wasLoad.endsWith(oh)?wasLoad.slice(0,-oh.length)+nh:wasLoad+nh; }
+      segs.forEach((g,gi)=>{
+        if(g.kind==='work'&&g.id===oldId&&gi>=fromW){ put(g); g.dose=segDose;
+          if(kind==='emom'){ g.secs=setSecs; if(['Switch sides halfway.','Rest comes next.','Done early? Rest till the minute ends.'].includes(g.note)) g.note=m.unit==='sec'?(m.each?'Switch sides halfway.':'Rest comes next.'):'Done early? Rest till the minute ends.';
+            const nx=segs[gi+1]; if(nx&&nx.kind==='rest'&&/rest till the next minute/.test(nx.sub||'')) nx.secs=Math.max(0,60-setSecs); }
+          if(kind==='lift'&&'last' in g){ const lw=st.weighted?lastLift(m.id):null; g.last=lw?wText(lw):''; } }
+        if(Array.isArray(g.list)&&gi>=fromL) g.list.forEach(x=>{ if(x.id===oldId){ put(x); x.dose=itemDose; } });
+      });
+      used.add(m.id); n++;
+    };
+    const dropAt=(it,kind)=>{
+      const oldId=it.id; w.items.splice(w.items.indexOf(it),1);
+      for(let gi=segs.length-1;gi>=0;gi--){ const g=segs[gi];
+        if(g.kind==='work'&&g.id===oldId&&gi>=fromW){ const nx=segs[gi+1], pv=segs[gi-1];
+          if(nx&&nx.kind==='rest'&&/rest till the next minute/.test(nx.sub||'')) segs.splice(gi,2);   // Every Minute: the rest that fills this minute goes with it
+          else if(kind==='intervals'){ if(nx&&nx.kind==='rest') segs.splice(gi,2); else if(pv&&pv.kind==='rest') segs.splice(gi-1,2); else segs.splice(gi,1); }   // Work & Rest: one rest per gap
+          else segs.splice(gi,1); }
+        else if(Array.isArray(g.list)&&gi>=fromL) g.list=g.list.filter(x=>x.id!==oldId); }
+      n++;
+    };
+    // main moves (lifts, finisher, Mixed list): the format of an item comes from where it sits
+    w.items.slice().forEach(it=>{
+      const ix=w.items.indexOf(it);
+      if(w.fmt==='gentle'){
+        if(!gentleBad(it)) return;
+        const c=GENTLE.filter(g=>!used.has(g.id)&&gentleOk(g))[0];
+        if(c){ const put=o=>{ o.id=c.id; if('name' in o) o.name=c.name; if('title' in o) o.title=c.name; if(Array.isArray(o.steps)) o.steps=[c.how]; };
+          const oldId=it.id; put(it); segs.forEach((g,gi)=>{ if(g.kind==='work'&&g.id===oldId&&gi>=fromW) put(g); }); used.add(c.id); n++; }
+        return; }
+      if(!bad(it)) return;
+      const old=MOVE_BY_ID[it.id], inLift=!!st&&ix<nl, fmt=st?(inLift?'lift':st.finFmt):w.fmt;
+      const kind=inLift?'lift':fmt==='emom'?'emom':fmt==='intervals'?'intervals':'list';
+      let m=pickFor(it,old,kind);
+      if(!m){
+        const keeps=w.items.length-1>=2 && !inLift;
+        if(keeps){ dropAt(it,kind); return; }
+        m=anyFallback(old,kind);
+      }
+      if(m) replaceAt(it,old,m,kind,ix);
+    });
+    // strong holds
+    (w.prep||[]).slice().forEach(it=>{
+      const old=MOVE_BY_ID[it.id]; if(!old||ok(old)) return;
+      const m=pickFor(it,old,'prep');
+      if(m) replaceAt(it,old,m,'prep',0);
+      else { // no hold left that fits: take it out (and the whole strong-holds part when none remain)
+        const oldId=it.id; w.prep.splice(w.prep.indexOf(it),1);
+        for(let gi=segs.length-1;gi>=0;gi--){ const g=segs[gi]; if(g.prep&&g.id===oldId&&gi>=fromW){ const nx=segs[gi+1], pv=segs[gi-1]; if(nx&&nx.kind==='rest'&&nx.phase==='Tendon prep') segs.splice(gi,2); else if(pv&&pv.kind==='rest'&&pv.phase==='Tendon prep') segs.splice(gi-1,2); else segs.splice(gi,1); } }
+        if(!w.prep.length){ for(let gi=segs.length-1;gi>=0;gi--) if(segs[gi].phase==='Tendon prep'&&gi>=fromW) segs.splice(gi,1); w.p=0; }
+        n++; }
+    });
+    { const rd=segs.find(g=>g.kind==='ready'&&g.phase==='Tendon prep'), hn=segs.filter(g=>g.prep&&g.kind==='work').length;
+      if(rd&&hn&&/strong holds/.test(rd.sub||'')) rd.sub=rd.sub.replace(/^\d+/,hn); }
+  } finally { GEN=g0; }
+  if(n) SWAPPED.set(w,(SWAPPED.get(w)||0)+n);
+  return n;
+}
+const swapNoteText = n => `We swapped ${n} move${n===1?'':'s'} to fit your settings`;
+function showWod(w,fit){
+  swapRetired(w); if(fit) swapToFit(w);
   $('#view-home').hidden=true; const v=$('#view-wod'); v.hidden=false; v.classList.remove('view-in'); void v.offsetWidth; v.classList.add('view-in');
   renderWod(w,v); setDock(); window.scrollTo({top:0});
 }
@@ -2143,6 +2368,7 @@ function renderWod(w,el){
       rows:[esc(levelLabel(s.level)), esc(eq.length?eq.join(', '):'No equipment'), s.jf?'Joint-friendly':'', s.light?'<b class="adj">Light mode</b>':'', ...adj.map(r=>`<b class="adj">${icon(r.icon)}${esc(r.label)}</b>`)]})}</div>
     ${w.why&&dayKey(new Date(w.created))===dayKey()?`<div class="why-row"><p class="why" id="whyLine"><b>${esc(w.why.split(': ')[0])}:</b> ${esc(w.why.split(': ').slice(1).join(': '))}</p><button class="link" data-act="change">Change it</button></div>`:''}
     <p class="lede">${esc(w.short||FMT_SHORT[w.fmt]||'')}</p>
+    ${SWAPPED.get(w)?`<p class="swap-note" id="swapNote" role="status">${icon('i-shuffle')}<span>${swapNoteText(SWAPPED.get(w))}</span></p>`:''}
     <div class="tools">
       <button class="tool press ${isSaved?'on':''}" data-act="save">${icon('i-star')}<span>${isSaved?'Saved':'Save'}</span></button>
       <button class="tool press" data-act="copy">${icon('i-copy')}Copy</button>
@@ -2247,7 +2473,7 @@ function renderSaved(){
       <button class="icon-btn press" data-del="${w.id}" aria-label="Remove">${icon('i-trash')}</button></div>`).join('')
     : emptyState('i-star','Tap <b>Save</b> on a workout you like. It shows up here.'));
   bindEmpty(el);
-  el.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{current=sv.find(x=>x.id===b.dataset.open);showTab('gen');showWod(current);});
+  el.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{current=sv.find(x=>x.id===b.dataset.open);showTab('gen');showWod(current,true);});
   el.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>removeWithUndo(KEY.saved,b.dataset.del,renderSaved,'Removed'));
 }
 function renderHist(){
@@ -2265,7 +2491,7 @@ function renderHist(){
       <button class="link press" data-del="${e.id}">Delete</button></div>`;}).join('')
     : emptyState('medal','Your medals show up here. The first one is waiting. Kaya mo \'yan!'));
   bindEmpty(el);
-  el.querySelectorAll('[data-redo]').forEach(b=>b.onclick=()=>{current=h.find(x=>x.id===b.dataset.redo).wod;showTab('gen');showWod(current);});
+  el.querySelectorAll('[data-redo]').forEach(b=>b.onclick=()=>{current=h.find(x=>x.id===b.dataset.redo).wod;showTab('gen');showWod(current,true);});
   el.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>removeWithUndo(KEY.hist,b.dataset.del,renderHist,'Deleted'));
 }
 function showTab(t){
@@ -2468,8 +2694,7 @@ function courseAdd(w){
   store.set(CKEY,c); return {count:c.count,medal};
 }
 function courseMedalBadge(u){
-  const lower=u.lv&&!effective(settings,[]).light&&LVORD[lvlKey(settings.level)]<LVORD[u.lv];   // no step-up offer in light or moderate mode
-  return `<div class="badge c-medal"><img src="images/progress/medal-${u.medal}.png" alt=""><span>Rest stop reached! You earned the ${esc(u.mlabel)}.${lower?` <button class="linkish" id="courseStep" data-lv="${u.lv}">Set level to ${esc(levelLabel(u.lv))}</button>`:''}${u.pick?' Pick your next block on Today.':''}</span></div>`;
+  return `<div class="badge c-medal"><img src="images/progress/medal-${u.medal}.png" alt=""><span>Rest stop reached! You earned the ${esc(u.mlabel)}.${u.pick?' Pick your next block on Today.':''}</span></div>`;
 }
 const cpx=(x,y)=>`left:${(x/3.9).toFixed(2)}%;top:${(y/6.93).toFixed(2)}%`;
 
@@ -3359,6 +3584,56 @@ function endEarly(){
   if(activeSecs()>=PARTIAL_SECS) return finish(true);
   closeTimer(); toast('Stopped. Workouts count after 3 minutes.');
 }
+/* ===== Finish screen: the rating, level moves and "Something hurt" (v27, spec 6.1-6.3) ===== */
+const ratingHtml = help => `<div class="rate" id="rate"><h3 id="rateQ">How did that feel?</h3>${help?'<p class="rate-help">Help us set the right level</p>':''}
+  <div role="group" aria-labelledby="rateQ">${Object.entries(RATINGS).map(([k,v])=>`<button class="rate-btn" data-rate="${k}"><b>${v.l}</b><span>${v.s}</span></button>`).join('')}</div></div>`;
+const levelName = ls => ls.level==='expert'&&ls.expertN>0 ? `Expert x${ls.expertN+1}` : levelLabel(ls.level);
+function wireRating(root,id,w,asked){
+  const hb=root.querySelector('#hurt'); if(hb) hb.onclick=()=>openHurt(w);
+  root.querySelectorAll('[data-rate]').forEach(b=>b.onclick=()=>{ buzz(10);
+    const out=applyRating(id,b.dataset.rate); if(!out) return;
+    const box=root.querySelector('#rate'), ls=levelState(), lv=root.querySelector('#d-lvl');
+    let line='Thanks! Noted.';
+    if(out.level==='up') line='Thanks!';
+    else if(out.step==='up') line='Thanks! Next workouts will be a little harder.';
+    else if(out.step==='down') line='Thanks! Next workouts will be a little easier.';
+    else if(out.level==='down') line='Thanks! We eased things off a little.';
+    else if(out.easy) line='Thanks! Your next workout will be a lighter one.';
+    box.classList.add('done'); box.setAttribute('role','status'); box.innerHTML=`<p class="rate-thanks">${esc(line)}</p>`;
+    if(out.level){
+      const up=out.level==='up', msg=up?`Moved up to ${levelName(ls)}`:'We eased things off a little';
+      if(up) lv.innerHTML=`<div class="badge gold lvl-up">${icon('i-trophy')}<span><b>Level up!</b> You are now ${esc(levelName(ls))}. Kaya mo 'yan!</span></div>`;
+      toast(msg,{label:'Undo',run:()=>{ undoLevel(out.snap); const b2=levelState(); box.innerHTML=`<p class="rate-thanks">${esc(`Level is back to ${levelName(b2)}.`)}</p>`; lv.innerHTML=''; }});
+    }
+  });
+}
+function pruneAvoid(){
+  const pp=planPrivate(), now=Date.now(); let ch=false;
+  for(const k of Object.keys(pp.avoid)) if(!(+pp.avoid[k]>now)){ delete pp.avoid[k]; ch=true; }
+  if(ch) savePlanPrivate(pp);
+}
+const STOP_RULE='Stop if you feel sharp pain, chest pain or dizziness. If pain keeps coming back, check with a doctor.';
+function openHurt(w){
+  pruneAvoid();
+  const seen=new Set(), items=((w&&w.items)||[]).filter(i=>i&&i.id&&!seen.has(i.id)&&seen.add(i.id));
+  openSheet(`<h2>Something hurt?</h2><p class="lede">Which move was it? We will leave it out of your workouts for 14 days.</p>
+    <div class="hurt-list">${items.map((i,ix)=>`<button class="btn hurt-pick" data-hm="${ix}">${esc(plainOf(i))}</button>`).join('')}<button class="btn hurt-pick" data-hm="-1">Not sure</button></div>
+    <p class="stop-rule">${esc(STOP_RULE)}</p><button class="btn" data-close>Close</button>`, b=>{
+      b.querySelector('[data-close]').onclick=closeSheet;
+      b.querySelectorAll('[data-hm]').forEach(x=>x.onclick=()=>{ buzz(10);
+        const it=items[+x.dataset.hm]; if(it){ const pp=planPrivate(); pp.avoid[it.id]=Date.now()+14*DAY; savePlanPrivate(pp); }
+        hurtDone(it); });
+    });
+}
+function hurtDone(it){
+  openSheet(`<h2>${it?'Got it':'No problem'}</h2><p class="lede">${it?`We will leave out ${esc(plainOf(it))} for 14 days.`:'We did not change anything.'} Your level stays the same.</p>
+    <p class="stop-rule">${esc(STOP_RULE)}</p>
+    ${settings.jf?'':`<div class="opt-group"><p class="muted-line">Joint-friendly leaves out jumping and heavy overhead moves.</p><button class="btn" id="hurtJf">Turn on Joint-friendly</button></div>`}
+    <button class="btn primary" data-close>Done</button>`, b=>{
+      b.querySelector('[data-close]').onclick=closeSheet;
+      const j=b.querySelector('#hurtJf'); if(j) j.onclick=()=>{ settings.jf=true; saveSettings(); j.disabled=true; j.textContent='Joint-friendly is on'; };
+    });
+}
 /* what to say about the rest of the week (v25: rest days are part of the plan) */
 function finishTip(wk,goalHit){
   if(goalHit) return 'Weekly goal reached! Rest well. Extra workouts are a bonus.';
@@ -3377,10 +3652,9 @@ function finish(partial=false){
   LB.queue({client_id:uid(),minutes:Math.max(1,Math.round(secs/60)),planned:T.w.settings.mins,kind:T.w.fmt==='strength'?'strength':T.w.fmt==='gentle'?'gentle':'mixed',done_at:new Date(r.done).toISOString()});
   const from = r.goalHit ? r.prevN : r.n, wk=r.week;
   const tip = finishTip(wk,r.goalHit);
-  // A2: offer the next level once, after 12+ finished workouts at this level in 4 weeks (not while light mode is on)
-  const asked=store.get('wod.stepAsked',{}), lv=lvlKey(T.w.settings.level);
-  const step = !partial && !T.w.settings.light && lvlKey(settings.level)===lv && readyToStepUp(lv) && !asked[lv] ? nextLevel(lv) : null;
-  if(step){asked[lv]=true;store.set('wod.stepAsked',asked);}
+  // v27: the level moves by the one-tap rating (spec 6.2). Not asked: the workout kinds ratingAsked() leaves out. Those count toward the no-ratings fallback.
+  const askRate=ratingAsked(T.w,partial), help=askRate&&needsRatingHelp();
+  if(!partial&&!askRate&&lvlKey(T.w.settings.level)===lvlKey(settings.level)) evalFallback();
   // the newest history entry is this workout: compare it with the last finished one, and count the workouts on its day
   const [cur,...older]=histAll(), prev=older.find(e=>!e.partial), mm=x=>Math.max(1,Math.round(x/60));
   const enough=older.some(e=>dayKey(new Date(e.done))===dayKey(new Date(cur.done)));
@@ -3398,8 +3672,10 @@ function finish(partial=false){
       <h2>${partial?'Counts pa rin!':'Tapos na!'}</h2>
       <p class="vs">${vs}</p>
       ${enough?`<p id="d-enough">That's enough for today. Rest helps you get stronger.</p>`:''}
+      ${askRate?ratingHtml(help):''}
+      <div id="d-lvl" role="status"></div>
+      <button class="link rate-hurt" id="hurt">Something hurt</button>
       ${r.milestone?`<div class="badge">${icon('i-trophy')}<span>${wks(r.n)} in a row! Grabe, ang galing mo!</span></div>`:''}
-      ${step?`<div class="badge">${icon('i-trophy')}<span>${atLevel(T.w.settings.level)} workouts in 4 weeks. Ready for ${esc(levelLabel(step))}? <button class="linkish" id="stepUp">Step up</button></span></div>`:''}
       ${r.course&&r.course.medal?courseMedalBadge(r.course.medal):''}
       ${rec?`<div class="badge gold">${icon('i-flag')}<span>${rec.kind==='aid'?'A short recap of this part of your course is ready.':`Your ${rec.kind==='year'?'one-year':rec.m+'-workout'} recap is ready!`} <button class="linkish" id="seeRecap">See recap</button></span></div>`:''}
       ${wlLeft.length?`<div class="wl-fin">${wlLeft.map(x=>wlogHtml(x,false)).join('')}</div>`:''}
@@ -3412,9 +3688,8 @@ function finish(partial=false){
       <p class="tip">Drink water.${enough?'':' '+esc(tip)}</p>
     </div><div class="t-space"></div>
     <button class="cta" id="t-close" style="max-width:520px">Done</button></div>`;
-  $('#t-close').onclick=()=>{closeTimer();backHome();};
-  const cs=$('#courseStep'); if(cs) cs.onclick=()=>{setLevel(cs.dataset.lv);cs.parentNode.textContent=`Level set to ${levelLabel(cs.dataset.lv)}. Kaya mo 'yan!`;};
-  const su=$('#stepUp'); if(su) su.onclick=()=>{setLevel(step);su.parentNode.textContent=`Level set to ${levelLabel(step)}. Kaya mo 'yan!`;};
+  $('#t-close').onclick=()=>{ if(askRate&&!tm.querySelector('.rate.done')) evalFallback(); closeTimer();backHome();};   // skipped the rating: the no-ratings count still runs
+  wireRating(tm,r.id,T.w,askRate);
   wireWlog(tm);
   const sr=$('#seeRecap'); if(sr) sr.onclick=()=>openRecap(rec);
   rankAfterFinish();
@@ -3455,12 +3730,13 @@ function resumeLeft(r){ return mmss(r.w.segments.slice(r.i+1).reduce((a,x)=>a+(x
 function resumeTitle(r){ return String(r.w.title||'Your workout').replace(/ · .*$/,''); }
 function resumeTimer(r){
   if(T||P)return;
+  const nSw=swapToFit(r.w,{fromWork:r.i+1,fromList:r.i});   // the move on screen keeps going; later ones follow today's settings
   const now=Date.now(), segs=r.w.segments.map(norm);
   T={w:r.w,segs,i:r.i,end:now+r.remain,paused:true,remain:r.remain,rounds:r.rounds||0,lastBeep:null,half:r.remain<=segs[r.i].secs*500,int:null,started:now-(r.active||0)*1000,pausedMs:0,pauseAt:now,how:false,stopArmed:0};
   T.total=segs.reduce((a,x)=>a+x.secs,0);
   $('#toast').classList.remove('show');$('#timer').hidden=false;document.body.style.overflow='hidden';document.body.classList.add('timing');
   keepAwake(true);renderSeg();tick();T.int=setInterval(tick,200);
-  toast('Paused. Tap play when you are ready.');
+  toast(nSw?`${swapNoteText(nSw)}. Paused: tap play when you are ready.`:'Paused. Tap play when you are ready.');
 }
 function renderResumeRow(){
   const el=$('#resumeRow'); if(!el)return;
@@ -3707,13 +3983,13 @@ const BK = {
       if(k===CKEY&&!(v&&typeof v.count==='number')) continue;
       if(k===KEY.settings){ if(!v||typeof v!=='object') continue; v={...v}; if(v.level!==undefined) v.level=lvlKey(v.level); delete v.age; if(cur.age!==undefined) v.age=cur.age; }
       if(k==='wod.plan'){ if(!v||typeof v!=='object'||Array.isArray(v)) continue; v={v:1,goal:v.goal,setupDone:v.setupDone===true,setupAt:+v.setupAt||0,mins:MINS.includes(v.mins)?v.mins:undefined,
-        ...(Number.isInteger(v.step)&&v.step>=1&&v.step<=5?{step:v.step,expertN:Math.max(0,Math.min(50,v.expertN|0)),levelSince:+v.levelSince||0}:{})}; }   // level step (v27) only when it is valid; an old backup without one gets migrateLevels() on the next start
+        ...(Number.isInteger(v.step)&&v.step>=1&&v.step<=5?{step:v.step,expertN:Math.max(0,Math.min(50,v.expertN|0)),levelSince:+v.levelSince||0,stepAt:+v.stepAt||0}:{})}; }   // level step (v27) only when it is valid; an old backup without one gets migrateLevels() on the next start
       if(k==='wod.recaps'){ if(!v||typeof v!=='object'||!Array.isArray(v.list)) continue; v={...v,checkins:(store.get('wod.recaps',{}).checkins)||{}}; }
       localStorage.setItem(k,JSON.stringify(v));
     }
     // answers kept only on this phone win over the restored settings; with none here, the plan questions are asked again
     if(planPrivate().joints.length||planPrivate().steady){ const st=store.get(KEY.settings,{}); st.jf=true; localStorage.setItem(KEY.settings,JSON.stringify(st)); }
-    if(localStorage.getItem(PPKEY)===null){ const pl=planState(); localStorage.setItem(PKEY,JSON.stringify({v:1,goal:pl.goal,setupDone:false,setupAt:pl.setupAt,step:pl.step,expertN:pl.expertN,levelSince:pl.levelSince})); }
+    if(localStorage.getItem(PPKEY)===null){ const pl=planState(); localStorage.setItem(PKEY,JSON.stringify({v:1,goal:pl.goal,setupDone:false,setupAt:pl.setupAt,step:pl.step,expertN:pl.expertN,levelSince:pl.levelSince,stepAt:pl.stepAt})); }
     localStorage.setItem(BK_ON,'true'); localStorage.setItem(BK_DECL,'-1');
     this.reload('Welcome back! Your progress is restored.');
   },
@@ -4256,7 +4532,7 @@ $('#helpBtn').onclick=()=>showIntro(0);
 $('#safetyBtn').onclick=()=>showHelp('safety');
 $('#basicsRow').onclick=()=>{buzz(8);openBasics();};
 $('#basicsBtn').onclick=()=>{buzz(8);openBasics();};
-migrateLevels();
+migrateLevels(); pruneAvoid();
 renderHome();setDock();
 /* leaderboard start-up: invite links (?join=CODE) and the return from Google sign-in (?code=...) */
 (function(){ const q=new URLSearchParams(location.search), j=q.get('join');
