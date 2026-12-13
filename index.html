@@ -1617,8 +1617,9 @@ function migrateLevels(){
   const pl=store.get(PKEY,null);
   if(pl&&typeof pl==='object'&&!Array.isArray(pl)&&Number.isInteger(pl.step)) return;
   const c=store.get(CKEY,null);
-  if(!(histAll().length||(c&&c.count>0)||restoredDays().length)) return;   // brand new: the setup questions (or their defaults) decide
-  const n=atLevel(settings.level), p=planState();
+  const p=planState();
+  if(!(histAll().length||(c&&c.count>0)||restoredDays().length)){ p.step=2; p.expertN=0; savePlan(p); return; }   // brand new: step 2 is stored now (the setup questions decide the level), so the first workouts never trigger the count below and levelSince stays as it is
+  const n=atLevel(settings.level);
   p.step=n>=16?4:n>=8?3:2; p.expertN=0; p.levelSince=Date.now(); savePlan(p);
 }
 /* ===== Rating and automatic level (v27, spec 6) =====
@@ -1653,7 +1654,7 @@ const levelUpBlock = () => levelChangeBlock() || (screenBlocked()||effective(set
 function moveStep(n){ const p=planState(); p.step=clampStep(n); p.stepAt=Date.now(); savePlan(p); return p.step; }
 function undoLevel(snap){
   settings.level=snap.level; saveSettings();
-  const p=planState(); p.step=snap.step; p.expertN=snap.expertN; p.levelSince=snap.levelSince; p.stepAt=snap.stepAt; savePlan(p);
+  const p=planState(); p.step=snap.step; p.expertN=snap.expertN; p.levelSince=snap.levelSince; p.stepAt=Date.now(); savePlan(p);   // stepAt is now: ratings given before the undo do not count again
   const pp=planPrivate(); if(snap.easyNext) pp.easyNext=true; else delete pp.easyNext; savePlanPrivate(pp);
 }
 /* Save the rating on the History entry and apply spec 6.2. Returns {step:'up'|'down'|null, level:'up'|'down'|null, easy, from, to, snap} */
@@ -1664,10 +1665,10 @@ function applyRating(id,rating){
   const ls=levelState(), pl=planState(), stepAt=+pl.stepAt||0;
   const snap={level:ls.level,step:ls.step,expertN:ls.expertN,levelSince:ls.levelSince,stepAt,easyNext:!!planPrivate().easyNext};
   const out={step:null,level:null,easy:false,from:ls.level,to:ls.level,snap};
-  let up=false, down=false;
+  let up=false, down=false, hard1=false;
   if(rating==='easy') up=true;
   else if(rating==='right') up=rateRun('right',Math.max(ls.levelSince,stepAt))>=3;
-  else { down=true; out.easy=rateRun('hard',ls.levelSince)>=2; }
+  else { down=true; out.easy=rateRun('hard',ls.levelSince)>=2; hard1=rateRun('hard',Math.max(ls.levelSince,stepAt))>=2; }   // hard1: two Too hard ratings given at this step
   if(up){
     if(ls.step<5){ moveStep(ls.step+1); out.step='up'; }
     else if(!levelUpBlock()){
@@ -1675,7 +1676,7 @@ function applyRating(id,rating){
       out.level='up'; }
   } else if(down){
     if(ls.step>1){ moveStep(ls.step-1); out.step='down'; }
-    else if(out.easy && !(ls.level==='foundation') && !levelChangeBlock()){
+    else if(hard1 && !(ls.level==='foundation') && !levelChangeBlock()){
       if(ls.level==='expert'&&ls.expertN>0) setLevel('expert',{step:3,expertN:ls.expertN-1}); else setLevel(prevLevel(ls.level),{step:3});
       out.level='down'; }
   }
@@ -2039,7 +2040,7 @@ function equipSummary(eq){const x=eq.filter(e=>e!=='none').map(e=>EQUIP.find(q=>
 function renderSummary(){
   const rs=todayReasons(), tc=todayChoice(), s=effective(tc.base||settings,rs);
   const fx=REASONS.filter(r=>rs.includes(r.id)&&r.id!=='busy').map(r=>`<b class="adj">${esc(r.effect)}</b>`);
-  $('#summary').innerHTML=bibInner({num:tc.mins,unit:'minutes',name:esc(levelLabel(s.level)),
+  $('#summary').innerHTML=bibInner({num:tc.mins,unit:'minutes',name:'',   // the level (name, step and bar) is on the level line below, not twice
     level:levelLine(s.level),
     rows:[s.focus==='strength'&&!rs.includes('sore')?'<b class="adj">Strength</b>':'', esc(equipSummary(s.equip)), s.jf?'Joint-friendly':'', s.light?'<b class="adj">Light mode</b>':'', s.easy?`<b class="adj">Lighter: you lifted ${liftedToday()&&!liftedYesterday()?'today':'yesterday'}</b>`:'', ...fx], change:true});
   renderPlanCard(); setDock();
@@ -2657,9 +2658,9 @@ function acctChanged(){ if(tab==='rank')renderRank(); if(tab==='profile')renderP
    Kept in its own key so deleting History never moves you back. Stays on this phone. */
 const CKEY='wod.course';
 const UNITS=[
-  {id:'first',name:'First steps',len:8,medal:'beginner',mlabel:'Unit 1 medal',lv:'builder',lid:'foundation'},
-  {id:'beginner',name:'Build the habit',len:10,medal:'regular',mlabel:'Unit 2 medal',lv:'advanced',lid:'builder'},
-  {id:'regular',name:'Go further',len:12,medal:'regular',mlabel:'Unit 3 medal',lv:null,lid:'advanced'}];   // unit ids are stored in medals and recaps, so they keep their old names; level ids are in lv and lid
+  {id:'first',name:'First steps',len:8,medal:'beginner',mlabel:'Unit 1 medal',lid:'foundation'},
+  {id:'beginner',name:'Build the habit',len:10,medal:'regular',mlabel:'Unit 2 medal',lid:'builder'},
+  {id:'regular',name:'Go further',len:12,medal:'regular',mlabel:'Unit 3 medal',lid:'advanced'}];   // unit ids are stored in medals and recaps, so they keep their old names; level ids are in lv and lid
 /* medals saved before v26 carry the old label text: show the new one (looked up by unit id, or by the old text on saved recaps) */
 const OLD_MEDAL_LABEL={'Beginner badge':'Unit 1 medal','Regular badge':'Unit 2 medal','Regular finisher medal':'Unit 3 medal'};
 const medalLabel = m => { const u=UNITS.find(x=>x.id===(m&&m.unit)); return u?u.mlabel:OLD_MEDAL_LABEL[m&&m.label]||(m&&m.label)||'Medal'; };
@@ -2708,7 +2709,7 @@ function courseAdd(w){
   if(a.ui>b.ui&&b.ui<UNITS.length){ medal={...UNITS[b.ui],pick:a.ui>=UNITS.length}; c.medals.push({id:medal.medal,unit:medal.id,label:medal.mlabel,at:Date.now()}); }
   if(c.block && c.count-c.block.start>=BLOCK_LEN){
     const bl=blockOf(c.block.id);
-    medal={medal:bl.id,mlabel:`${bl.name} ${c.block.num} medal`,lv:null,pick:true};
+    medal={medal:bl.id,mlabel:`${bl.name} ${c.block.num} medal`,pick:true};
     c.blocks[bl.id]=(c.blocks[bl.id]||0)+1; c.last[bl.id]=Date.now();
     c.medals.push({id:bl.id,unit:bl.id+c.block.num,label:medal.mlabel,at:Date.now()}); c.block=null;
   }
@@ -3630,7 +3631,7 @@ function wireRating(root,id,w,asked){
     if(out.level){
       const up=out.level==='up', msg=up?`Moved up to ${levelName(ls)}`:'We eased things off a little';
       if(up) lv.innerHTML=`<div class="badge gold lvl-up">${icon('i-trophy')}<span><b>Level up!</b> You are now ${esc(levelName(ls))}. Kaya mo 'yan!</span></div>`;
-      toast(msg,{label:'Undo',run:()=>{ undoLevel(out.snap); const b2=levelState(); box.innerHTML=`<p class="rate-thanks">${esc(`Level is back to ${levelName(b2)}.`)}</p>`; lv.innerHTML=''; }});
+      toast(msg,{label:'Undo',run:()=>{ undoLevel(out.snap); renderHome(); const b2=levelState(); box.innerHTML=`<p class="rate-thanks">${esc(`Level is back to ${levelName(b2)}.`)}</p>`; lv.innerHTML=''; }});
     }
   });
 }
@@ -3658,7 +3659,7 @@ function hurtDone(it){
     ${settings.jf?'':`<div class="opt-group"><p class="muted-line">Joint-friendly leaves out jumping and heavy overhead moves.</p><button class="btn" id="hurtJf">Turn on Joint-friendly</button></div>`}
     <button class="btn primary" data-close>Done</button>`, b=>{
       b.querySelector('[data-close]').onclick=closeSheet;
-      const j=b.querySelector('#hurtJf'); if(j) j.onclick=()=>{ settings.jf=true; saveSettings(); j.disabled=true; j.textContent='Joint-friendly is on'; };
+      const j=b.querySelector('#hurtJf'); if(j) j.onclick=()=>{ settings.jf=true; saveSettings(); renderHome(); j.disabled=true; j.textContent='Joint-friendly is on'; };
     });
 }
 /* what to say about the rest of the week (v25: rest days are part of the plan) */
