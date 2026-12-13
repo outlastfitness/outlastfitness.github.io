@@ -1832,7 +1832,9 @@ function strengthDay(s,R,ok,prepMin=0){
     capSecs=M-(rWork+(rN-1)*rRest)-10; capMin=Math.floor(capSecs/60); if(capMin<2){capMin=0;capSecs=0;}
     if(lvl!=='foundation'&&!tired) maxSets=Math.max(normSets,rsets); }   // Foundation stays at its own sets; the others may take the set v26.4 gave (not on lighter days: one fewer set stays one fewer)
   // Spare time goes first into longer rests (up to 2 min), then into the v26.4 set count (not Foundation); the finisher stays inside its cap.
-  let sets=Math.max(2,normSets-(tired?1:0)), nSets, work, rest=baseRest, finMin=0, finSecs=0;
+  let sets=Math.max(2,normSets-(tired?1:0)), nSets, work, rest=baseRest, finMin=0, finSecs=0, extEmom=false;
+  outer: for(;;){
+  extEmom=false;
   for(;;){
     nSets=sets*L; work=nSets*W; finMin=0; finSecs=0; let raw=0;
     for(let f=capMin;f>=2;f--){
@@ -1843,6 +1845,14 @@ function strengthDay(s,R,ok,prepMin=0){
     else { const r=Math.floor((M-work)/Math.max(1,nSets-1)); if(r>120&&sets<maxSets&&Math.floor((M-work-W*L)/((sets+1)*L-1))>=baseRest){ sets++; continue; }
       rest=Math.min(120,Math.max(20,r)); }
     break;
+  }
+  // Whole spare minutes (rests are at their limit) go into an Every Minute finisher, longer than v26.4's if need be (never idle time).
+  // Lifts stay the larger share: finisher at most 40% of the main time. Over that, Foundation on 20 and 30 minute days takes a 3rd set instead.
+  { const blk=nSets*W+(nSets-1)*rest;
+    if(M-blk-10-finSecs>=60){ let f=Math.floor((M-blk-10)/60);
+      if(f*60>0.4*M){ if(lvl==='foundation'&&s.mins>=20&&sets<3){ sets=3; continue outer; } f=Math.floor(0.4*M/60); }
+      if(f>=2&&f*60>finSecs){ finMin=f; finSecs=f*60; extEmom=true; } } }
+  break;
   }
   const reps=m=>{ const base = slow ? (m.each?5:6) : wlift(m) ? (m.each?STR_REPS[lvl]*0.75:STR_REPS[lvl]) : Math.min(m.reps[Math.min(2,lvI(lvl))]*GEN.prog, capOf(m,lvI(lvl)));
     return Math.max(3,Math.round(base*(tired&&!slow?0.8:1))); };
@@ -1876,7 +1886,7 @@ function strengthDay(s,R,ok,prepMin=0){
     for(const m of ordered){if(fm.length>=k)break;if(!used.has(m.pattern)){fm.push(m);used.add(m.pattern);}}
     for(const m of ordered){if(fm.length>=k)break;if(!fm.includes(m))fm.push(m);}
     if(fm.length){
-      finFmt = gentleFin||finMin<3 ? 'emom' : 'amrap';   // Every Minute for 60+, light mode, Tired, easy and Foundation (never Max Rounds)
+      finFmt = gentleFin||extEmom||finMin<3 ? 'emom' : 'amrap';   // Every Minute for 60+, light mode, Tired, easy and Foundation (never Max Rounds)
       const fin=buildMain(finFmt,shuffle(fm),finMin,lvl,tired?0.7:1,tired);
       finItems=fin.items; finTitle=finFmt==='emom'?'Every Minute':'Max Rounds';
       let readySecs=M-block-finMin*60;
