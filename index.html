@@ -807,8 +807,10 @@ const LB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJ
 /* ================= OPTIONS ================= */
 /* Levels describe FITNESS, not age (WHO 2020: older adults set effort relative to their own fitness).
    Age is a separate, optional band that adds balance work and keeps intervals gentler. */
-const LV = {first:0, beginner:1, regular:2, returning:2};   // 'returning' = old saved value of 'regular'
-const LEVELS = [{id:'first',label:'First-timer'},{id:'beginner',label:'Beginner'},{id:'regular',label:'Regular'}];
+/* v27 ladder (spec 5.1). Old ids still found in saved settings, History, Saved and paused workouts and backups are read through lvlKey(). */
+const LV = {foundation:0, builder:1, advanced:2, expert:3};
+const LEVELS = [{id:'foundation',label:'Foundation'},{id:'builder',label:'Builder'},{id:'advanced',label:'Advanced'},{id:'expert',label:'Expert'}];
+const LV_OLD = {first:'foundation', beginner:'builder', regular:'advanced', returning:'advanced'};
 const AGES = [{id:'u40',label:'Under 40'},{id:'40',label:'40–59'},{id:'60',label:'60+'}];
 const RUNNERS = [{id:'woman',label:'Woman'},{id:'man',label:'Man'}];
 const MINS = [5,10,15,20,30];
@@ -1240,12 +1242,12 @@ const CHEERS = ["Kaya mo 'yan!","Dahan-dahan lang, pero tuloy-tuloy.","Laban lan
 
 const HELP = {
   wod:{t:'What is a "WOD"?',b:'<p>Gym talk for <b>Workout of the Day</b>. The app makes a new one each time.</p>'},
-  level:{t:'Which level am I?',b:'<p><b>First-timer:</b> new, or haven\'t moved in a long time.</p><p><b>Beginner:</b> you exercise sometimes.</p><p><b>Regular:</b> you work out most weeks.</p><p>Pick by how fit you are now, not your age. Not sure? Pick <b>First-timer</b>. The app makes workouts a little harder as you keep showing up.</p>'},
+  level:{t:'Which level am I?',b:'<p><b>Foundation:</b> new, or haven\'t moved in a long time.</p><p><b>Builder:</b> you exercise sometimes.</p><p><b>Advanced:</b> you work out most weeks.</p><p><b>Expert:</b> you train hard and want the toughest versions.</p><p>Pick by how fit you are now, not your age. Not sure? Pick <b>Foundation</b>. The app makes workouts a little harder as you keep showing up.</p>'},
   age:{t:'Why ask my age?',b:'<p>From 40, balance training helps prevent falls, so the app adds a balance move. From 60, it adds one to every workout and keeps the work-and-rest timing gentler.</p><p>Your age group stays on your phone. It is never sent to the leaderboard.</p>'},
   tendon:{t:'Strong holds',b:'<p>Two or three strong holds after the warm-up, like a wall sit or a calf-raise hold.</p><p>Tendons get stronger from steady, heavy-feeling load, built up over weeks. Push hard but keep breathing.</p><p>Already have tendon pain? See a physio first.</p>'},
   styles:{t:'Workout styles',b:'<p><b>Every Minute</b> <small>(EMOM)</small> — each minute, do one move. Rest the leftover time.</p><p><b>Work &amp; Rest</b> <small>(Intervals)</small> — move for a set time, then rest.</p><p><b>Max Rounds</b> <small>(AMRAP)</small> — repeat the list until time\'s up. Count your rounds.</p><p><b>Own Pace</b> <small>(Circuit)</small> — go through the list a few times, your speed.</p>'},
   focus:{t:'Mixed or Strength?',b:'<p><b>Mixed</b> — a bit of everything: legs, upper body, core and cardio, done as a circuit.</p><p><b>Strength</b> — weight training with dumbbells or a kettlebell. Do a few sets of each lift with rest in between, then a short finisher.</p><p><b>How heavy?</b> Pick a weight you could lift 2–3 more times. If the last reps feel easy, go a bit heavier next time.</p>'},
-  jf:{t:'Joint-friendly',b:'<p>No jumping and no heavy weights overhead — easier on knees, hips, back and shoulders.</p><p>Leave it <b>on</b> if unsure. With it off, Regular users under 60 with 4+ weeks of workouts may also get light, springy hops.</p>'},
+  jf:{t:'Joint-friendly',b:'<p>No jumping and no heavy weights overhead — easier on knees, hips, back and shoulders.</p><p>Leave it <b>on</b> if unsure. With it off, Advanced and Expert users under 60 with 4+ weeks of workouts may also get light, springy hops.</p>'},
   streak:{t:'Your streak',b:'<p>Pick a weekly goal: <b>2 to 5 workouts a week</b>. Each week (Monday to Sunday) you reach it adds 1 to your streak.</p><p>Any workout counts, even 5 minutes. Stopping early counts after 3 minutes. Two workouts on one day count once.</p><p><b>Rest days are part of the plan.</b> Your body gets stronger while it rests. Extra workouts are a bonus, never a must.</p><p>Change your goal in Today\'s settings.</p>'},
   lbprivacy:{t:'What leaderboards store',b:'<p>Your <b>nickname</b>, your <b>Google email</b> (for sign-in) and one short line per finished workout: the <b>date, minutes and type</b> (mixed, strength or gentle).</p><p>No health data, no weights, no location. Groups only see nicknames and totals.</p><p>You can delete it all anytime under Rank, then your account. Data Privacy Act of 2012 (RA 10173).</p>'},
   safety:{t:'Stay safe',b:'<p>This is not medical advice. Check with your doctor before starting, especially if you have a heart, blood-pressure, joint or other health condition.</p><p>Go at a pace where you can still talk. <b>Stop if you feel sharp pain, dizziness, chest discomfort or unusual shortness of breath.</b></p><p>A muscle burn during a set and some soreness the next day are normal.</p><p><b>Dahan-dahan lang, pero tuloy-tuloy.</b></p>'},
@@ -1420,9 +1422,20 @@ function doseText(m,v){
 }
 /* GEN holds per-workout facts the generator works out once (progression, interval cap). */
 let GEN={prog:1,gentleInt:false};
+const lvI = level => LV[lvlKey(level)];
+/* Dose steps (v27, spec 5.2): five steps a level, factors below. A level never passes the next level's dose; Advanced and Expert have
+   three dose values only, so Advanced tops out at x1.25 (step 5) and Expert at the Advanced dose x1.4. Expert x2, x3...: +0.05 each, capped at 1.4. */
+const STEP_F=[0.9,1,1.1,1.2,1.25];
+const clampStep = n => Number.isFinite(+n)&&n!==null&&n!=='' ? Math.min(5,Math.max(1,Math.round(+n))) : 2;
+function stepFactor(level,step=2,expertN=0){
+  let f=STEP_F[clampStep(step)-1];
+  if(lvI(level)===3) f=Math.min(1.4,Math.round((f+0.05*Math.max(0,expertN|0))*100)/100);
+  return f;
+}
+const capOf = (m,L) => L<2 ? m.reps[L+1] : m.reps[2]*(L>2?1.4:1.25);
 function dose(m,level,factor=1){
-  const L=LV[level]??0, cap=(L<2?m.reps[L+1]:m.reps[2]*1.2)*factor;
-  let v=Math.min(cap,m.reps[L]*factor*GEN.prog);
+  const L=lvI(level), R=Math.min(2,L);
+  let v=Math.min(capOf(m,L)*factor,m.reps[R]*factor*GEN.prog);
   v = m.unit==='sec' ? Math.max(10,Math.round(v/5)*5) : Math.max(3,Math.round(v));
   return doseText(m,v);
 }
@@ -1436,16 +1449,46 @@ function countDose(m,level,f=1){
   const r=STEP_RATE[m.id]??1.5, n=r<1?Math.max(6,Math.round(v*r)):Math.max(10,Math.round(v*r/10)*10);
   return `${n} ${m.id==='shadow-boxing'?'punches':'steps'}${each}`;
 }
-function pickMoves(pool,k,preferEquip){
+/* ---- Move tiers (v27, spec 5.3). Every move has tier 1-4 (m.tier; 2 when it has none yet). A level only uses its own range,
+   preferring the middle of it. When gates leave nothing in the range for a slot, the slot steps down one tier at a time, never up. ---- */
+const tierOf = m => m.tier||2;
+const TIER_RANGE = {foundation:[1,2],builder:[1,3],advanced:[2,4],expert:[3,4]};
+const tierW = (m,level) => { const [lo,hi]=TIER_RANGE[lvlKey(level)], t=tierOf(m); return hi-lo>=2&&t===Math.round((lo+hi)/2)&&t>=lo&&t<=hi?2:1; };
+const inTier = (m,level) => { const [lo,hi]=TIER_RANGE[lvlKey(level)], t=tierOf(m); return t>=lo&&t<=hi; };
+/* in range if any; else the highest tier below the range that has any; never above */
+function tierNarrow(arr,level){
+  const inr=arr.filter(m=>inTier(m,level)); if(inr.length) return inr;
+  const lo=TIER_RANGE[lvlKey(level)][0];
+  for(let t=lo-1;t>=1;t--){ const a=arr.filter(m=>tierOf(m)===t); if(a.length) return a; }
+  return [];
+}
+/* every move not above the range: in range first, then tier by tier downward (for picks that need several moves) */
+function tierOrder(arr,level){
+  const lo=TIER_RANGE[lvlKey(level)][0], out=arr.filter(m=>inTier(m,level));
+  for(let t=lo-1;t>=1;t--) out.push(...arr.filter(m=>tierOf(m)===t));
+  return out;
+}
+const shuffleW = (arr,level) => arr.map(m=>({m,r:Math.random()*tierW(m,level)})).sort((a,b)=>b.r-a.r).map(x=>x.m);
+function pickT(arr,level){
+  const a=tierNarrow(arr,level); if(!a.length) return undefined;
+  let r=Math.random()*a.reduce((t,m)=>t+tierW(m,level),0);
+  for(const m of a){ r-=tierW(m,level); if(r<0) return m; }
+  return a[a.length-1];
+}
+function pickMoves(pool,k,preferEquip,level='advanced'){
   // rotation never comes from the random pick: only the weekly plan places one (see generate, s.rotate)
-  const ordered = pool.filter(m=>m.pattern!=='rotate').map(m=>({m,r:Math.random()*(preferEquip&&m.equip!=='none'?1.8:1)})).sort((a,b)=>b.r-a.r).map(x=>x.m);
+  const ordered = pool.filter(m=>m.pattern!=='rotate').map(m=>({m,r:Math.random()*(preferEquip&&m.equip!=='none'?1.8:1)*tierW(m,level)})).sort((a,b)=>b.r-a.r).map(x=>x.m);
   const chosen=[], used=new Set(), pref=upperPref();
+  // a slot's candidates are narrowed to the level's tier range (stepping down only when the range is empty); the first of them in random order wins
+  const slot=(c,pref1)=>{ const n=tierNarrow(c,level); return (pref1&&n.find(x=>pref1.includes(x)))||n[0]; };
   for(const g of [['squat','lunge','hinge'],['push','pull'],['core','cardio','carry']]){ if(chosen.length>=k)break;
     const first=g[0]==='push'&&pref?[pref]:g;   // push/pull: take the one done less in the last 3 workouts
-    const m=ordered.find(x=>first.includes(x.pattern)&&!used.has(x.pattern)&&!chosen.includes(x))||ordered.find(x=>g.includes(x.pattern)&&!used.has(x.pattern)&&!chosen.includes(x));
+    const c=ordered.filter(x=>g.includes(x.pattern)&&!used.has(x.pattern)&&!chosen.includes(x));
+    const m=slot(c,ordered.filter(x=>first.includes(x.pattern)));
     if(m){chosen.push(m);used.add(m.pattern);} }
-  for(const m of ordered){ if(chosen.length>=k)break; if(!chosen.includes(m)&&!used.has(m.pattern)){chosen.push(m);used.add(m.pattern);} }
-  for(const m of ordered){ if(chosen.length>=k)break; if(!chosen.includes(m))chosen.push(m); }
+  while(chosen.length<k){ const m=slot(ordered.filter(x=>!chosen.includes(x)&&!used.has(x.pattern))); if(!m)break; chosen.push(m);used.add(m.pattern); }
+  while(chosen.length<k){ const m=slot(ordered.filter(x=>!chosen.includes(x))); if(!m)break; chosen.push(m); }
+  if(!chosen.length&&ordered.length) chosen.push(ordered[0]);   // never an empty workout, whatever the gates left
   return shuffle(chosen);
 }
 const item = (m,d) => ({id:m.id,name:m.name,gym:m.gym,pattern:m.pattern,dose:d,easier:m.easier,steps:m.steps,feel:m.feel,avoid:m.avoid});
@@ -1478,7 +1521,7 @@ function buildMain(fmt,moves,min,level,f=1,easyIntervals=false){
     short='Each minute, do one move. Rest the leftover time.';
     desc=`When each new minute starts, do the move below. Finished early? Rest until the next minute begins. Keep going down the list until ${min} minutes are up.`;
   } else if(fmt==='intervals'){
-    const [w,r] = (level==='first'||easyIntervals)?[20,40]:(level==='beginner'||GEN.gentleInt)?[30,30]:[40,20];
+    const L=lvI(level), [w,r] = (L===0||easyIntervals)?[20,40]:(L===1||GEN.gentleInt)?[30,30]:[40,20];   // Expert: 40/20 like Advanced (spec 5.2)
     // fill the whole main block: full rounds, then a partial last round if time is left (no rest after the last move)
     let count=0, used=0; while(used+(count?r:0)+w<=min*60){used+=(count?r:0)+w;count++;}
     count=Math.max(1,count); rounds=Math.ceil(count/moves.length);
@@ -1523,18 +1566,40 @@ function recentMoveNames(n=3){
 }
 /* ================= SCIENCE RULES (see Project doc 2026-12-08-outlast-science-audit.md) ================= */
 const DAY=864e5;
-const lvlKey = l => l==='returning'?'regular':(l||'first');
+const lvlKey = l => typeof l!=='string' ? 'foundation' : Object.prototype.hasOwnProperty.call(LV_OLD,l) ? LV_OLD[l] : Object.prototype.hasOwnProperty.call(LV,l) ? l : 'foundation';
 const histAll = () => store.get(KEY.hist,[]);
 const finishedSince = days => {const t=Date.now()-days*DAY;return histAll().filter(e=>e.done>=t&&!e.partial);};
 function weeksActive(){const t=[...histAll().map(e=>e.done),...restoredTimes()];if(!t.length)return 0;return Math.floor((Date.now()-Math.min(...t))/(7*DAY));}
 const atLevel = (level,days=28) => finishedSince(days).filter(e=>lvlKey(e.wod&&e.wod.settings&&e.wod.settings.level)===lvlKey(level)).length;
-/* A2 progression: +10% after 8 finished workouts at this level in 4 weeks, +20% after 16 (capped in dose()) */
-const progFactor = level => { const n=atLevel(level); return n>=16?1.2:n>=8?1.1:1; };
-/* Step-up prompt: 12+ finished workouts at First-timer/Beginner in 4 weeks */
-const nextLevel = level => ({first:'beginner',beginner:'regular'})[lvlKey(level)]||null;
-const readyToStepUp = level => !!nextLevel(level) && atLevel(level)>=12;
-/* T4 springy moves: Regular, joint-friendly off, under 60, 4+ weeks of history, 6+ workouts in the last 4 weeks */
-const springOK = s => lvlKey(s.level)==='regular' && !s.jf && s.age!=='60' && !s.light && weeksActive()>=4 && finishedSince(28).length>=6;
+/* Level progress (v27, spec 5.2/5.4) lives in wod.plan (the backed-up part): step 1-5, expertN (Expert x2, x3...), levelSince.
+   The dose factor comes from the step (stepFactor), not from how many workouts were done (progFactor is gone). */
+function levelState(){ const p=planState(), L=lvlKey(settings.level);
+  return {level:L, step:clampStep(p.step), expertN:L==='expert'?Math.max(0,p.expertN|0):0, levelSince:+p.levelSince||0}; }
+function setStep(n){ const p=planState(); p.step=clampStep(n); savePlan(p); return p.step; }
+function setExpertN(n){ const p=planState(); p.expertN=Math.max(0,n|0); savePlan(p); return p.expertN; }
+/* the one way to change level: settings.level plus its step (a manual change starts at step 2, spec 5.4) */
+function setLevel(id,o={}){ const L=lvlKey(id); settings.level=L; saveSettings();
+  const p=planState(); p.step=clampStep(o.step===undefined?2:o.step); p.expertN=L==='expert'?Math.max(0,o.expertN|0):0; p.levelSince=Date.now(); savePlan(p); return levelState(); }
+const LADDER=['foundation','builder','advanced','expert'];
+const nextLevel = level => LADDER[LADDER.indexOf(lvlKey(level))+1]||null;
+const prevLevel = level => LADDER[LADDER.indexOf(lvlKey(level))-1]||null;
+/* Step-up prompt (v26 flow, replaced by the automatic level in v27): 12+ finished workouts at Foundation/Builder in 4 weeks */
+const readyToStepUp = level => !!nextLevel(level) && lvlKey(level)!=='advanced' && atLevel(level)>=12;
+/* First run of v27: the saved level is renamed once; people who already have workouts keep their level at step 2 (step 3 with 8+ workouts at it in the last 4 weeks, step 4 with 16+) */
+function migrateLevels(){
+  const raw=store.get(KEY.settings,null);
+  if(raw&&typeof raw==='object'&&raw.level!==undefined&&raw.level!==settings.level) saveSettings();
+  const sa=store.get('wod.stepAsked',null);   // "asked about stepping up" flags were keyed by the old ids
+  if(sa&&typeof sa==='object'){ const n={}; for(const k of Object.keys(sa)) n[lvlKey(k)]=sa[k]; if(JSON.stringify(n)!==JSON.stringify(sa)) store.set('wod.stepAsked',n); }
+  const pl=store.get(PKEY,null);
+  if(pl&&typeof pl==='object'&&!Array.isArray(pl)&&Number.isInteger(pl.step)) return;
+  const c=store.get(CKEY,null);
+  if(!(histAll().length||(c&&c.count>0)||restoredDays().length)) return;   // brand new: the setup questions (or their defaults) decide
+  const n=atLevel(settings.level), p=planState();
+  p.step=n>=16?4:n>=8?3:2; p.expertN=0; p.levelSince=Date.now(); savePlan(p);
+}
+/* T4 springy moves: Advanced or Expert, joint-friendly off, under 60, 4+ weeks of history, 6+ workouts in the last 4 weeks */
+const springOK = s => lvI(s.level)>=2 && !s.jf && s.age!=='60' && !s.light && weeksActive()>=4 && finishedSince(28).length>=6;
 /* A1/A8 gentler intervals: 60+, 40-59 with fewer than 8 workouts, or the health check's moderate/light mode */
 const gentleIntervals = s => s.age==='60' || (s.age==='40'&&finishedSince(3650).length<8) || !!s.light;
 const screenState = () => store.get(KEY.screen,null);
@@ -1542,7 +1607,7 @@ function effective(base,reasons){
   const R=new Set(reasons), s={...base,equip:[...base.equip]};
   s.level=lvlKey(s.level);
   const sc=screenState();
-  if(sc&&sc.mode==='clear'&&!sc.cleared){ s.level='first'; s.jf=true; s.light='clear'; }
+  if(sc&&sc.mode==='clear'&&!sc.cleared){ s.level='foundation'; s.jf=true; s.light='clear'; }
   else if(sc&&sc.mode==='moderate'&&!sc.cleared){ s.light='moderate'; }
   if(R.has('busy')) s.mins=5;
   if(R.has('desk')){ s.equip=['none']; s.jf=true; }
@@ -1561,17 +1626,18 @@ const liftedYesterday=()=>liftedOn(-1), liftedToday=()=>liftedOn(0);
    still gets about 100-120 seconds before its next set. */
 const STR_SPLIT = {5:{w:1,m:3,c:1},10:{w:2,m:6,c:2},15:{w:3,m:10,c:2},20:{w:3,m:14,c:3},30:{w:4,m:22,c:4}};
 const STR_LIFTS = {5:1,10:1,15:2,20:2,30:3};
-const STR_SETS  = {5:3,10:3,15:3,20:4,30:4};
+const STR_SETS  = {5:3,10:3,15:3,20:4,30:4};               // Advanced: 3 sets, 4 on 20 and 30 minute days
+const LV_SETS   = {foundation:2,builder:3,expert:4};        // the other levels (spec 5.2); Advanced uses STR_SETS and 4 x 6 on heavier days
 const STR_WORK  = 40;                                       // seconds given for each set
 const SLOW_WORK = 45;                                       // slow-and-heavy sets: 6 reps at 3 s down, 3 s up
-const STR_REPS  = {first:8,beginner:10,regular:8};          // reps per set with weights
-const REST_ONE  = {first:60,beginner:60,regular:60};        // one lift: rest between its sets
-const REST_ALT  = {first:40,beginner:35,regular:30};        // 2-3 lifts taking turns
+const STR_REPS  = {foundation:8,builder:10,advanced:8,expert:8};          // reps per set with weights
+const REST_ONE  = {foundation:60,builder:60,advanced:60,expert:60};        // one lift: rest between its sets
+const REST_ALT  = {foundation:40,builder:35,advanced:30,expert:30};        // 2-3 lifts taking turns
 const STR_SKIP  = new Set(['elbow-back-squeeze','jump-squat','dumbbell-pull-to-shoulders','one-arm-dumbbell-swing-up','kettlebell-swing','squat-and-press']); // fast/power moves: not used as lifts
 const LOWER=['squat','lunge','hinge'], UPPER=['push','pull'];
 const LOAD_TIP  = 'Pick a weight you could lift 2–3 more times. Last reps easy? Go a bit heavier next time.';
 const SLOW_HEAVY_TIP = 'Slow and heavy: 3 seconds down, 3 seconds up. Pick a weight you could lift 2–3 more times at this speed.';
-const LOAD_HINT = {first:'Start light — learning the move comes first.',beginner:'Keep every rep smooth. No jerking.',regular:'Hit the top reps on every set? Go heavier next time.'};
+const LOAD_HINT = {foundation:'Start light — learning the move comes first.',builder:'Keep every rep smooth. No jerking.',advanced:'Hit the top reps on every set? Go heavier next time.',expert:'Hit the top reps on every set? Go heavier next time.'};
 const AGE_HINT  = 'New to lifting or coming back after a break? Start lighter than you think for the first 2 weeks.';
 const SLOW_TIP  = 'No weights today, so go slow: 3 seconds down, 1 second up.';
 const lastStrength = () => histAll().find(e=>e.wod&&e.wod.fmt==='strength');
@@ -1619,10 +1685,10 @@ function wireWlog(root,onDone){
 function strengthDay(s,R,ok,prepMin=0){
   const sp=STR_SPLIT[s.mins], M=(sp.m-prepMin)*60, lvl=s.level, tired=R.has('tired')||!!s.easy;   // easy: lifted yesterday
   const weighted=hasWeights(s.equip);
-  // T2/A7: Beginner and Regular with weights alternate normal days with slow-and-heavy days (heavy slow resistance)
+  // T2/A7: Builder, Advanced and Expert with weights alternate normal days with slow-and-heavy days (heavy slow resistance)
   const last=lastStrength();
-  const slow = weighted && lvl!=='first' && !(last&&last.wod.str&&last.wod.str.slow);
-  const heavy4 = slow && lvl==='regular' && weeksActive()>=4;       // 4 x 6 heavier for experienced lifters
+  const slow = weighted && lvl!=='foundation' && !(last&&last.wod.str&&last.wod.str.slow);
+  const heavy4 = slow && (lvl==='expert' || lvl==='advanced' && weeksActive()>=4);       // 4 x 6 heavier for experienced lifters
   const liftEquip = weighted ? s.equip.filter(e=>e==='db'||e==='kb') : ['none',...s.equip.filter(e=>e==='band'||e==='bar')];
   let pool=MOVES.filter(m=>liftEquip.includes(m.equip)&&m.unit==='reps'&&[...LOWER,...UPPER].includes(m.pattern)&&!STR_SKIP.has(m.id)&&(!s.jf||m.jf)&&ok(m));
   if(R.has('bored')){const recent=recentMoveNames();const fresh=pool.filter(m=>!recent.has(m.name));if(fresh.length>=4)pool=fresh;}
@@ -1632,12 +1698,14 @@ function strengthDay(s,R,ok,prepMin=0){
     const fresh=pool.filter(m=>!prev.has(m.id)); if(fresh.length>=n+1) pool=fresh;}
   // slow days: one-side lifts would take too long, so prefer two-sided ones
   if(slow){const both=pool.filter(m=>!m.each); if(both.length>=n+1) pool=both;}
-  pool=shuffle(pool);
+  pool=shuffleW(pool,lvl);
   const lifts=[];
-  const take=f=>{const m=pool.find(x=>!lifts.includes(x)&&f(x));if(m)lifts.push(m);return m;};
+  // tiers (spec 5.3): a lift from the level's range first; only when none fits does the slot step down a tier
+  const takeIn=f=>{const m=pool.find(x=>!lifts.includes(x)&&inTier(x,lvl)&&f(x));if(m)lifts.push(m);return m;};
+  const take=f=>takeIn(f)||(()=>{const m=tierNarrow(pool.filter(x=>!lifts.includes(x)&&f(x)),lvl)[0];if(m)lifts.push(m);return m;})();
   const newPattern=m=>!lifts.some(l=>l.pattern===m.pattern);
   const upPref=upperPref();
-  const takeUpper=()=>(upPref&&take(m=>m.pattern===upPref))||take(m=>UPPER.includes(m.pattern));
+  const takeUpper=()=>(upPref&&takeIn(m=>m.pattern===upPref))||take(m=>UPPER.includes(m.pattern));
   // one-lift days (5 and 10 min) alternate: if the last strength day opened with a lower-body lift, do an upper-body lift now
   const lastFirst=last&&last.wod.str&&(last.wod.items||[])[0];
   if(n===1 && lastFirst && LOWER.includes(lastFirst.pattern)) takeUpper() || take(()=>true);
@@ -1647,7 +1715,8 @@ function strengthDay(s,R,ok,prepMin=0){
   while(lifts.length<n && take(()=>true));
   const W=slow?SLOW_WORK:STR_WORK;
   const baseRest = s.mins===5 ? 30 : lifts.length>1 ? REST_ALT[lvl] : REST_ONE[lvl];
-  let normSets=heavy4?Math.max(4,STR_SETS[s.mins]):STR_SETS[s.mins];
+  const baseSets=LV_SETS[lvl]||STR_SETS[s.mins];
+  let normSets=heavy4?Math.max(4,baseSets):baseSets;
   // time guard: drop a set while the lifts don't fit with at least 30 s rest
   while(normSets>2 && normSets*lifts.length*W+(normSets*lifts.length-1)*30>M) normSets--;
   const normN=normSets*lifts.length;
@@ -1658,7 +1727,7 @@ function strengthDay(s,R,ok,prepMin=0){
   // No room for a finisher: spread the spare time into the rests. (Rest capped at 2 min.)
   if(normFin<2) rest=Math.min(120,Math.max(20,Math.floor((M-work)/Math.max(1,nSets-1))));
   else if(tired) rest=Math.min(120,Math.max(20,Math.floor((M-work-10-normFin*60)/(nSets-1)/5)*5));
-  const reps=m=>{ const base = slow ? (m.each?5:6) : weighted ? (m.each?STR_REPS[lvl]*0.75:STR_REPS[lvl]) : Math.min(m.reps[LV[lvl]]*GEN.prog, m.reps[Math.min(2,LV[lvl]+1)]*(LV[lvl]<2?1:1.2));
+  const reps=m=>{ const base = slow ? (m.each?5:6) : weighted ? (m.each?STR_REPS[lvl]*0.75:STR_REPS[lvl]) : Math.min(m.reps[Math.min(2,lvI(lvl))]*GEN.prog, capOf(m,lvI(lvl)));
     return Math.max(3,Math.round(base*(tired&&!slow?0.8:1))); };
   const each=m=>m.each?' each side':'';
   const tip = (slow ? SLOW_HEAVY_TIP : weighted ? `${LOAD_TIP} ${LOAD_HINT[lvl]}` : SLOW_TIP) + (weighted&&(s.age==='40'||s.age==='60')&&weeksActive()<2?' '+AGE_HINT:'');
@@ -1676,9 +1745,11 @@ function strengthDay(s,R,ok,prepMin=0){
   let finMin=Math.floor((M-block-10)/60), finFmt=null, finTitle='', finItems=[];
   if(finMin>=2){
     // finisher: carries, swings, core, cardio, calves — weighted ones first, one per pattern. 60+: a balance move first.
-    const fpool=shuffle(MOVES.filter(m=>(m.equip==='none'||s.equip.includes(m.equip))&&(['core','cardio','carry','calf'].includes(m.pattern)||m.id==='kettlebell-swing')
-      &&(!s.jf||m.jf)&&(!m.spring||springOK(s))&&ok(m)&&!lifts.includes(m)));
-    const bal=s.age==='60'?shuffle(MOVES.filter(m=>m.pattern==='balance'&&ok(m))).slice(0,1):[];
+    const fall=MOVES.filter(m=>(m.equip==='none'||s.equip.includes(m.equip))&&(['core','cardio','carry','calf'].includes(m.pattern)||m.id==='kettlebell-swing')
+      &&(!s.jf||m.jf)&&(!m.spring||springOK(s))&&ok(m)&&!lifts.includes(m));
+    // tiers: the level's range (else a step down); moves above the range are never used here
+    const fpool=shuffleW(tierNarrow(fall,lvl),lvl);
+    const bal=s.age==='60'?tierNarrow(shuffleW(MOVES.filter(m=>m.pattern==='balance'&&ok(m)),lvl),lvl).slice(0,1):[];
     // stamina goal (plan): a cardio-heavy finisher, the cardio moves first
     const cardio=s.finCardio?fpool.filter(m=>m.pattern==='cardio'):[];
     const ordered=[...bal,...cardio,...fpool.filter(m=>m.equip!=='none'),...fpool.filter(m=>m.equip==='none')];
@@ -1707,7 +1778,7 @@ function strengthDay(s,R,ok,prepMin=0){
 }
 
 /* T1 Tendon prep: 2-3 strong holds after the warm-up (15+ min Mixed, 20+ min Strength). Takes 2-3 min from the main block. */
-const PREP_HOLD = {first:30,beginner:40,regular:45}, PREP_REST=20;
+const PREP_HOLD = {foundation:30,builder:40,advanced:45,expert:45}, PREP_REST=20;
 function tendonPrep(s,R,ok){
   const strength=s.focus==='strength';
   if(!s.tendon || R.has('sore') || s.mins<(strength?20:15)) return null;
@@ -1730,10 +1801,12 @@ function tendonPrep(s,R,ok){
   return {min,items,segs,ids:new Set(picked.map(m=>m.id))};
 }
 
+const MIX_FMT = {foundation:['rounds','intervals'],builder:['rounds','intervals','emom'],advanced:['emom','intervals','amrap','rounds'],expert:['emom','intervals','amrap','rounds']};
 function generate(base,reasons=[]){
   const R=new Set(reasons), s=effective(base,reasons);
   if(!SPLIT[s.mins]) s.mins=[5,10,15,20,30].reduce((b,m)=>Math.abs(m-s.mins)<Math.abs(b-s.mins)?m:b,15);   // never a length the splits do not have
-  GEN={prog:progFactor(s.level),gentleInt:gentleIntervals(s)};
+  { const ls=levelState(), same=s.level===ls.level;   // a level the health check or a comeback route forces is not the one the step belongs to: step 1
+    GEN={prog:stepFactor(s.level,same?ls.step:1,same?ls.expertN:0),gentleInt:gentleIntervals(s)}; }
   let sp=SPLIT[s.mins], str=null;
   const ok = x => !(R.has('desk') && x.floor) && jointOK(x,s.age);
   const prep=tendonPrep(s,R,ok), pm=prep?prep.min:0;
@@ -1753,18 +1826,20 @@ function generate(base,reasons=[]){
     if(R.has('bored')){const recent=recentMoveNames();const fresh=pool.filter(m=>!recent.has(m.name));if(fresh.length>=k+2)pool=fresh;}
     // the health check's light/moderate modes and 60+ skip all-out Max Rounds
     const allowed = R.has('tired')||s.easy||s.light||s.age==='60'?['emom','intervals','rounds']:['emom','intervals','amrap','rounds'];
-    fmt = (s.format==='any'||!allowed.includes(s.format)) ? pick(allowed) : s.format;
-    const moves = pickMoves(pool,k,s.equip.some(e=>e!=='none'));
+    // formats Mixed days draw from, by level (spec 5.2); a Style picked by hand still works whenever the safety list above allows it
+    const byLevel = (MIX_FMT[s.level]||MIX_FMT.advanced).filter(f=>allowed.includes(f));
+    fmt = (s.format==='any'||!allowed.includes(s.format)) ? pick(byLevel) : s.format;
+    const moves = pickMoves(pool,k,s.equip.some(e=>e!=='none'),s.level);
     // A3: 60+ always gets one balance move in the main workout (replaces core/cardio/carry/calf, else added)
-    if(s.tilt==='balance'){ const bal=shuffle(pool.filter(m=>m.pattern==='balance')); if(bal.length>=2) moves.splice(0,moves.length,...bal.slice(0,Math.max(2,Math.min(k,bal.length)))); }
-    if(s.tilt==='springy' && springOK(s) && !moves.some(m=>m.spring)){ const sp=pick(pool.filter(m=>m.spring)); if(sp){const ix=moves.findIndex(m=>['cardio','calf','core'].includes(m.pattern)); if(ix>=0)moves[ix]=sp; else moves.push(sp);} }
+    if(s.tilt==='balance'){ const bal=tierOrder(shuffleW(pool.filter(m=>m.pattern==='balance'),s.level),s.level); if(bal.length>=2) moves.splice(0,moves.length,...bal.slice(0,Math.max(2,Math.min(k,bal.length)))); }
+    if(s.tilt==='springy' && springOK(s) && !moves.some(m=>m.spring)){ const sp=pickT(pool.filter(m=>m.spring),s.level); if(sp){const ix=moves.findIndex(m=>['cardio','calf','core'].includes(m.pattern)); if(ix>=0)moves[ix]=sp; else moves.push(sp);} }
     if((s.age==='60'||s.tilt==='tatag'||s.balanceAdd) && !moves.some(m=>m.pattern==='balance')){   // balanceAdd: a Mixed day carrying the week's balance extra (lower and upper moves stay)
-      const b=pick(pool.filter(m=>m.pattern==='balance'));
+      const b=pickT(pool.filter(m=>m.pattern==='balance'),s.level);
       if(b){const ix=moves.findIndex(m=>['core','cardio','carry','calf'].includes(m.pattern)); if(ix>=0)moves[ix]=b; else moves.push(b);}
     }
     // weekly plan: this session carries the week's one rotate move (swaps a core/cardio/carry/calf slot; never two in a workout)
     if(s.rotate && !moves.some(m=>m.pattern==='rotate')){
-      const rm=pick(pool.filter(m=>m.pattern==='rotate'));
+      const rm=pickT(pool.filter(m=>m.pattern==='rotate'),s.level);
       if(rm){ const slot=ps=>moves.findIndex(m=>ps.includes(m.pattern)&&!m.spring); let ix=slot(['core','carry','calf']); if(ix<0) ix=slot(['cardio']);   // keep the cardio move when there is another slot (Stamina days stay steady)
         if(ix<0 && moves.filter(m=>m.pattern==='balance').length>=3) ix=moves.map(m=>m.pattern).lastIndexOf('balance');
         if(ix>=0) moves[ix]=rm; else if(moves.length<=k) moves.push(rm); }   // 60+ already used that slot for balance: add the turn as one more move
@@ -1788,8 +1863,8 @@ function generate(base,reasons=[]){
 }
 
 /* ================= STATE ================= */
-let settings = Object.assign({mins:15,level:'first',equip:['none'],format:'any',focus:'mixed',jf:true,voice:true,tendon:true,age:'',runner:''}, store.get(KEY.settings,{}));
-settings.level=lvlKey(settings.level);   // 'Returning 40+' became 'Regular' (same doses)
+let settings = Object.assign({mins:15,level:'foundation',equip:['none'],format:'any',focus:'mixed',jf:true,voice:true,tendon:true,age:'',runner:''}, store.get(KEY.settings,{}));
+settings.level=lvlKey(settings.level);   // renamed in v27 (first/beginner/regular/returning); migrateLevels() saves it once
 if(!settings.equip.includes('none')) settings.equip.unshift('none');
 if(settings.voice===undefined) settings.voice=true;
 if(!settings.focus) settings.focus='mixed';
@@ -1904,7 +1979,7 @@ function openCustomize(){
     <div class="opt-group"><h3>Focus <button class="icon-btn" data-help="focus" aria-label="Mixed or Strength?">${icon('i-help')}</button></h3>${seg('focus',FOCUS,curFocus)}
       <p class="note" id="strNote" hidden>Tick Dumbbells or Kettlebell below for a real strength day.</p></div>
     <div class="opt-group"><h3>Level <button class="icon-btn" data-help="level" aria-label="Which level am I?">${icon('i-help')}</button></h3>${seg('level',LEVELS,settings.level)}
-      ${lightNote()}${effective(settings,[]).light==='clear'?'<p class="muted-line">(First-timer until your doctor OKs more)</p>':''}</div>
+      ${lightNote()}${effective(settings,[]).light==='clear'?'<p class="muted-line">(Foundation until your doctor OKs more)</p>':''}</div>
     <div class="opt-group"><h3>Age group <button class="icon-btn" data-help="age" aria-label="Why ask my age?">${icon('i-help')}</button></h3>${seg('age',AGES,settings.age)}</div>
     <div class="opt-group"><h3>Marker on your course</h3><button class="btn" id="runnerOpen"><img src="images/progress/runner-${settings.runner||'woman'}.png" alt="" style="width:14px;height:32px">Change marker</button></div>
     <div class="opt-group"><h3>Equipment</h3><div class="chips">${EQUIP.map(e=>`<button class="chip press" data-eq="${e.id}" aria-pressed="${settings.equip.includes(e.id)}" ${e.id==='none'?'disabled':''}>${icon('e-'+e.id)}${esc(e.label)}</button>`).join('')}</div></div>
@@ -1932,7 +2007,8 @@ function openCustomize(){
       };
       b.querySelectorAll('[data-k]').forEach(x=>x.onclick=()=>{buzz(8);const k=x.dataset.k, v=x.dataset.v;
         if(k==='mins'||k==='focus'||k==='format'){ if(k==='mins'){settings.mins=+v;saveSettings();} else savePick(k,v); sync(); refreshToday(); return; }
-        settings[k]=v;saveSettings();x.parentNode.querySelectorAll('button').forEach(y=>y.setAttribute('aria-pressed',y===x));sync();refreshToday();});
+        if(k==='level'){ if(lvlKey(v)!==lvlKey(settings.level)) setLevel(v); else return; } else { settings[k]=v;saveSettings(); }
+        x.parentNode.querySelectorAll('button').forEach(y=>y.setAttribute('aria-pressed',y===x));sync();refreshToday();});
       b.querySelectorAll('[data-eq]').forEach(x=>x.onclick=()=>{buzz(8);const id=x.dataset.eq;
         settings.equip=settings.equip.includes(id)?settings.equip.filter(e=>e!==id):[...settings.equip,id];saveSettings();
         x.setAttribute('aria-pressed',settings.equip.includes(id));sync();refreshToday();});
@@ -1941,7 +2017,7 @@ function openCustomize(){
       b.querySelector('#tendon').onclick=e=>{settings.tendon=!settings.tendon;saveSettings();e.currentTarget.setAttribute('aria-checked',settings.tendon);};
       b.querySelector('#runnerOpen').onclick=()=>{buzz(8);pickRunner();};
       const dok=b.querySelector('#doctorOk'); if(dok) dok.onclick=()=>{if(doctorOk())closeSheet();};
-      // health check light mode holds the level at First-timer, so the picker is off until a doctor OKs more
+      // health check light mode holds the level at Foundation, so the picker is off until a doctor OKs more
       if(effective(settings,[]).light==='clear') b.querySelectorAll('[data-k="level"]').forEach(x=>{x.disabled=true;x.style.opacity='.5';});
       // whatever changed here (goal, minutes, level) must show on the screen underneath without a reload
       $('#sheet').addEventListener('close',()=>{ if(tab==='profile') renderProfile(); else if(tab==='gen'&&!$('#view-home').hidden) renderHome(); },{once:true});
@@ -2328,9 +2404,9 @@ function acctChanged(){ if(tab==='rank')renderRank(); if(tab==='profile')renderP
    Kept in its own key so deleting History never moves you back. Stays on this phone. */
 const CKEY='wod.course';
 const UNITS=[
-  {id:'first',name:'First steps',len:8,medal:'beginner',mlabel:'Unit 1 medal',lv:'beginner'},
-  {id:'beginner',name:'Build the habit',len:10,medal:'regular',mlabel:'Unit 2 medal',lv:'regular'},
-  {id:'regular',name:'Go further',len:12,medal:'regular',mlabel:'Unit 3 medal',lv:null}];
+  {id:'first',name:'First steps',len:8,medal:'beginner',mlabel:'Unit 1 medal',lv:'builder',lid:'foundation'},
+  {id:'beginner',name:'Build the habit',len:10,medal:'regular',mlabel:'Unit 2 medal',lv:'advanced',lid:'builder'},
+  {id:'regular',name:'Go further',len:12,medal:'regular',mlabel:'Unit 3 medal',lv:null,lid:'advanced'}];   // unit ids are stored in medals and recaps, so they keep their old names; level ids are in lv and lid
 /* medals saved before v26 carry the old label text: show the new one (looked up by unit id, or by the old text on saved recaps) */
 const OLD_MEDAL_LABEL={'Beginner badge':'Unit 1 medal','Regular badge':'Unit 2 medal','Regular finisher medal':'Unit 3 medal'};
 const medalLabel = m => { const u=UNITS.find(x=>x.id===(m&&m.unit)); return u?u.mlabel:OLD_MEDAL_LABEL[m&&m.label]||(m&&m.label)||'Medal'; };
@@ -2343,11 +2419,11 @@ const BLOCKS=[
   {id:'tatag',name:'Tatag',focus:'Steadiness',desc:'Balance moves and strong holds'},
   {id:'ahon',name:'Ahon',focus:'Climb',desc:'A tougher mix of everything'}];
 const CPOS=[[230,70],[290,72],[330,121],[250,180],[190,180],[130,180],[60,228],[110,294],[240,294],[330,346],[260,408],[190,406],[120,406],[60,460],[120,525],[200,525],[272,525],[330,574],[220,637]]; // snapped to the painted road's centre line (v25.1)
-const LVORD={first:0,beginner:1,regular:2};
+const LVORD=LV;   // foundation 0, builder 1, advanced 2, expert 3
 function courseState(){
   let c=store.get(CKEY,null);
   if(!(c&&typeof c.count==='number')){
-    const lv=lvlKey(settings.level), i=Math.max(0,UNITS.findIndex(u=>u.id===lv));
+    const lv=lvlKey(settings.level), i=Math.min(UNITS.length-1,Math.max(0,UNITS.findIndex(u=>u.lid===lv)<0?LV[lv]:UNITS.findIndex(u=>u.lid===lv)));
     const base=UNITS.slice(0,i).reduce((a,u)=>a+u.len,0);
     const count=base+Math.min(histAll().length,UNITS[i].len-1);
     c={v:1,count,since:Date.now(),medals:[]};
@@ -2403,7 +2479,7 @@ const lastDone = () => { const t=[...histAll().map(e=>e.done),...restoredTimes()
 const screenBlocked = () => { const sc=screenState(); return !!(sc&&(sc.mode==='clear'||sc.mode==='moderate')&&!sc.cleared); };
 function sprintInfo(c){
   const s=effective(settings,todayReasons()), R=new Set(todayReasons());
-  const cap=(s.level==='regular'&&s.age!=='60'&&!s.jf&&!s.light)?4:3;
+  const cap=(lvI(s.level)>=2&&s.age!=='60'&&!s.jf&&!s.light)?4:3;
   const stage=Math.min(cap,Math.floor(c.sprint.n/4)+1);
   const fd=firstDone(), days=fd?Math.floor((Date.now()-fd)/DAY):0;
   if(c.count<UNITS[0].len||days<21) return {state:'locked',why:'Sprint road opens after Unit 1 and 3 weeks of workouts.'};
@@ -2426,7 +2502,7 @@ function roadList(c){
   if(s.age!=='60'){
     const ok=springOK(s);
     roads.push({id:'springy',name:'Springy',icon:'i-bolt',xy:[110,598],state:ok?'open':'locked',
-      why:ok?'Springy road. Tap to start.':s.jf?'Springy road needs Joint-friendly off (Today\'s settings), Regular level and 4+ weeks of workouts.':'Springy road opens at Regular level with 4+ weeks of workouts.'});
+      why:ok?'Springy road. Tap to start.':s.jf?'Springy road needs Joint-friendly off (Today\'s settings), Advanced level and 4+ weeks of workouts.':'Springy road opens at Advanced level with 4+ weeks of workouts.'});
   }
   return roads;
 }
@@ -2468,7 +2544,7 @@ function courseBase(c,road){
   if(road==='balance'){ s.focus='mixed'; s.format='intervals'; s.tilt='balance'; }
   else if(road==='tendon'){ s.tendon=true; s.mins=Math.max(15,s.mins); }
   else if(road==='springy'){ s.focus='mixed'; s.tilt='springy'; }
-  else if(c.comeback){ s.mins=Math.min(s.mins,15); s.level=({regular:'beginner',beginner:'first'})[lvlKey(s.level)]||'first'; s.jf=true; s.focus='mixed'; }
+  else if(c.comeback){ s.mins=Math.min(s.mins,15); s.level=prevLevel(s.level)||'foundation'; s.jf=true; s.focus='mixed'; }
   else if(c.block) Object.assign(s,BLOCK_SET[c.block.id]);
   return s;
 }
@@ -3006,7 +3082,7 @@ function showScreen(){
   const result=mode=>{
     $('#introBody').innerHTML=`<div class="screen"><div class="hero-art"><svg class="ico shield" aria-hidden="true"><use href="#i-shield"/></svg></div>
       ${mode==='clear'
-        ?`<h2>Check with your doctor first</h2><p>Your answers mean a doctor should OK exercise for you before you start. Until then, Outlast keeps it light: First-timer level, joint-friendly, at a pace where you can still talk.</p>`
+        ?`<h2>Check with your doctor first</h2><p>Your answers mean a doctor should OK exercise for you before you start. Until then, Outlast keeps it light: Foundation level, joint-friendly, at a pace where you can still talk.</p>`
         :`<h2>Keep it moderate</h2><p>With that condition, moderate exercise is usually fine, but ask your doctor before going harder. Until then, Outlast skips the all-out styles and keeps the work-and-rest timing gentle.</p>`}
       <button class="btn primary" id="scOk">OK, keep it light</button>
       <button class="btn" id="scDoc">I've seen my doctor: turn off light mode</button></div>`;
@@ -3017,7 +3093,7 @@ function showScreen(){
 }
 function doctorOk(){const sc=screenState();if(!sc||!confirm('Only tap this if a doctor said you can exercise harder.'))return false;sc.cleared=true;store.set(KEY.screen,sc);toast('Light mode off. Build up slowly.');renderHome();return true;}
 function lightNote(){const sc=screenState();if(!sc||sc.cleared||sc.mode==='ok')return '';
-  return `<p class="note">${sc.mode==='clear'?'Light mode is on from your health check, so workouts stay at First-timer.':'Moderate mode is on from your health check.'} <button class="linkish" id="doctorOk">I've seen my doctor: turn off light mode</button></p>`;}
+  return `<p class="note">${sc.mode==='clear'?'Light mode is on from your health check, so workouts stay at Foundation.':'Moderate mode is on from your health check.'} <button class="linkish" id="doctorOk">I've seen my doctor: turn off light mode</button></p>`;}
 
 /* ================= YOUR PLAN: SETUP QUESTIONS (v26, spec section 3) =================
    wod.plan (goal, setupDone) may go in the optional backup. wod.planPrivate (joints, "steady" fall answer, exercise history, chair-test numbers, "avoid") stays on this phone:
@@ -3089,9 +3165,10 @@ function openSetup(o={}){
     const q=planPrivate();
     if(touched.joints){ q.joints=a.joints.slice(); q.steady=!!a.steady; if(q.joints.length||q.steady) settings.jf=true; }
     if(touched.history){ q.history=a.history; if(first&&!screenBlocked()){
-      const want=a.history==='regular'?'beginner':'first', cur=lvlKey(settings.level);
+      const want=a.history==='regular'?'builder':'foundation', cur=lvlKey(settings.level);
       const existing=histAll().length||courseState().count>0||restoredDays().length;   // anyone with workouts, course steps or restored days already has a level
-      if(!existing || (LVORD[want]||0)>(LVORD[cur]||0)) settings.level=want; } }   // new users start where they answered; everyone else only moves up
+      if(!existing) setLevel(want,{step:a.history==='regular'?1:a.history==='some'?3:1});   // new users start where they answered (spec 5.4: none F1, some F3, 2+ a week B1)
+      else if((LVORD[want]||0)>(LVORD[cur]||0)) setLevel(want,{step:1}); } }   // everyone else only moves up
     savePlanPrivate(q); saveSettings();
     closeSheet(); renderHome(); if(tab==='profile') renderProfile();
     if(o.auto) setTimeout(()=>{ if(!maybeBasicsOffer()) maybeWelcome(); },350);
@@ -3336,8 +3413,8 @@ function finish(partial=false){
     </div><div class="t-space"></div>
     <button class="cta" id="t-close" style="max-width:520px">Done</button></div>`;
   $('#t-close').onclick=()=>{closeTimer();backHome();};
-  const cs=$('#courseStep'); if(cs) cs.onclick=()=>{settings.level=cs.dataset.lv;saveSettings();cs.parentNode.textContent=`Level set to ${levelLabel(cs.dataset.lv)}. Kaya mo 'yan!`;};
-  const su=$('#stepUp'); if(su) su.onclick=()=>{settings.level=step;saveSettings();su.parentNode.textContent=`Level set to ${levelLabel(step)}. Kaya mo 'yan!`;};
+  const cs=$('#courseStep'); if(cs) cs.onclick=()=>{setLevel(cs.dataset.lv);cs.parentNode.textContent=`Level set to ${levelLabel(cs.dataset.lv)}. Kaya mo 'yan!`;};
+  const su=$('#stepUp'); if(su) su.onclick=()=>{setLevel(step);su.parentNode.textContent=`Level set to ${levelLabel(step)}. Kaya mo 'yan!`;};
   wireWlog(tm);
   const sr=$('#seeRecap'); if(sr) sr.onclick=()=>openRecap(rec);
   rankAfterFinish();
@@ -3540,7 +3617,7 @@ const BK = {
     for(const k of BK_SYNC){ const raw=localStorage.getItem(k); if(raw===null) continue; try{ data[k]=JSON.parse(raw); }catch(e){} }
     if(data[KEY.settings]){ const s={...data[KEY.settings]}; delete s.age; data[KEY.settings]=s; }
     if(data['wod.recaps']&&typeof data['wod.recaps']==='object') data['wod.recaps']={...data['wod.recaps'],checkins:{}};   // check-in answers never leave the phone
-    if(data['wod.plan']&&typeof data['wod.plan']==='object'){ const {goal,setupDone,setupAt,v,mins}=data['wod.plan']; data['wod.plan']={v,goal,setupDone,setupAt,mins}; }   // only these fields, whatever else is stored
+    if(data['wod.plan']&&typeof data['wod.plan']==='object'){ const {goal,setupDone,setupAt,v,mins,step,expertN,levelSince}=data['wod.plan']; data['wod.plan']={v,goal,setupDone,setupAt,mins,step,expertN,levelSince}; }   // only these fields, whatever else is stored
     const hist=store.get(KEY.hist,[]);
     let full=40, cap=500;
     const slim=e=>{ const w=e.wod||{}, ws=w.settings||{}; return {...e,wod:{title:w.title,fmt:w.fmt,settings:{mins:ws.mins,level:ws.level},items:[],pruned:true,session:w.session,sprint:w.sprint?1:undefined,road:w.road}}; };
@@ -3611,9 +3688,10 @@ const BK = {
     const c={v:1,count:n,since:Date.parse((days[0]||'')+'T12:00:00')||Date.now(),medals:[],blocks:old.blocks||{},last:old.last||{},block:null,
       sprint:old.sprint||{n:0,last:0},comeback:null,restored:true};
     let s=0; for(const u of UNITS){ if(n>=s+u.len) c.medals.push({id:u.medal,unit:u.id,at:Date.now()}); s+=u.len; }
-    const want=UNITS[Math.min(coursePos(n).ui,UNITS.length-1)].id;
+    const want=UNITS[Math.min(coursePos(n).ui,UNITS.length-1)].lid;
     const st=store.get(KEY.settings,{}); const cur=lvlKey(st.level||settings.level);
-    if(LVORD[cur]<LVORD[want]){ st.level=want; localStorage.setItem(KEY.settings,JSON.stringify(Object.assign({},settings,st))); }
+    if(LVORD[cur]<LVORD[want]){ st.level=want; localStorage.setItem(KEY.settings,JSON.stringify(Object.assign({},settings,st)));
+      const pl=planState(); pl.step=2; pl.expertN=0; pl.levelSince=Date.now(); localStorage.setItem(PKEY,JSON.stringify(Object.assign({v:1},pl))); }   // a level set from the course position starts at step 2
     localStorage.setItem(CKEY,JSON.stringify(c));
     localStorage.setItem(BK_DAYS,JSON.stringify(days.slice(-400)));
     localStorage.setItem(BK_SESS,String(rows.length));
@@ -3627,14 +3705,15 @@ const BK = {
       if([KEY.saved,KEY.hist,BK_DAYS].includes(k)&&!Array.isArray(v)) continue;
       if(k==='wod.lifts'&&(!v||typeof v!=='object'||Array.isArray(v))) continue;
       if(k===CKEY&&!(v&&typeof v.count==='number')) continue;
-      if(k===KEY.settings){ if(!v||typeof v!=='object') continue; v={...v}; delete v.age; if(cur.age!==undefined) v.age=cur.age; }
-      if(k==='wod.plan'){ if(!v||typeof v!=='object'||Array.isArray(v)) continue; v={v:1,goal:v.goal,setupDone:v.setupDone===true,setupAt:+v.setupAt||0,mins:MINS.includes(v.mins)?v.mins:undefined}; }
+      if(k===KEY.settings){ if(!v||typeof v!=='object') continue; v={...v}; if(v.level!==undefined) v.level=lvlKey(v.level); delete v.age; if(cur.age!==undefined) v.age=cur.age; }
+      if(k==='wod.plan'){ if(!v||typeof v!=='object'||Array.isArray(v)) continue; v={v:1,goal:v.goal,setupDone:v.setupDone===true,setupAt:+v.setupAt||0,mins:MINS.includes(v.mins)?v.mins:undefined,
+        ...(Number.isInteger(v.step)&&v.step>=1&&v.step<=5?{step:v.step,expertN:Math.max(0,Math.min(50,v.expertN|0)),levelSince:+v.levelSince||0}:{})}; }   // level step (v27) only when it is valid; an old backup without one gets migrateLevels() on the next start
       if(k==='wod.recaps'){ if(!v||typeof v!=='object'||!Array.isArray(v.list)) continue; v={...v,checkins:(store.get('wod.recaps',{}).checkins)||{}}; }
       localStorage.setItem(k,JSON.stringify(v));
     }
     // answers kept only on this phone win over the restored settings; with none here, the plan questions are asked again
     if(planPrivate().joints.length||planPrivate().steady){ const st=store.get(KEY.settings,{}); st.jf=true; localStorage.setItem(KEY.settings,JSON.stringify(st)); }
-    if(localStorage.getItem(PPKEY)===null){ const pl=planState(); localStorage.setItem(PKEY,JSON.stringify({v:1,goal:pl.goal,setupDone:false,setupAt:pl.setupAt})); }
+    if(localStorage.getItem(PPKEY)===null){ const pl=planState(); localStorage.setItem(PKEY,JSON.stringify({v:1,goal:pl.goal,setupDone:false,setupAt:pl.setupAt,step:pl.step,expertN:pl.expertN,levelSince:pl.levelSince})); }
     localStorage.setItem(BK_ON,'true'); localStorage.setItem(BK_DECL,'-1');
     this.reload('Welcome back! Your progress is restored.');
   },
@@ -3946,9 +4025,9 @@ function openWelcome(){
 const BKEY='wod.basics';
 const basicsState = () => Object.assign({offered:false,done:[]}, store.get(BKEY,{}));
 const saveBasics = b => store.set(BKEY,b);
-/* support version: First-timer, 60+, or Light mode from the health check */
+/* support version: Foundation, 60+, or Light mode from the health check */
 const basicsSupport = () => { const sc=screenState();
-  return lvlKey(settings.level)==='first' || settings.age==='60' || !!(sc&&sc.mode==='clear'&&!sc.cleared); };
+  return lvlKey(settings.level)==='foundation' || settings.age==='60' || !!(sc&&sc.mode==='clear'&&!sc.cleared); };
 const BASICS=[
   {key:'squat', id:'squat-to-sit', short:'Getting up from a chair',
     why:'This is how you get up from a chair or a toilet.',
@@ -4177,6 +4256,7 @@ $('#helpBtn').onclick=()=>showIntro(0);
 $('#safetyBtn').onclick=()=>showHelp('safety');
 $('#basicsRow').onclick=()=>{buzz(8);openBasics();};
 $('#basicsBtn').onclick=()=>{buzz(8);openBasics();};
+migrateLevels();
 renderHome();setDock();
 /* leaderboard start-up: invite links (?join=CODE) and the return from Google sign-in (?code=...) */
 (function(){ const q=new URLSearchParams(location.search), j=q.get('join');
