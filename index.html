@@ -1412,6 +1412,7 @@ function recordSession(w,rounds,partial,secs,started){
     return {n,goal,hit:n>=goal,need:Math.max(0,goal-n),left:6-((from.getDay()+6)%7)}; };
   const before=doneDays().has(day), prevN=currentStreak(), wasHit=weekOf().hit;
   const h=store.get(KEY.hist,[]), hid=uid();h.unshift({id:hid,done,rounds,partial,secs,wod:w});store.set(KEY.hist,h.slice(0,500));
+  if(w.gentleNext&&!partial){ const pp=planPrivate(); if(pp.easyNext){ delete pp.easyNext; savePlanPrivate(pp); } }   // the lighter workout is done: the one-shot flag is used up
   const n=currentStreak(), wk=weekOf(), goalHit=!wasHit&&wk.hit;
   const milestone=goalHit&&isWeekMilestone(n);
   const course=courseAdd(w);
@@ -1913,8 +1914,8 @@ function tendonPrep(s,R,ok){
 const MIX_FMT = {foundation:['rounds','intervals'],builder:['rounds','intervals','emom'],advanced:['emom','intervals','amrap','rounds'],expert:['emom','intervals','amrap','rounds']};
 function generate(base,reasons=[]){
   const R=new Set(reasons), s=effective(base,reasons);
-  // "Too hard" twice in a row (spec 6.2): this one workout is the lighter kind (easiest format, one fewer set), then the flag is gone. Sore days keep it for the next one.
-  let easyNext=false; { const pp=planPrivate(); if(pp.easyNext&&!R.has('sore')){ easyNext=true; delete pp.easyNext; savePlanPrivate(pp); } }
+  // "Too hard" twice in a row (spec 6.2): the next finished workout is the lighter kind (easiest format, one fewer set); recordSession() then clears the flag. Sore days keep it for the next one.
+  const easyNext=!!planPrivate().easyNext&&!R.has('sore');   // only read here: previews, Different one, Surprise me and back-outs keep it; recordSession() clears it when the workout is finished
   if(easyNext) s.easy=true;
   if(!SPLIT[s.mins]) s.mins=[5,10,15,20,30].reduce((b,m)=>Math.abs(m-s.mins)<Math.abs(b-s.mins)?m:b,15);   // never a length the splits do not have
   { const ls=levelState(), same=s.level===ls.level;   // a level the health check or a comeback route forces is not the one the step belongs to: step 1
@@ -1962,7 +1963,7 @@ function generate(base,reasons=[]){
   const mMin = fmt==='gentle' ? sp.m : sp.m-pm;
   let warm = shuffle(WARMUPS.filter(ok)).slice(0,sp.w*2);
   // A3: 40+ get one balance move in the warm-up
-  if((s.age==='40'||s.age==='60') && warm.length>=2) warm[warm.length-1]=pick(WARM_BAL);
+  if((s.age==='40'||s.age==='60') && warm.length>=2) { const bal=WARM_BAL.filter(ok); if(bal.length) warm[warm.length-1]=pick(bal); }   // the balance move obeys the same gates (avoided moves, At work, ticked joints)
   const cool = shuffle(COOLDOWNS.filter(ok)).slice(0,sp.c*2);
   const segments=[
     ...warm.map((t,i)=>({kind:'warm',secs:30,id:t.id,pattern:t.id.includes('stand')||t.id.includes('walk')?'balance':'stretch',title:t.name,sub:`Warm-up ${i+1} of ${warm.length}`,how:t.how})),
@@ -2255,7 +2256,7 @@ function swapRetired(w){
 const SWAPPED = new WeakMap();   // workout -> how many moves were swapped (shown as one line on the workout view)
 function fitFilter(){
   const rs=todayReasons(), s=effective(settings,rs), desk=rs.includes('desk'), back=planPrivate().joints.includes('back');
-  const ok=m=>!!m&&jointOK(m,s.age)&&(!s.jf||m.jf)&&!(desk&&(m.floor||m.equip!=='none'))&&!(back&&m.pattern==='rotate');
+  const ok=m=>!!m&&jointOK(m,s.age)&&(!s.jf||m.jf)&&(!m.spring||springOK(s))&&!(desk&&(m.floor||m.equip!=='none'))&&!(back&&m.pattern==='rotate');
   const have=m=>m.equip==='none'||s.equip.includes(m.equip);
   return {s,ok,have,desk};
 }
@@ -2268,7 +2269,7 @@ function swapToFit(w,o={}){
   if(!w||w.sprint||!Array.isArray(w.items)) return 0;
   const {s,ok,have}=fitFilter(), lvl=lvlKey(s.level), ls=levelState(), same=lvl===ls.level;
   const g0=GEN; GEN={prog:stepFactor(lvl,same?ls.step:1,same?ls.expertN:0),gentleInt:gentleIntervals(s)};
-  const fromW=o.fromWork||0, fromL=o.fromList||0, R=w.reasons||[], st=w.str||null, nl=st?st.lifts:0;
+  const fromW=o.fromWork||0, fromL=o.fromList||0, rI=o.fromWork?o.fromWork-1:-1, R=w.reasons||[], st=w.str||null, nl=st?st.lifts:0;
   const eachN=x=>x.each?' each side':'';
   let n=0;
   try{
@@ -2279,20 +2280,20 @@ function swapToFit(w,o={}){
     const used=new Set([...w.items,...(w.prep||[])].map(i=>i.id));
     const pickFor=(it,old,kind)=>{
       const lift=kind==='lift', oldT=tierOf(old), hi=TIER_RANGE[lvl][1];
-      const baseOk=c=>ok(c)&&have(c)&&!used.has(c.id)&&c.id!==old.id;
+      const baseOk=c=>ok(c)&&have(c)&&!used.has(c.id)&&c.id!==old.id&&tierOf(c)<=hi;   // never above the level's range
       const liftOk=c=>!lift||(c.unit==='reps'&&[...LOWER,...UPPER].includes(c.pattern)&&!STR_SKIP.has(c.id)&&['none','db','kb','band','bar'].includes(c.equip));
       const timedOk=c=>kind!=='emom'||c.unit===old.unit;
       const wt=c=>c.equip==='db'||c.equip==='kb';   // a lift keeps its kind (weights or body weight) when it can, then its exact equipment
-      const rank=(a,b)=>{ const f=c=>[tierOf(c)>hi&&tierOf(c)>oldT?1:0,lift&&wt(c)!==wt(old)?1:0,Math.abs(tierOf(c)-oldT),c.equip===old.equip?0:1,c.unit===old.unit?0:1,c.each===old.each?0:1];
+      const rank=(a,b)=>{ const f=c=>[lift&&wt(c)!==wt(old)?1:0,Math.abs(tierOf(c)-oldT),c.equip===old.equip?0:1,c.unit===old.unit?0:1,c.each===old.each?0:1];
         const A=f(a),B=f(b); for(let i=0;i<A.length;i++) if(A[i]!==B[i]) return A[i]-B[i]; return 0; };
       const same=MOVES.filter(c=>baseOk(c)&&liftOk(c)&&timedOk(c)&&c.pattern===old.pattern&&(kind!=='prep'||(PREP_IDS.includes(c.id)&&c.each===old.each))).sort(rank);
       if(same.length||kind==='prep') return same[0]||null;
       return null;
     };
-    const anyFallback=(old,kind)=>{   // easiest allowed move of any pattern (lifts: any lift; timed Every Minute: same unit)
-      const lift=kind==='lift';
-      const c=MOVES.filter(c=>ok(c)&&have(c)&&!used.has(c.id)&&c.pattern!=='rotate'&&(!lift||(c.unit==='reps'&&[...LOWER,...UPPER].includes(c.pattern)&&!STR_SKIP.has(c.id)&&['none','db','kb','band','bar'].includes(c.equip)))&&(kind!=='emom'||c.unit===old.unit))
-        .sort((a,b)=>tierOf(a)-tierOf(b)||(a.equip==='none'?0:1)-(b.equip==='none'?0:1));
+    const anyFallback=(old,kind)=>{   // easiest allowed move of any pattern, never above the level's range (lifts: any lift; Every Minute: same unit; strong holds: a hold with the same sides)
+      const lift=kind==='lift', hi=TIER_RANGE[lvl][1], core=old.pattern==='rotate';   // a turning move is best replaced by a core move
+      const c=MOVES.filter(c=>ok(c)&&have(c)&&tierOf(c)<=hi&&!used.has(c.id)&&c.pattern!=='rotate'&&(kind!=='prep'||(isHold(c)&&c.each===old.each))&&(!lift||(c.unit==='reps'&&[...LOWER,...UPPER].includes(c.pattern)&&!STR_SKIP.has(c.id)&&['none','db','kb','band','bar'].includes(c.equip)))&&(kind!=='emom'||c.unit===old.unit))
+        .sort((a,b)=>(core?(a.pattern==='core'?0:1)-(b.pattern==='core'?0:1):0)||tierOf(a)-tierOf(b)||(a.equip==='none'?0:1)-(b.equip==='none'?0:1));
       return c[0]||null;
     };
     const replaceAt=(it,old,m,kind,ix)=>{
@@ -2319,14 +2320,9 @@ function swapToFit(w,o={}){
       });
       used.add(m.id); n++;
     };
-    const dropAt=(it,kind)=>{
+    const dropAt=(it,kind)=>{   // list formats only (Max Rounds, Own Pace): the block is one timer, so taking a move out keeps the length
       const oldId=it.id; w.items.splice(w.items.indexOf(it),1);
-      for(let gi=segs.length-1;gi>=0;gi--){ const g=segs[gi];
-        if(g.kind==='work'&&g.id===oldId&&gi>=fromW){ const nx=segs[gi+1], pv=segs[gi-1];
-          if(nx&&nx.kind==='rest'&&/rest till the next minute/.test(nx.sub||'')) segs.splice(gi,2);   // Every Minute: the rest that fills this minute goes with it
-          else if(kind==='intervals'){ if(nx&&nx.kind==='rest') segs.splice(gi,2); else if(pv&&pv.kind==='rest') segs.splice(gi-1,2); else segs.splice(gi,1); }   // Work & Rest: one rest per gap
-          else segs.splice(gi,1); }
-        else if(Array.isArray(g.list)&&gi>=fromL) g.list=g.list.filter(x=>x.id!==oldId); }
+      segs.forEach((g,gi)=>{ if(Array.isArray(g.list)&&gi>=fromL) g.list=g.list.filter(x=>x.id!==oldId); });
       n++;
     };
     // main moves (lifts, finisher, Mixed list): the format of an item comes from where it sits
@@ -2343,7 +2339,8 @@ function swapToFit(w,o={}){
       const kind=inLift?'lift':fmt==='emom'?'emom':fmt==='intervals'?'intervals':'list';
       let m=pickFor(it,old,kind);
       if(!m){
-        const keeps=w.items.length-1>=2 && !inLift;
+        // timed formats (Every Minute, Work & Rest) never get shorter: another move takes the slot. Only a list can lose a move.
+        const keeps=w.items.length-1>=2 && !inLift && kind==='list';
         if(keeps){ dropAt(it,kind); return; }
         m=anyFallback(old,kind);
       }
@@ -2352,12 +2349,19 @@ function swapToFit(w,o={}){
     // strong holds
     (w.prep||[]).slice().forEach(it=>{
       const old=MOVE_BY_ID[it.id]; if(!old||ok(old)) return;
-      const m=pickFor(it,old,'prep');
+      const m=pickFor(it,old,'prep')||anyFallback(old,'prep');
       if(m) replaceAt(it,old,m,'prep',0);
-      else { // no hold left that fits: take it out (and the whole strong-holds part when none remain)
-        const oldId=it.id; w.prep.splice(w.prep.indexOf(it),1);
-        for(let gi=segs.length-1;gi>=0;gi--){ const g=segs[gi]; if(g.prep&&g.id===oldId&&gi>=fromW){ const nx=segs[gi+1], pv=segs[gi-1]; if(nx&&nx.kind==='rest'&&nx.phase==='Tendon prep') segs.splice(gi,2); else if(pv&&pv.kind==='rest'&&pv.phase==='Tendon prep') segs.splice(gi-1,2); else segs.splice(gi,1); } }
-        if(!w.prep.length){ for(let gi=segs.length-1;gi>=0;gi--) if(segs[gi].phase==='Tendon prep'&&gi>=fromW) segs.splice(gi,1); w.p=0; }
+      else { // no hold left that fits: take it out, and give its seconds to the strong-holds "ready" segment so the length stays (and the whole part when none remain)
+        const oldId=it.id; w.prep.splice(w.prep.indexOf(it),1); let freed=0;
+        for(let gi=segs.length-1;gi>=0;gi--){ const g=segs[gi]; if(g.prep&&g.id===oldId&&gi>=fromW){ const nx=segs[gi+1], pv=segs[gi-1];
+          // only a rest that comes after the resume position goes with it; the segment on screen is never removed
+          if(nx&&nx.kind==='rest'&&nx.phase==='Tendon prep'){ freed+=g.secs+nx.secs; segs.splice(gi,2); }
+          else if(pv&&pv.kind==='rest'&&pv.phase==='Tendon prep'&&gi-1>rI){ freed+=g.secs+pv.secs; segs.splice(gi-1,2); }
+          else { freed+=g.secs; segs.splice(gi,1); } } }
+        const rd=segs.find(g=>g.kind==='ready'&&g.phase==='Tendon prep');
+        if(!w.prep.length){ for(let gi=segs.length-1;gi>=0;gi--) if(segs[gi].phase==='Tendon prep'&&gi>=fromW){ freed+=segs[gi].secs; segs.splice(gi,1); } w.p=0;
+          const gr=segs.find((g,gi)=>g.kind==='ready'&&gi>=fromW); if(gr) gr.secs+=freed; }
+        else if(rd&&segs.indexOf(rd)>=fromW) rd.secs+=freed;
         n++; }
     });
     { const rd=segs.find(g=>g.kind==='ready'&&g.phase==='Tendon prep'), hn=segs.filter(g=>g.prep&&g.kind==='work').length;
@@ -2767,7 +2771,7 @@ function sprintWorkout(stage){
   const it=item(mode,`All-out for ${W} seconds`);
   const segs=[];
   for(let k=0;k<n;k++){ segs.push(workSeg(it,W,it.dose,`Effort ${k+1} of ${n}`,'Push hard')); if(k<n-1) segs.push({kind:'rest',secs:Rs,title:'Easy',sub:'Walk or pedal slowly. Breathe.'}); }
-  const warm=shuffle(WARMUPS).slice(0,8), cool=shuffle(COOLDOWNS).slice(0,4);
+  const gok=x=>jointOK(x,s.age)&&!(reasons.includes('desk')&&x.floor), warm=shuffle(WARMUPS.filter(gok)).slice(0,8), cool=shuffle(COOLDOWNS.filter(gok)).slice(0,4);
   const mMin=Math.round((n*W+(n-1)*Rs)/60);
   const segments=[
     ...warm.map((t,i)=>({kind:'warm',secs:30,id:t.id,pattern:'stretch',title:t.name,sub:`Warm-up ${i+1} of ${warm.length}`,how:t.how})),
@@ -3632,7 +3636,7 @@ function pruneAvoid(){
 const STOP_RULE='Stop if you feel sharp pain, chest pain or dizziness. If pain keeps coming back, check with a doctor.';
 function openHurt(w){
   pruneAvoid();
-  const seen=new Set(), items=((w&&w.items)||[]).filter(i=>i&&i.id&&!seen.has(i.id)&&seen.add(i.id));
+  const seen=new Set(), items=[...((w&&w.prep)||[]),...((w&&w.items)||[])].filter(i=>i&&i.id&&!seen.has(i.id)&&seen.add(i.id));
   openSheet(`<h2>Something hurt?</h2><p class="lede">Which move was it? We will leave it out of your workouts for 14 days.</p>
     <div class="hurt-list">${items.map((i,ix)=>`<button class="btn hurt-pick" data-hm="${ix}">${esc(plainOf(i))}</button>`).join('')}<button class="btn hurt-pick" data-hm="-1">Not sure</button></div>
     <p class="stop-rule">${esc(STOP_RULE)}</p><button class="btn" data-close>Close</button>`, b=>{
@@ -3898,6 +3902,9 @@ const LB = {
 const BK_ON='wod.bk.on', BK_SESS='wod.bk.sess', BK_DECL='wod.bk.declined', BK_NUDGE='wod.bk.nudge', BK_DAYS='wod.restored';
 const BK_SYNC=new Set([KEY.settings,KEY.saved,KEY.hist,KEY.streak,KEY.intro,CKEY,'wod.basics','wod.recaps','wod.lifts',BK_DAYS,'wod.plan']);   // wod.plan: goal and setupDone only. wod.planPrivate is NOT in this list on purpose.
 /* Left out on purpose: the "feels easier" answers inside wod.recaps, the age group, the health check, and wod.planPrivate (joints, exercise history, chair-test numbers, avoid list). That key is not in BK_SYNC, so it is never saved or overwritten on restore. Lift weights (wod.lifts) are included since 24.2, only when the user switches the backup on. */
+/* health-check answers that sit inside a workout's own settings (age group, light/moderate mode): never in the backup, on restore either */
+const scrubWod = w => { if(!w||typeof w!=='object'||!w.settings||typeof w.settings!=='object'||Array.isArray(w.settings)) return w; const {age,light,...rest}=w.settings; return {...w,settings:rest}; };
+const scrubEntry = e => e&&typeof e==='object'&&e.wod ? {...e,wod:scrubWod(e.wod)} : e;
 const BK_MAX=450000;   // characters; the server accepts up to 600000 bytes
 const BK = {
   hold:false, timer:null, dirty:false, avail:true, sig:null, pending:null,
@@ -3910,11 +3917,12 @@ const BK = {
     for(const k of BK_SYNC){ const raw=localStorage.getItem(k); if(raw===null) continue; try{ data[k]=JSON.parse(raw); }catch(e){} }
     if(data[KEY.settings]){ const s={...data[KEY.settings]}; delete s.age; data[KEY.settings]=s; }
     if(data['wod.recaps']&&typeof data['wod.recaps']==='object') data['wod.recaps']={...data['wod.recaps'],checkins:{}};   // check-in answers never leave the phone
-    if(data['wod.plan']&&typeof data['wod.plan']==='object'){ const {goal,setupDone,setupAt,v,mins,step,expertN,levelSince}=data['wod.plan']; data['wod.plan']={v,goal,setupDone,setupAt,mins,step,expertN,levelSince}; }   // only these fields, whatever else is stored
+    if(data['wod.plan']&&typeof data['wod.plan']==='object'){ const {goal,setupDone,setupAt,v,mins,step,expertN,levelSince,stepAt}=data['wod.plan']; data['wod.plan']={v,goal,setupDone,setupAt,mins,step,expertN,levelSince,stepAt}; }   // only these fields, whatever else is stored
+    if(Array.isArray(data[KEY.saved])) data[KEY.saved]=data[KEY.saved].map(scrubWod);
     const hist=store.get(KEY.hist,[]);
     let full=40, cap=500;
     const slim=e=>{ const w=e.wod||{}, ws=w.settings||{}; return {...e,wod:{title:w.title,fmt:w.fmt,settings:{mins:ws.mins,level:ws.level},items:[],pruned:true,session:w.session,sprint:w.sprint?1:undefined,road:w.road}}; };
-    const make=()=>{ data[KEY.hist]=hist.slice(0,cap).map((e,i)=>i<full?e:slim(e)); return {v:1,ver:APP_VER,at:Date.now(),data}; };
+    const make=()=>{ data[KEY.hist]=hist.slice(0,cap).map((e,i)=>i<full?scrubEntry(e):slim(e)); return {v:1,ver:APP_VER,at:Date.now(),data}; };
     let p=make();
     while(JSON.stringify(p).length>BK_MAX&&full>0){ full=full>10?10:0; p=make(); }
     while(JSON.stringify(p).length>BK_MAX&&cap>50){ cap=Math.floor(cap/2); p=make(); }
@@ -3996,6 +4004,7 @@ const BK = {
     for(const k of Object.keys(d)){
       if(!BK_SYNC.has(k)) continue; let v=d[k];
       if([KEY.saved,KEY.hist,BK_DAYS].includes(k)&&!Array.isArray(v)) continue;
+      if(k===KEY.hist) v=v.map(scrubEntry); if(k===KEY.saved) v=v.map(scrubWod);   // an older backup may still carry the age group inside a workout
       if(k==='wod.lifts'&&(!v||typeof v!=='object'||Array.isArray(v))) continue;
       if(k===CKEY&&!(v&&typeof v.count==='number')) continue;
       if(k===KEY.settings){ if(!v||typeof v!=='object') continue; v={...v}; if(v.level!==undefined) v.level=lvlKey(v.level); delete v.age; if(cur.age!==undefined) v.age=cur.age; }
