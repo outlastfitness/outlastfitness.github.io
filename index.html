@@ -1811,14 +1811,31 @@ function strengthDay(s,R,ok,prepMin=0){
   let normSets=heavy4?Math.max(4,baseSets):baseSets;
   // time guard: drop a set while the lifts don't fit with at least 30 s rest
   while(normSets>2 && normSets*lifts.length*W+(normSets*lifts.length-1)*30>M) normSets--;
-  const normN=normSets*lifts.length;
-  const normFin=Math.floor((M-normN*W-(normN-1)*baseRest-10)/60);   // finisher minutes on a normal day
-  const sets=Math.max(2,normSets-(tired?1:0)), nSets=sets*lifts.length, work=nSets*W;
-  let rest=baseRest;
-  // Tired: one set fewer, same-size finisher, and the spare time becomes longer rests.
-  // No room for a finisher: spread the spare time into the rests. (Rest capped at 2 min.)
-  if(normFin<2) rest=Math.min(120,Math.max(20,Math.floor((M-work)/Math.max(1,nSets-1))));
-  else if(tired) rest=Math.min(120,Math.max(20,Math.floor((M-work-10-normFin*60)/(nSets-1)/5)*5));
+  const L=lifts.length, gentleFin = s.age==='60'||!!s.light||tired||lvl==='foundation';   // these days never get Max Rounds
+  // What v26.4 gave for the same length: the finisher never gets longer than that (strength days stay mostly lifting).
+  let capMin=0, capSecs=0, maxSets=normSets;
+  { let rs=heavy4?Math.max(4,STR_SETS[s.mins]):STR_SETS[s.mins];
+    while(rs>2 && rs*L*W+(rs*L-1)*30>M) rs--;
+    const rn=rs*L, rNormFin=Math.floor((M-rn*W-(rn-1)*baseRest-10)/60);
+    const rsets=Math.max(2,rs-(tired?1:0)), rN=rsets*L, rWork=rN*W;
+    let rRest=baseRest;
+    if(rNormFin<2) rRest=Math.min(120,Math.max(20,Math.floor((M-rWork)/Math.max(1,rN-1))));
+    else if(tired) rRest=Math.min(120,Math.max(20,Math.floor((M-rWork-10-rNormFin*60)/(rN-1)/5)*5));
+    capSecs=M-(rWork+(rN-1)*rRest)-10; capMin=Math.floor(capSecs/60); if(capMin<2){capMin=0;capSecs=0;}
+    if(lvl!=='foundation') maxSets=Math.max(normSets-(tired?1:0),rsets); }   // Foundation stays at its own sets; the others may take the set v26.4 gave
+  // Spare time goes first into longer rests (up to 2 min), then into the v26.4 set count (not Foundation); the finisher stays inside its cap.
+  let sets=Math.max(2,normSets-(tired?1:0)), nSets, work, rest=baseRest, finMin=0, finSecs=0;
+  for(;;){
+    nSets=sets*L; work=nSets*W; finMin=0; finSecs=0; let raw=0;
+    for(let f=capMin;f>=2;f--){
+      const secs=(!gentleFin&&f>=3&&f===capMin)?capSecs:f*60, r=(M-work-10-secs)/Math.max(1,nSets-1);
+      if(r>=baseRest){ finMin=f; finSecs=secs; raw=r; break; } }
+    if(finMin){ rest=Math.min(120,Math.floor(raw/5)*5);
+      if(raw>120&&sets<maxSets&&(M-(sets+1)*L*W-10-finSecs)/((sets+1)*L-1)>=baseRest){ sets++; continue; } }
+    else { const r=Math.floor((M-work)/Math.max(1,nSets-1)); if(r>120&&sets<maxSets&&Math.floor((M-work-W*L)/((sets+1)*L-1))>=baseRest){ sets++; continue; }
+      rest=Math.min(120,Math.max(20,r)); }
+    break;
+  }
   const reps=m=>{ const base = slow ? (m.each?5:6) : weighted ? (m.each?STR_REPS[lvl]*0.75:STR_REPS[lvl]) : Math.min(m.reps[Math.min(2,lvI(lvl))]*GEN.prog, capOf(m,lvI(lvl)));
     return Math.max(3,Math.round(base*(tired&&!slow?0.8:1))); };
   const each=m=>m.each?' each side':'';
@@ -1834,7 +1851,7 @@ function strengthDay(s,R,ok,prepMin=0){
       sub:k===1&&weighted?'Too easy? Go a bit heavier next set.':'Breathe and shake it out'});
   });
   const block=segs.reduce((a,x)=>a+x.secs,0);
-  let finMin=Math.floor((M-block-10)/60), finFmt=null, finTitle='', finItems=[];
+  let finFmt=null, finTitle='', finItems=[];
   if(finMin>=2){
     // finisher: carries, swings, core, cardio, calves — weighted ones first, one per pattern. 60+: a balance move first.
     const fall=MOVES.filter(m=>(m.equip==='none'||s.equip.includes(m.equip))&&(['core','cardio','carry','calf'].includes(m.pattern)||m.id==='kettlebell-swing')
@@ -1851,21 +1868,21 @@ function strengthDay(s,R,ok,prepMin=0){
     for(const m of ordered){if(fm.length>=k)break;if(!used.has(m.pattern)){fm.push(m);used.add(m.pattern);}}
     for(const m of ordered){if(fm.length>=k)break;if(!fm.includes(m))fm.push(m);}
     if(fm.length){
-      finFmt = tired||finMin<3 ? 'emom' : 'amrap';
-      if(s.light) finFmt='emom';
+      finFmt = gentleFin||finMin<3 ? 'emom' : 'amrap';   // Every Minute for 60+, light mode, Tired, easy and Foundation (never Max Rounds)
       const fin=buildMain(finFmt,shuffle(fm),finMin,lvl,tired?0.7:1,tired);
       finItems=fin.items; finTitle=finFmt==='emom'?'Every Minute':'Max Rounds';
       let readySecs=M-block-finMin*60;
-      if(finFmt==='amrap'){ fin.segs[0].secs=M-block-10; readySecs=10; finMin=Math.round(fin.segs[0].secs/60); }
+      if(finFmt==='amrap'){ fin.segs[0].secs=finSecs; readySecs=M-block-finSecs; finMin=Math.round(finSecs/60); }
       segs.push({kind:'ready',secs:readySecs,title:'Finisher next',sub:`${finTitle}, ${finMin} minutes`});
       segs.push(...fin.segs);
     } else finMin=0;
   } else finMin=0;
-  const L=lifts.length;
+  // No finisher and the rests are at their 2-minute limit: the spare seconds make the first Get ready longer (set up, breathe), so the day keeps its length
+  const lead=finMin?0:Math.max(0,M-block);
   const short=(slow?'Slow and heavy day. ':'')+`${L} lift${L>1?'s':''}, ${sets} sets each${L>1?' (take turns)':''}, rest ${rest}s${finMin?`, then a ${finMin}-min finisher`:''}.`
     + (weighted?'':' Tick dumbbells or kettlebell for a real strength day.');
   const desc=`Do ${sets} sets of each lift${L>1?', taking turns between them':''}. You get ${W} seconds for each set, then ${rest} seconds rest. ${slow?SLOW_HEAVY_TIP:weighted?LOAD_TIP:SLOW_TIP}${finMin?` Then a ${finMin}-minute ${finTitle} finisher.`:''}`;
-  return {sp,main:{title:slow?'Slow & Heavy Day':'Strength Day',desc,short,items:[...liftItems,...finItems],segs},
+  return {sp,main:{title:slow?'Slow & Heavy Day':'Strength Day',desc,short,items:[...liftItems,...finItems],segs,lead},
     str:{lifts:L,sets,rest,weighted,finMin,finFmt,finTitle,slow}};
 }
 
@@ -1950,7 +1967,7 @@ function generate(base,reasons=[]){
   const segments=[
     ...warm.map((t,i)=>({kind:'warm',secs:30,id:t.id,pattern:t.id.includes('stand')||t.id.includes('walk')?'balance':'stretch',title:t.name,sub:`Warm-up ${i+1} of ${warm.length}`,how:t.how})),
     ...(prep&&fmt!=='gentle'?prep.segs:[]),
-    {kind:'ready',secs:10,title:'Get ready',sub:`${main.title}, ${mMin} minutes`},
+    {kind:'ready',secs:10+(main.lead||0),title:'Get ready',sub:`${main.title}, ${mMin} minutes`},
     ...main.segs,
     ...cool.map((t,i)=>({kind:'cool',secs:30,id:t.id,pattern:'stretch',title:t.name,sub:`Cool-down ${i+1} of ${cool.length}`,how:t.how})),
   ];
