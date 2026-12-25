@@ -3591,10 +3591,65 @@ function beep(freq=880,dur=.15){try{
   o.start();o.stop(actx.currentTime+dur);}catch(e){}}
 function pickVoice(){try{const v=speechSynthesis.getVoices();voice=v.find(x=>/en[-_](PH)/i.test(x.lang))||v.find(x=>/en[-_](US|GB|AU)/i.test(x.lang)&&/female|samantha|google/i.test(x.name))||v.find(x=>/^en/i.test(x.lang))||null;}catch(e){}}
 if('speechSynthesis' in window){pickVoice();speechSynthesis.onvoiceschanged=pickVoice;}
-function say(text){
-  if(!settings.voice||!('speechSynthesis' in window))return;
-  try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);if(voice)u.voice=voice;u.lang=voice?voice.lang:'en-US';u.rate=.98;speechSynthesis.speak(u);}catch(e){}
+/* recorded voice: a line is played from short clips; any part without a clip sends the whole line to the phone voice */
+const voiceKey = s => s.toLowerCase().replace(/\s+/g,' ').trim().replace(/[.!?…]+$/,'');
+function voiceParts(text,has){
+  const out=[];
+  for(const sen of String(text).split(/(?<=[.!?…])\s+/)){
+    const k=voiceKey(sen); if(!k) continue;
+    if(has(k)){out.push(k);continue;}
+    const bits=k.split(', ');
+    for(let i=0;i<bits.length;){ let j=bits.length; while(j>i&&!has(bits.slice(i,j).join(', ')))j--; if(j===i)return null; out.push(bits.slice(i,j).join(', ')); i=j; }
+  }
+  return out;
 }
+const VOICE_PACK='./voice/v1', VOICE_CACHE='outlast-voice';
+let pack=null, packBusy=false, playing=[], sayNo=0;
+const clipBufs=new Map();
+/* The pack is kept in its own cache, so it works offline and app updates don't download it again. New recordings need a new file name. */
+async function voiceFile(url){
+  let c=null; try{c=await caches.open(VOICE_CACHE);const hit=await c.match(url);if(hit)return hit;}catch(e){}
+  const res=await fetch(url); if(!res.ok)throw new Error(res.status);
+  if(c)try{await c.put(url,res.clone());}catch(e){}
+  return res;
+}
+async function loadVoice(){
+  if(pack||packBusy||!settings.voice)return; packBusy=true;
+  try{const idx=await (await voiceFile(VOICE_PACK+'.json')).json(), data=await (await voiceFile(VOICE_PACK+'.mp3')).arrayBuffer(); pack={idx,data};}catch(e){}
+  packBusy=false;
+}
+const audioCtx = () => actx=actx||new (window.AudioContext||window.webkitAudioContext)();
+function clipBuf(k){
+  if(!clipBufs.has(k)){const [o,n]=pack.idx[k]; clipBufs.set(k,new Promise((ok,no)=>audioCtx().decodeAudioData(pack.data.slice(o,o+n),ok,no)).catch(e=>{clipBufs.delete(k);throw e;}));}
+  return clipBufs.get(k);
+}
+function hush(){
+  sayNo++; playing.forEach(x=>{try{x.stop();}catch(e){}}); playing=[];
+  try{if('speechSynthesis' in window)speechSynthesis.cancel();}catch(e){}
+}
+function speak(text){
+  if(!('speechSynthesis' in window))return;
+  try{const u=new SpeechSynthesisUtterance(text);if(voice)u.voice=voice;u.lang=voice?voice.lang:'en-US';u.rate=.98;speechSynthesis.speak(u);}catch(e){}
+}
+async function playClips(parts,text,no){
+  try{
+    const ctx=audioCtx();
+    if(ctx.state!=='running')await Promise.race([ctx.resume(),new Promise(r=>setTimeout(r,300))]);
+    const bufs=await Promise.all(parts.map(clipBuf));
+    if(no!==sayNo)return;
+    if(ctx.state!=='running')return speak(text);
+    let t=ctx.currentTime+.02;
+    for(const b of bufs){const src=ctx.createBufferSource();src.buffer=b;src.connect(ctx.destination);src.start(t);t+=b.duration;playing.push(src);}
+  }catch(e){if(no===sayNo)speak(text);}
+}
+function say(text){
+  if(!settings.voice)return;
+  hush(); loadVoice();
+  const parts=pack&&voiceParts(text,k=>Object.hasOwn(pack.idx,k));
+  if(parts&&parts.length)playClips(parts,text,sayNo); else speak(text);
+}
+/* phones only let sound start after a tap */
+document.addEventListener('pointerdown',()=>{try{const c=audioCtx();if(c.state!=='running')c.resume();}catch(e){}},{passive:true});
 async function keepAwake(on){try{
   if(on&&'wakeLock' in navigator){wake=await navigator.wakeLock.request('screen');}
   else if(!on&&wake){await wake.release();wake=null;}}catch(e){}}
@@ -3665,7 +3720,7 @@ function renderSeg(){
   hydrateDemos(tm);
   $('#t-pause').onclick=togglePause;$('#t-skip').onclick=()=>{buzz(10);skipSeg();};$('#t-end').onclick=endEarly;$('#t-back').onclick=()=>{buzz(10);backSeg();};
   $('#t-back .ico').style.transform='scaleX(-1)';
-  $('#t-sound').onclick=()=>{settings.voice=!settings.voice;saveSettings();if(!settings.voice&&'speechSynthesis' in window)speechSynthesis.cancel();else say('Voice on');renderSeg();tick();};
+  $('#t-sound').onclick=()=>{settings.voice=!settings.voice;saveSettings();if(!settings.voice)hush();else say('Voice on');renderSeg();tick();};
   const hb=$('#t-howbtn'); if(hb)hb.onclick=()=>{T.how=!T.how;renderSeg();tick();};
   const p=$('#t-plus'); if(p)p.onclick=()=>{T.rounds++;saveResume();$('#t-r').textContent=T.rounds;$('#t-rl').textContent=roundsLabel(s);beep(1200,.08);buzz(20);say(`${T.rounds} round${T.rounds===1?'':'s'}`);};
   tm.querySelectorAll('[data-li]').forEach(b=>b.onclick=()=>openMove(s.list[+b.dataset.li]));
@@ -3716,7 +3771,7 @@ function skipSeg(){
 function togglePause(){
   buzz(10);
   if(T.paused){T.paused=false;T.end=Date.now()+T.remain;T.pausedMs+=Date.now()-T.pauseAt;$('#toast').classList.remove('show');say('Resume');}
-  else{T.paused=true;T.remain=T.end-Date.now();T.pauseAt=Date.now();if('speechSynthesis' in window)speechSynthesis.cancel();}
+  else{T.paused=true;T.remain=T.end-Date.now();T.pauseAt=Date.now();hush();}
   const b=$('#t-pause');b.innerHTML=`<span class="c">${icon(T.paused?'i-play':'i-pause')}</span>`;b.setAttribute('aria-label',T.paused?'Resume':'Pause');
   saveResume();
 }
@@ -3837,7 +3892,7 @@ function finish(partial=false){
 function closeTimer(){
   clearResume();
   if(T){clearInterval(T.int);clearTimeout(T.disarm);}T=null;keepAwake(false);
-  if('speechSynthesis' in window)speechSynthesis.cancel();
+  hush();
   $('#timer').hidden=true;$('#timer').innerHTML='';document.body.style.overflow='';document.body.classList.remove('timing');
   if(!$('#view-home').hidden)renderHome();
 }
@@ -3862,7 +3917,7 @@ function resumeData(){
 function freezeTimer(){
   if(!T||T.done||T.paused)return;
   T.paused=true;T.remain=Math.max(0,T.end-Date.now());T.pauseAt=Date.now();
-  try{if('speechSynthesis' in window)speechSynthesis.cancel();}catch(e){}
+  try{hush();}catch(e){}
   renderSeg();tick();saveResume();
 }
 function resumeLeft(r){ return mmss(r.w.segments.slice(r.i+1).reduce((a,x)=>a+(x.secs||0),0)+r.remain/1000); }
@@ -4623,7 +4678,7 @@ function renderPractice(){
   $('#t-end').onclick=()=>{buzz(10);practiceEnd(false);};
   $('#t-skip').onclick=()=>{buzz(10);practiceEnd(true);};
   $('#t-pause').onclick=pTogglePause;
-  $('#t-sound').onclick=()=>{settings.voice=!settings.voice;saveSettings();if(!settings.voice&&'speechSynthesis' in window)speechSynthesis.cancel();else say('Voice on');renderPractice();pTick();};
+  $('#t-sound').onclick=()=>{settings.voice=!settings.voice;saveSettings();if(!settings.voice)hush();else say('Voice on');renderPractice();pTick();};
 }
 function pCue(text){ P.cue=text; const c=$('#p-cue'); if(c)c.textContent=text; say(text); }
 function pTick(){
@@ -4650,13 +4705,13 @@ function pTick(){
 function pTogglePause(){
   buzz(10);
   if(P.paused){P.paused=false;P.end=Date.now()+P.remain;say('Resume');}
-  else{P.paused=true;P.remain=P.end-Date.now();if('speechSynthesis' in window)speechSynthesis.cancel();}
+  else{P.paused=true;P.remain=P.end-Date.now();hush();}
   const b=$('#t-pause');b.innerHTML=`<span class="c">${icon(P.paused?'i-play':'i-pause')}</span>`;b.setAttribute('aria-label',P.paused?'Resume':'Pause');
 }
 function practiceEnd(learned){
   if(!P)return;
   const {i,x,t}=P; clearInterval(P.int); P=null; keepAwake(false);
-  if('speechSynthesis' in window)speechSynthesis.cancel();
+  hush();
   $('#timer').hidden=true;$('#timer').innerHTML='';document.body.style.overflow='';document.body.classList.remove('timing');
   if(!learned){openLesson(i);return;}
   markLearned(x.key); beep(1200,.15); buzz([80,60,80]);
@@ -4678,6 +4733,7 @@ $('#basicsRow').onclick=()=>{buzz(8);openBasics();};
 $('#basicsBtn').onclick=()=>{buzz(8);openBasics();};
 migrateLevels(); pruneAvoid();
 renderHome();setDock();
+setTimeout(loadVoice,1500);   // fetch the recorded voice in the background
 /* leaderboard start-up: invite links (?join=CODE) and the return from Google sign-in (?code=...) */
 (function(){ const q=new URLSearchParams(location.search), j=q.get('join');
   if(j){ store.set(LBJOIN,j.toUpperCase().slice(0,6)); history.replaceState(null,'',location.pathname); if(LB.on()) setTimeout(()=>showTab('rank'),0); }
