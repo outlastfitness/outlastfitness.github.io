@@ -3642,7 +3642,7 @@ function clipBuf(k){
 }
 function hush(){
   sayNo++; playing.forEach(x=>{try{x.stop();}catch(e){}}); playing=[];
-  try{hush();}catch(e){}
+  try{if('speechSynthesis' in window)speechSynthesis.cancel();}catch(e){}
 }
 function speak(text){
   if(!('speechSynthesis' in window))return;
