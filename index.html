@@ -648,15 +648,23 @@ dialog.intro[open]{animation:fade .3s}
 @keyframes cmWay{0%,100%{opacity:.35}30%{opacity:1}}
 .cm-goal{position:absolute;top:8px;left:8px;z-index:4;display:flex;align-items:center;gap:8px;background:#fff;color:#24282C;border-radius:12px;padding:4px 12px 4px 8px;box-shadow:0 1px 4px rgba(23,25,27,.35);font-size:14px;line-height:1.2;text-align:left}
 .cm-goal img{width:22px;height:42px}.cm-goal b{display:block;font-family:var(--display);font-weight:900;font-size:22px;line-height:1}
-.fin-map{position:relative;height:min(46vh,380px);min-height:260px;border-radius:16px;overflow:hidden;background:#4E8B3E}
+.fin-map{position:relative;height:min(56vh,470px);min-height:280px;border-radius:16px;overflow:hidden;background:#4E8B3E}
 .fin-map canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
-.fin-leg{display:flex;align-items:center;gap:12px;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:10px 14px;margin:8px 0 var(--s3)}
-.fin-leg img{width:34px;height:65px;flex:none}.fin-leg img.bump{animation:bump .6s var(--ease)}
-.fin-leg>div{flex:1}.fin-leg b{display:block;font-family:var(--display);font-weight:900;font-size:32px;line-height:1}
-.fin-leg small{display:block;font-size:var(--t-sm);color:var(--muted);font-weight:700}
-.fin-segs{display:flex;gap:4px;margin-top:6px}.fin-segs i{flex:1;height:8px;border-radius:4px;background:var(--sunk);transition:background .3s,transform .3s}
-.fin-segs i.on{background:var(--red)}.fin-segs i.new{background:var(--yellow);transform:scaleY(1.6)}
-.done.on-course h2{margin-top:0}
+.done.screens{flex:1;margin:0;padding-top:0;display:flex;flex-direction:column;justify-content:center}
+.done.screens+.t-space{flex:0}
+.fs[hidden]{display:none}
+.fs .streak-big{margin-top:var(--s4)}
+.fs-kicker{margin:0 0 var(--s2);font-family:var(--display);font-weight:800;font-size:26px}
+.done .fs h2{margin:var(--s4) 0 var(--s1);font-size:46px}
+.fs-sub{margin:0;color:var(--muted);font-weight:700}
+.fs .rate h3{font-family:var(--display);font-weight:800;font-size:40px;line-height:1;margin-bottom:var(--s3)}
+.fs .link{display:block;margin:var(--s2) auto 0;min-height:44px}
+.fs-week{display:flex;justify-content:center;flex-wrap:wrap;gap:12px;margin:var(--s4) 0}
+.fs-week i{width:64px;height:64px;border-radius:50%;border:3px dashed var(--line);display:grid;place-items:center}
+.fs-week i.on{border:0;background:var(--green)}
+.fs-week i.on::after{content:"";width:14px;height:28px;border:solid #fff;border-width:0 6px 6px 0;transform:translateY(-4px) rotate(45deg)}
+.fs-week i.new{animation:fsPop .7s .35s var(--ease) both}
+@keyframes fsPop{0%{transform:scale(0) rotate(-90deg)}70%{transform:scale(1.3)}100%{transform:scale(1)}}
 .cm.next{width:30px;height:30px;border-radius:6px;background:#fff;border:2px solid #24282C;color:#24282C;font-family:var(--display);font-weight:900;font-size:16px;display:grid;place-items:center;box-shadow:0 1px 4px rgba(23,25,27,.35)}
 .cm.ring{width:14px;height:14px;border-radius:50%;border:3px solid #fff}
 .cm.dim{width:10px;height:10px;border-radius:50%;border:3px solid rgba(255,255,255,.55)}
@@ -693,8 +701,6 @@ dialog.intro[open]{animation:fade .3s}
 .cm-road .ico{width:15px;height:15px}
 .cm-road.off{border:2px dashed #fff;background:rgba(36,40,44,.6);color:#fff;font-weight:600;box-shadow:none}
 .cm-pass{position:absolute;box-sizing:border-box;z-index:3;height:32px;padding:0 12px;border:0;border-radius:999px;background:#fff;color:#24282C;font:600 14px var(--body);box-shadow:0 1px 4px rgba(23,25,27,.35);cursor:pointer}
-.cm-aid{display:flex;align-items:center;gap:8px;text-align:left}
-.cm-aid img{width:23px;height:44px;flex:none}
 .cm-tag.cm-pick{transform:translate(-50%,-50%);width:220px}
 .c-blocks{display:flex;flex-direction:column;gap:8px;margin:12px 0}
 .c-block{display:flex;gap:12px;align-items:center;text-align:left;background:var(--surface);border:2px solid var(--line);border-radius:14px;padding:8px;color:var(--ink);cursor:pointer}
@@ -2183,7 +2189,7 @@ function openCustomize(){
 /* ================= REPORT A PROBLEM =================
    Reports go to Supabase through submit_feedback() (see 2026-12-08-outlast-feedback-schema.sql).
    Signing in is not needed. Offline reports wait on the phone (FBQ) and go out later. */
-const APP_VER = '27.1';
+const APP_VER = '28';
 const FBQ = 'wod.feedback.queue';
 const FB_KINDS = [{id:'bug',label:"Something's broken"},{id:'complaint',label:'Complaint'},{id:'idea',label:'Suggestion'},{id:'unsafe',label:'Unsafe or painful'}];
 function deviceInfo(){
@@ -2695,7 +2701,7 @@ const BLOCKS=[
   {id:'liksi',name:'Liksi',focus:'Quickness',desc:'Quick intervals, with hops where allowed'},
   {id:'tatag',name:'Tatag',focus:'Steadiness',desc:'Balance moves and strong holds'},
   {id:'ahon',name:'Ahon',focus:'Climb',desc:'A tougher mix of everything'}];
-const CPOS=[[230,70],[290,72],[330,121],[250,180],[190,180],[130,180],[60,228],[110,294],[240,294],[330,346],[260,408],[190,406],[120,406],[60,460],[120,525],[200,525],[272,525],[330,574],[220,637]]; // snapped to the painted road's centre line (v25.1)
+const CPOS=[[230,69],[290,72],[330,121],[250,181],[190,181],[130,181],[60,228],[110,294],[240,294],[329,346],[260,408],[190,408],[120,408],[60,460],[120,526],[200,525],[272,526],[330,574],[220,637]]; // snapped to the painted road's centre line (v25.1)
 const LVORD=LV;   // foundation 0, builder 1, advanced 2, expert 3
 function courseState(){
   let c=store.get(CKEY,null);
@@ -2744,14 +2750,11 @@ function courseAdd(w){
   if(c.comeback){ c.comeback.left--; if(c.comeback.left<=0) c.comeback=null; }
   store.set(CKEY,c); return {count:c.count,medal};
 }
-function courseMedalBadge(u){
-  return `<div class="badge c-medal"><img src="images/progress/medal-${u.medal}.png" alt=""><span>Rest stop reached! You earned the ${esc(u.mlabel)}.${u.pick?' Pick your next block on Today.':''}</span></div>`;
-}
 const cpx=(x,y)=>`left:${(x/3.9).toFixed(2)}%;top:${(y/6.93).toFixed(2)}%`;
 
 /* ===== The painted road, and the finish-screen run along it ===== */
 // centre line of the road in images/progress/map-bg.jpg, in that picture's pixels (780x1386 = twice the CPOS grid)
-const ROAD_D='M400 0 L400 68 C400 120 440 143 500 143 L570 143 C630 143 662 180 662 242 C662 310 610 360 500 361 L215 361 C150 361 121 395 121 456 C121 530 165 589 265 589 L575 589 C640 589 682 625 682 692 C682 760 630 814 540 814 L225 814 C155 814 122 860 122 920 C122 990 165 1046 250 1046 L560 1046 C630 1046 669 1085 669 1155 C669 1225 620 1272 540 1272 L500 1272 C430 1272 405 1310 405 1386';
+const ROAD_D='M390 0 L390 12 L390 24 L390 36 L390 48 L390 60 L390 73 L392 86 L396 99 L403 110 L412 120 L423 128 L434 134 L446 137 L459 138 L471 139 L483 139 L494 139 L506 139 L518 139 L530 139 L542 139 L554 140 L566 141 L578 144 L590 147 L600 152 L610 158 L619 164 L628 170 L635 178 L641 187 L647 196 L652 207 L655 217 L658 229 L659 241 L660 252 L659 264 L657 276 L654 288 L650 299 L644 311 L637 321 L628 330 L619 338 L608 345 L597 351 L585 356 L573 359 L561 362 L548 362 L536 362 L524 362 L512 362 L500 362 L488 362 L476 362 L464 362 L452 362 L440 362 L428 362 L416 362 L404 362 L392 362 L380 362 L368 362 L356 362 L344 362 L332 362 L320 363 L308 363 L296 363 L284 363 L272 363 L260 362 L248 362 L236 363 L224 363 L212 365 L200 367 L189 370 L178 373 L168 377 L159 383 L151 390 L145 399 L139 407 L134 417 L129 427 L126 438 L122 450 L120 462 L119 474 L120 487 L122 499 L125 511 L129 523 L134 535 L141 545 L149 555 L159 564 L169 571 L180 578 L192 582 L204 586 L216 588 L229 589 L241 589 L253 589 L265 589 L277 588 L289 588 L301 588 L313 588 L325 589 L337 589 L349 589 L361 589 L373 589 L385 589 L397 589 L409 589 L421 589 L433 589 L445 589 L457 589 L469 589 L481 589 L493 589 L505 589 L517 589 L529 589 L541 589 L553 590 L565 591 L577 593 L588 597 L599 602 L609 607 L618 612 L626 618 L634 624 L639 632 L643 640 L647 648 L651 656 L654 664 L657 673 L658 683 L659 693 L660 703 L659 713 L658 723 L656 733 L653 743 L649 753 L644 762 L638 771 L631 780 L622 788 L613 795 L603 802 L592 807 L581 811 L569 814 L557 815 L545 816 L533 816 L521 817 L509 817 L497 817 L485 817 L473 817 L461 817 L449 816 L437 816 L425 816 L413 816 L401 816 L389 816 L377 816 L365 816 L353 816 L341 816 L329 816 L317 816 L305 816 L293 816 L281 816 L269 816 L257 816 L245 816 L233 816 L221 817 L209 818 L198 821 L187 825 L177 830 L167 836 L159 842 L151 850 L143 859 L137 868 L131 878 L127 889 L123 901 L121 913 L120 925 L119 937 L120 949 L122 962 L125 974 L129 986 L135 997 L142 1008 L150 1018 L160 1027 L171 1034 L182 1040 L194 1044 L207 1048 L219 1050 L231 1051 L244 1051 L256 1050 L268 1050 L280 1050 L292 1050 L304 1050 L316 1050 L328 1050 L340 1050 L352 1050 L364 1050 L376 1050 L388 1050 L400 1050 L412 1050 L424 1050 L436 1051 L448 1051 L460 1052 L472 1052 L484 1052 L496 1051 L508 1051 L520 1050 L532 1050 L544 1051 L556 1051 L568 1052 L579 1055 L590 1058 L600 1063 L609 1068 L618 1074 L626 1080 L633 1087 L639 1095 L645 1103 L649 1113 L653 1122 L657 1133 L659 1144 L660 1155 L660 1167 L659 1178 L657 1189 L654 1200 L650 1210 L644 1220 L638 1230 L630 1238 L622 1246 L612 1253 L602 1259 L591 1264 L579 1267 L568 1269 L556 1270 L544 1271 L532 1270 L520 1270 L508 1271 L496 1270 L484 1270 L471 1270 L458 1271 L445 1273 L431 1277 L418 1284 L407 1295 L399 1307 L393 1321 L390 1334 L389 1348 L389 1361 L389 1374 L389 1386 L389 1386';
 let ROAD=null;
 function roadGeo(){
   if(ROAD) return ROAD;
@@ -2769,20 +2772,16 @@ function courseLeg(c){
   const b=blockOf(c.block.id);
   return {len:BLOCK_LEN,done:c.count-c.block.start,title:`${b.name} ${c.block.num}`,mlabel:`${b.name} ${c.block.num} medal`,medal:b.id};
 }
-const toMedal = leg => leg.done>=leg.len ? `${leg.mlabel} earned!` : `${leg.len-leg.done} to your medal`;
-function finishCourseHtml(leg){
+const bigToGo = (leg,done) => done>=leg.len ? 'Medal earned!' : `${leg.len-done} to go`;
+function finishCourseHtml(leg,pick){
   return `<div class="fin-map"><canvas role="img" aria-label="Your runner moves on to workout ${leg.done} of ${leg.len} on your course"></canvas></div>
-    <div class="fin-leg"><img src="images/progress/medal-${leg.medal}.png" alt=""><div><small>${esc(leg.title)}</small><b></b><small></small><span class="fin-segs" aria-hidden="true"></span></div></div>`;
+    <h2 id="fsGo" aria-live="polite">${bigToGo(leg,leg.done-1)}</h2><p class="fs-sub">${esc(leg.title)}${pick?'. Pick your next block on Today.':''}</p>`;
 }
 /* The runner jogs from the last marker to the new one, the road fills in behind, then the view pulls back to show the way to the medal. */
 function runFinishCourse(root,leg){
-  const box=root.querySelector('.fin-map'), cv=box.querySelector('canvas'), g=cv.getContext('2d'), card=root.querySelector('.fin-leg');
+  const box=root.querySelector('.fin-map'), cv=box.querySelector('canvas'), g=cv.getContext('2d'), line=root.querySelector('#fsGo');
   const {at,total,marks}=roadGeo(), calm=reduceMotion(), k=leg.done, len=leg.len;
-  const count=done=>{
-    card.querySelector('b').textContent=`${done} of ${len}`;
-    card.querySelectorAll('small')[1].textContent=toMedal({...leg,done});
-    card.querySelector('.fin-segs').innerHTML=Array.from({length:len},(_,i)=>`<i class="${i<done?(i===k-1?'new':'on'):''}"></i>`).join('');
-  };
+  const count=done=>{ line.textContent=bigToGo(leg,done); };
   count(k-1);
   const load=src=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src='images/progress/'+src;});
   const clamp=v=>Math.max(0,Math.min(1,v)), ease=t=>t<.5?2*t*t:1-(-2*t+2)**2/2;
@@ -2803,7 +2802,7 @@ function runFinishCourse(root,leg){
       g.restore();
     };
     const frame=now=>{
-      if(!cv.isConnected) return;   // the screen was closed
+      if(!cv.isConnected||!cv.clientWidth) return;   // closed, or on the next screen
       if(!T0) T0=now;
       const dt=Math.min(.05,(now-last)/1000||0); last=now;
       const W=cv.clientWidth,H=cv.clientHeight,d=Math.min(2,devicePixelRatio||1);
@@ -2813,7 +2812,7 @@ function runFinishCourse(root,leg){
       const s0=marks[k-1], s=s0+(marks[k]-s0)*p, pos=at(s), end=marks[len], tent=at(end);
       if(!arrived&&p>=1){
         arrived=true; count(k);
-        if(!calm){ card.querySelector('img').classList.add('bump');
+        if(!calm){
           for(let i=0,n=k===len?110:45;i<n;i++){const a=Math.random()*6.28,v=80+Math.random()*260;
             bits.push({x:pos.x,y:pos.y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-180,life:1.4,c:['#FFC629','#fff','#D4371C','#4FB37A'][i%4],s:8+Math.random()*8,grav:500});} }
       }
@@ -2847,9 +2846,6 @@ function runFinishCourse(root,leg){
       bits=bits.filter(b=>(b.life-=dt)>0);
       bits.forEach(b=>{b.vy+=b.grav*dt;b.x+=b.vx*dt;b.y+=b.vy*dt;g.globalAlpha=clamp(b.life*2);g.fillStyle=b.c;g.fillRect(b.x-b.s/2,b.y-b.s/2,b.s,b.s);});
       g.globalAlpha=1;
-      if(arrived){const txt=k===len?'MEDAL!':`${len-k} to go`;g.font='900 40px "Big Shoulders Display",sans-serif';const bw=g.measureText(txt).width+36;
-        const bx=Math.max(cx-W/2/z+bw/2+8,Math.min(cx+W/2/z-bw/2-8,pos.x)), by=pos.y+58;
-        g.fillStyle='#24282C';g.fillRect(bx-bw/2,by-28,bw,56);word(txt,bx,by,40,'#fff');}
       if(!calm) requestAnimationFrame(frame);
     };
     requestAnimationFrame(frame);
@@ -3349,7 +3345,6 @@ function renderHomeCourse(){
     }
     const [ax,ay]=CPOS[leg.len], left=leg.len-leg.done;
     map+=`<button class="cm-tent" style="${cpx(ax,ay)}" aria-label="Rest stop: ${esc(leg.mlabel)}, ${left} workout${left===1?'':'s'} away"><img src="images/progress/aid-station.png" alt=""></button>`;
-    map+=`<span class="cm-pill cm-aid" data-x="${ax}" data-y="${ay}" style="left:${(ax/3.9).toFixed(2)}%;top:calc(${(ay/6.93).toFixed(2)}% + 26px)"><img src="images/progress/medal-${leg.medal}.png" alt=""><span><b>${esc(leg.mlabel)}</b><br>${left} workout${left===1?'':'s'} away</span></span>`;
     for(let i=leg.len+1;i<CPOS.length;i++) map+=`<span class="cm dim" style="${cpx(...CPOS[i])}"></span>`;
     [rx,ry]=CPOS[leg.done];
     map+=`<span class="cm-shadow" id="cmShadow" style="${cpx(rx,ry)};margin-top:2px"></span><img class="cm-runner" id="cmRunner" src="images/progress/runner-${run}.png" alt="" style="${cpx(rx,ry)};margin-top:6px">`;
@@ -3369,7 +3364,6 @@ function renderHomeCourse(){
   el.innerHTML=`<div class="cview${courseFull?' full':''}"><div class="cmap" role="img" aria-label="Your course map">${map}</div>${goal}</div>
     <div class="c-bar"><span>${chip}</span><span><button class="link" id="courseFull">${courseFull?'Show less':'See whole course'}</button> <button class="link" id="courseRunner">Change marker</button>${recapStore().list.length?' <button class="link" id="courseRecaps">Recaps</button>':''}</span></div>${shelf}`;
   const view=el.querySelector('.cview'), mapEl=el.querySelector('.cmap');
-  el.querySelectorAll('.cm-aid').forEach(placeAid);
   if(!courseFull){ const H=mapEl.clientHeight, V=view.clientHeight, y=ry/693*H; mapEl.style.transform=`translateY(${-Math.max(0,Math.min(H-V,y-V*0.42))}px)`; }
   const go=$('#courseGo'); if(go) placeTag(go,rp?38:0);
   const g=$('#courseGo'); if(g) g.onclick=()=>startCourse(plan);
@@ -3380,17 +3374,6 @@ function renderHomeCourse(){
   const rcl=$('#courseRecaps'); if(rcl) rcl.onclick=openRecapList;
   el.querySelectorAll('[data-recap]').forEach(b=>b.onclick=()=>{const r=recapStore().list.find(x=>x.kind==='m'&&x.m===+b.dataset.recap);if(r)openRecap(r);});
   $('#courseFull').onclick=()=>{buzz(8);courseFull=!courseFull;renderHomeCourse();};
-}
-/* Put the tent label below the tent, or above it when a flag or marker is in the way. */
-function placeAid(p){
-  const m=p.parentNode, W=m.clientWidth, H=m.clientHeight, x=+p.dataset.x/390*W, y=+p.dataset.y/693*H, pw=p.offsetWidth, ph=p.offsetHeight;
-  const mr=m.getBoundingClientRect(), sc=mr.height/H||1;
-  const boxes=[...m.querySelectorAll('.cm-flag,.cm.next')].map(b=>{const r=b.getBoundingClientRect();return [(r.left-mr.left)/sc,(r.top-mr.top)/sc,(r.right-mr.left)/sc,(r.bottom-mr.top)/sc];});
-  const cx=Math.min(Math.max(pw/2+6,x),W-pw/2-6), l=cx-pw/2;
-  const hit=t=>boxes.reduce((n,[a,b,c,d])=>n+Math.max(0,Math.min(l+pw,c+4)-Math.max(l,a-4))*Math.max(0,Math.min(t+ph,d+4)-Math.max(t,b-4)),0);
-  const cand=[y+26,y-0.7*67-ph-4].filter(t=>t>=6&&t+ph<=H-6);
-  const top=cand.find(t=>hit(t)===0)??cand.sort((a,b)=>hit(a)-hit(b))[0]??y+26;
-  p.style.left=cx+'px'; p.style.top=top+'px';
 }
 /* Put the Start tag beside the runner where it fits; otherwise above it (below it near the top edge). */
 function placeTag(t,extra=0){
@@ -3850,15 +3833,6 @@ function hurtDone(it){
       const j=b.querySelector('#hurtJf'); if(j) j.onclick=()=>{ settings.jf=true; saveSettings(); renderHome(); j.disabled=true; j.textContent='Joint-friendly is on'; };
     });
 }
-/* what to say about the rest of the week (v25: rest days are part of the plan) */
-function finishTip(wk,goalHit){
-  if(goalHit) return 'Weekly goal reached! Rest well. Extra workouts are a bonus.';
-  if(wk.hit) return 'Bonus workout! Rest days help you get stronger too.';
-  const more=`${wk.need} more workout${wk.need===1?'':'s'} this week`;
-  if(wk.need<wk.left) return `${more}. A rest day tomorrow is fine.`;
-  if(wk.need===wk.left) return `${more}, one a day until Sunday.`;
-  return "This week's goal is out of reach. A fresh week starts Monday.";
-}
 function finish(partial=false){
   T.done=true;clearResume();$('#toast').classList.remove('show');
   clearInterval(T.int);clearTimeout(T.disarm);beep(988,.2);setTimeout(()=>beep(1318,.4),220);buzz([60,40,60,40,160]);
@@ -3867,52 +3841,53 @@ function finish(partial=false){
   const r=recordSession(T.w,hasRounds?T.rounds:null,partial,secs,T.started);
   LB.queue({client_id:uid(),minutes:Math.max(1,Math.round(secs/60)),planned:T.w.settings.mins,kind:T.w.fmt==='strength'?'strength':T.w.fmt==='gentle'?'gentle':'mixed',done_at:new Date(r.done).toISOString()});
   const from = r.goalHit ? r.prevN : r.n, wk=r.week;
-  const tip = finishTip(wk,r.goalHit);
   // v27: the level moves by the one-tap rating (spec 6.2). Not asked: the workout kinds ratingAsked() leaves out. Those count toward the no-ratings fallback.
   const askRate=ratingAsked(T.w,partial), help=askRate&&needsRatingHelp();
   if(!partial&&!askRate&&lvlKey(T.w.settings.level)===lvlKey(settings.level)) evalFallback();
-  // the newest history entry is this workout: compare it with the last finished one, and count the workouts on its day
-  const [cur,...older]=histAll(), prev=older.find(e=>!e.partial), mm=x=>Math.max(1,Math.round(x/60));
+  // count the workouts on this workout's day
+  const [cur,...older]=histAll();
   const enough=older.some(e=>dayKey(new Date(e.done))===dayKey(new Date(cur.done)));
-  const beat=prev&&(mm(secs)>mm(prev.secs||0)||(prev.wod&&prev.wod.fmt===T.w.fmt&&T.rounds>0&&prev.rounds!=null&&T.rounds>prev.rounds));
-  const vs=partial?'Every minute counts.':beat?"You beat yesterday's you.":'You showed up. That counts.';
-  const nRounds=hasRounds&&T.rounds>0, count=nRounds?T.rounds:T.w.items.length, noun=(n,w)=>n===1?w:w+'s';   // never "0 rounds"
   say(partial?'Nice! That still counts.':r.goalHit?`Tapos na! Weekly goal reached. ${wks(r.n)} in a row.`:`Tapos na! Great job. ${wk.n} of ${wk.goal} this week.`);
   const recs=newRecaps(r), rec=recs.find(x=>x.kind==='year')||recs.find(x=>x.kind==='m')||recs[0];
   const seen=new Set(), wlLeft=T.segs.slice(0,T.i+1).filter(x=>x.wlog&&!(T.wl&&T.wl[x.id])&&!seen.has(x.id)&&seen.add(x.id));
   const tm=$('#timer'); tm.className='ph-done';
-  const leg=r.course&&r.course.leg, head=`<h2>${partial?'Counts pa rin!':'Tapos na!'}</h2>`;
-  tm.innerHTML=`<div class="t-wrap"><div class="done${leg?' on-course':''}">
-      ${leg?head+finishCourseHtml(leg):'<div class="finish" aria-hidden="true"><i class="tape l"></i><i class="tape r"></i><svg class="big-medal"><use href="#medal"/></svg></div>'}
-      <div class="streak-big"><span id="d-n">${from}</span>${r.goalHit&&from!==r.n?'<span class="plus">+1</span>':''}</div>
-      <p class="streak-lbl">week streak · ${wk.hit?'goal reached':`${wk.n} of ${wk.goal} this week`}</p>
-      ${leg?'':head}
-      <p class="vs">${vs}</p>
-      ${enough?`<p id="d-enough">That's enough for today. Rest helps you get stronger.</p>`:''}
-      ${askRate?ratingHtml(help):''}
-      <div id="d-lvl" role="status"></div>
-      <button class="link rate-hurt" id="hurt">Something hurt</button>
-      ${r.milestone?`<div class="badge">${icon('i-trophy')}<span>${wks(r.n)} in a row! Grabe, ang galing mo!</span></div>`:''}
-      ${r.course&&r.course.medal?courseMedalBadge(r.course.medal):''}
-      ${rec?`<div class="badge gold">${icon('i-flag')}<span>${rec.kind==='aid'?'A short recap of this part of your course is ready.':`Your ${rec.kind==='year'?'one-year':rec.m+'-workout'} recap is ready!`} <button class="linkish" id="seeRecap">See recap</button></span></div>`:''}
-      ${wlLeft.length?`<div class="wl-fin">${wlLeft.map(x=>wlogHtml(x,false)).join('')}</div>`:''}
-      <div id="d-rank"></div>
-      <div class="stats">
-        <div class="stat"><b>${mm(secs)}</b><small>${noun(mm(secs),'minute')}</small></div>
-        <div class="stat"><b>${count}</b><small>${noun(count,nRounds?'round':'move')}</small></div>
-        <div class="stat"><b>${r.total}</b><small>${noun(r.total,'workout')}</small></div>
-      </div>
-      <p class="tip">Drink water.${enough?'':' '+esc(tip)}</p>
+  const leg=r.course&&r.course.leg, kicker=partial?'Counts pa rin!':'Tapos na!', pick=r.course&&r.course.medal&&r.course.medal.pick;
+  const dots=Array.from({length:Math.max(wk.goal,wk.n)},(_,i)=>`<i class="${i<wk.n?(i===wk.n-1?'on new':'on'):''}"></i>`).join('');
+  const weekLine=r.goalHit?'Weekly goal reached!':wk.n>wk.goal?'Bonus workout!':`${wk.n} of ${wk.goal} this week`;
+  tm.innerHTML=`<div class="t-wrap"><div class="done screens">
+      <section class="fs">${leg
+        ?`<p class="fs-kicker">${kicker}</p>${finishCourseHtml(leg,pick)}`
+        :`<div class="finish" aria-hidden="true"><i class="tape l"></i><i class="tape r"></i><svg class="big-medal"><use href="#medal"/></svg></div><h2>${kicker}</h2>`}</section>
+      <section class="fs" hidden>
+        <div class="fs-week" aria-hidden="true">${dots}</div>
+        <h2>${weekLine}</h2>
+        ${r.n||r.goalHit?`<div class="streak-big"><span id="d-n">${from}</span>${r.goalHit&&from!==r.n?'<span class="plus">+1</span>':''}</div>
+        <p class="streak-lbl">week streak${r.milestone?'. Grabe, ang galing mo!':''}</p>`:''}
+        ${enough?`<p id="d-enough">That's enough for today. Rest helps you get stronger.</p>`:''}
+      </section>
+      <section class="fs" hidden>
+        ${askRate?ratingHtml(help):'<h2>All done</h2>'}
+        <div id="d-lvl" role="status"></div>
+        ${wlLeft.length?`<div class="wl-fin">${wlLeft.map(x=>wlogHtml(x,false)).join('')}</div>`:''}
+        <button class="link rate-hurt" id="hurt">Something hurt</button>
+        ${rec?'<button class="link" id="seeRecap">See your recap</button>':''}
+        <div id="d-rank"></div>
+      </section>
     </div><div class="t-space"></div>
-    <button class="cta" id="t-close" style="max-width:520px">Done</button></div>`;
-  $('#t-close').onclick=()=>{ if(askRate&&!tm.querySelector('.rate.done')) evalFallback(); closeTimer();backHome();};   // skipped the rating: the no-ratings count still runs
+    <button class="cta" id="t-close" style="max-width:520px">Continue</button></div>`;
+  const screens=tm.querySelectorAll('.fs'); let at=0;
+  $('#t-close').onclick=()=>{
+    if(at<screens.length-1){ buzz(8); screens[at].hidden=true; screens[++at].hidden=false; tm.scrollTop=0;
+      if(at===screens.length-1) $('#t-close').textContent='Done';
+      if(at===1&&r.goalHit&&from!==r.n) setTimeout(()=>{const n=$('#d-n');if(n){n.textContent=r.n;n.classList.add('bump');}},reduceMotion()?0:900);
+      return; }
+    if(askRate&&!tm.querySelector('.rate.done')) evalFallback(); closeTimer();backHome();};   // skipped the rating: the no-ratings count still runs
   wireRating(tm,r.id,T.w,askRate);
   wireWlog(tm);
   tm.scrollTop=0;
   if(leg) runFinishCourse(tm,leg);
   const sr=$('#seeRecap'); if(sr) sr.onclick=()=>openRecap(rec);
   rankAfterFinish();
-  if(r.goalHit&&from!==r.n) setTimeout(()=>{const n=$('#d-n');if(n){n.textContent=r.n;n.classList.add('bump');}},reduceMotion()?0:1100);
 }
 function closeTimer(){
   clearResume();
@@ -4397,7 +4372,7 @@ async function rankAfterFinish(){
     const g=LB.groups.find(x=>x.id===LB.scope)||LB.groups[0]; const was=LB.scope; LB.scope=g?g.id:'public';
     const rows=await LB.board_(); LB.board=keep; LB.scope=was;
     const me=rows.find(r=>r.is_me); const el=$('#d-rank');
-    if(me&&el) el.innerHTML=`<div class="badge gold">${icon('i-trophy')}<span>You're #${me.place} ${g?'in '+esc(g.name):'Worldwide'} this week, with ${me.minutes} minutes.</span></div>`;
+    if(me&&el) el.innerHTML=`<button class="link" id="dRankSee">You're #${me.place} ${g?'in '+esc(g.name):'Worldwide'} this week</button>`, $('#dRankSee').onclick=()=>{closeTimer();showTab('rank');};
     refreshRanks();
   }catch(e){}
 }
