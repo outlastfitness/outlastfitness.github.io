@@ -3603,8 +3603,9 @@ function voiceParts(text,has){
   }
   return out;
 }
-const VOICE_PACK='./voice/v1', VOICE_CACHE='outlast-voice';
-let pack=null, packBusy=false, playing=[], sayNo=0;
+const VOICE_PACK='./voice/v2', VOICE_CACHE='outlast-voice';
+let pack=null, packBusy=false, playing=[], sayNo=0, talkEnd=0;
+const talking = () => Date.now()<talkEnd || !!(window.speechSynthesis&&speechSynthesis.speaking);
 const clipBufs=new Map();
 /* The pack is kept in its own cache, so it works offline and app updates don't download it again. New recordings need a new file name. */
 async function voiceFile(url){
@@ -3616,6 +3617,7 @@ async function voiceFile(url){
 async function loadVoice(){
   if(pack||packBusy||!settings.voice)return; packBusy=true;
   try{const idx=await (await voiceFile(VOICE_PACK+'.json')).json(), data=await (await voiceFile(VOICE_PACK+'.mp3')).arrayBuffer(); pack={idx,data};}catch(e){}
+  if(pack)try{const c=await caches.open(VOICE_CACHE);await Promise.all(['.json','.mp3'].map(x=>c.delete('./voice/v1'+x)));}catch(e){}
   packBusy=false;
 }
 const audioCtx = () => actx=actx||new (window.AudioContext||window.webkitAudioContext)();
@@ -3624,7 +3626,7 @@ function clipBuf(k){
   return clipBufs.get(k);
 }
 function hush(){
-  sayNo++; playing.forEach(x=>{try{x.stop();}catch(e){}}); playing=[];
+  sayNo++; talkEnd=0; playing.forEach(x=>{try{x.stop();}catch(e){}}); playing=[];
   try{if('speechSynthesis' in window)speechSynthesis.cancel();}catch(e){}
 }
 function speak(text){
@@ -3640,13 +3642,14 @@ async function playClips(parts,text,no){
     if(ctx.state!=='running')return speak(text);
     let t=ctx.currentTime+.02;
     for(const b of bufs){const src=ctx.createBufferSource();src.buffer=b;src.connect(ctx.destination);src.start(t);t+=b.duration;playing.push(src);}
+    talkEnd=Date.now()+(t-ctx.currentTime)*1000;
   }catch(e){if(no===sayNo)speak(text);}
 }
 function say(text){
   if(!settings.voice)return;
   hush(); loadVoice();
   const parts=pack&&voiceParts(text,k=>Object.hasOwn(pack.idx,k));
-  if(parts&&parts.length)playClips(parts,text,sayNo); else speak(text);
+  if(parts&&parts.length){talkEnd=Date.now()+1500;playClips(parts,text,sayNo);} else speak(text);
 }
 /* phones only let sound start after a tap */
 document.addEventListener('pointerdown',()=>{try{const c=audioCtx();if(c.state!=='running')c.resume();}catch(e){}},{passive:true});
@@ -3669,16 +3672,46 @@ function startTimer(w){
   beep(880,.3);keepAwake(true);startSeg();
   T.int=setInterval(tick,200);
 }
-function announce(s){
-  if(s.kind==='work')say(`${nameSay(s)}. ${(s.str||s.prep)&&s.sub?s.sub+'. ':''}${s.dose?spokenDose(s.dose):''}${s.tempo?'. Slow. Three down, three up.':''}${s.prep?'. Push hard, keep breathing.':''}`);
-  else if(s.kind==='rest'){const nx=T.segs[T.i+1];say(`Rest. ${nx?'Next, '+nameSay(nx):''}`);}
-  else if(s.kind==='warm')say(T.i===0?`Let's go! Warm-up. ${s.title}.`:s.title);
-  else if(s.kind==='cool')say(T.segs[T.i-1]&&T.segs[T.i-1].kind!=='cool'?`Great work. Cool-down. ${s.title}.`:s.title);
-  else if(s.kind==='ready')say(`${s.title==='Finisher next'?'Lifts done. Finisher next':s.title==='Tendon prep'?'Strong holds':'Get ready'}. ${String(s.sub||'').replace(' · ',', ').replace(/ min$/,' minutes')}.`);
-  else if(s.kind==='amrap')say('Max rounds. Go!');
-  else if(s.kind==='rounds')say('Your pace. Go!');
+/* full coaching: each move's how-to is read once per workout, in the rest before it when there is one */
+const sentence = t => /[.!?…]$/.test(t=String(t).trim())?t:t+'.';
+function howTo(s){
+  const key=s.id||s.title; if(!s.steps||!s.steps.length||T.told.has(key))return '';
+  T.told.add(key);
+  return ' '+[...s.steps,...(chairFact({steps:s.steps,easier:(MOVE_BY_ID[s.id]||{}).easier})?[CHAIR_CUE]:[])].map(sentence).join(' ');
 }
-function startSeg(){const s=T.segs[T.i];T.end=Date.now()+s.secs*1000;T.lastBeep=null;T.half=false;T.how=false;renderSeg();announce(s);tick();saveResume();}
+const moveList = list => list.map(i=>`${nameSay(i)}. ${i.dose?sentence(spokenDose(i.dose)):''}`).join(' ');
+function announce(s){
+  const nx=T.segs[T.i+1], how=s.how?' '+sentence(s.how):'';
+  if(s.kind==='work')say(`${nameSay(s)}. ${(s.str||s.prep)&&s.sub?s.sub+'. ':''}${s.dose?spokenDose(s.dose):''}${s.tempo?'. Slow. Three down, three up.':''}${s.prep?'. Push hard, keep breathing.':''}`.replace(/([^.!?… ])\s*$/,'$1.')+howTo(s));
+  else if(s.kind==='rest')say(`Rest. ${nx?'Next, '+sentence(nameSay(nx))+(s.secs>=20?howTo(nx):''):''}`);
+  else if(s.kind==='warm')say((T.i===0?`Let's go! Warm-up. ${s.title}.`:`${s.title}.`)+how);
+  else if(s.kind==='cool')say((T.segs[T.i-1]&&T.segs[T.i-1].kind!=='cool'?`Great work. Cool-down. ${s.title}.`:`${s.title}.`)+how);
+  else if(s.kind==='ready')say(`${s.title==='Finisher next'?'Lifts done. Finisher next':s.title==='Tendon prep'?'Strong holds':'Get ready'}. ${String(s.sub||'').replace(' · ',', ').replace(/ min$/,' minutes')}.${nx&&nx.kind==='work'?' Next, '+sentence(nameSay(nx))+(s.secs>=15?howTo(nx):''):''}`);
+  else if(s.kind==='amrap')say(`Max rounds. Go! ${moveList(s.list||[])}`);
+  else if(s.kind==='rounds')say(`Your pace. Go! ${moveList(s.list||[])}`);
+}
+const COACH_CHEERS=['Keep going.','Kaya mo yan.','Hinga lang. Keep breathing.','Good pace. Stay steady.','Dahan-dahan. Good form first.','Ayos! Nice work.'];
+/* what the voice says while a step runs; lines that can wait are skipped or held while it is still talking */
+function coach(s,ms,left){
+  const gone=s.secs-left, timed=s.kind==='work'||s.kind==='warm'||s.kind==='cool';
+  if(s.secs>=8&&left<=3&&left>0){ if(T.lastCount!==left){T.lastCount=left;say(['One.','Two.','Three.'][left-1]);} return; }
+  if(T.paused)return;
+  if((s.kind==='amrap'||s.kind==='rounds')&&left>=30&&left%60===0&&gone>0){
+    if(T.lastCall!==left){T.lastCall=left;const m=left/60;say(`${m} minute${m===1?'':'s'} left. ${COACH_CHEERS[(gone/60)%COACH_CHEERS.length|0]}`);} return; }
+  if(timed&&!T.half&&ms<=s.secs*500){
+    const sw=/switch( sides| direction)? halfway/i.exec((s.how||'')+' '+(s.note||''));
+    if(sw){T.half=true;say(/direction/i.test(sw[0])?'Switch direction.':'Switch sides.');return;}
+    if(talking())return;
+    const fc=s.kind==='work'&&formCheck(s.id);
+    if(fc){T.half=true;say(fc);}
+    else if(!s.str&&s.secs>=30){T.half=true;say('Halfway. Keep going.');}
+    return;
+  }
+  if(talking())return;
+  if(s.kind==='rest'&&s.secs>=40&&!T.half&&ms<=s.secs*500){T.half=true;say('Hinga lang. Keep breathing.');return;}
+  if(left===10&&s.secs>=30&&T.lastCall!==left){T.lastCall=left;say(timed?'10 seconds left.':'10 seconds. Get ready.');}
+}
+function startSeg(){const s=T.segs[T.i];T.end=Date.now()+s.secs*1000;T.lastBeep=null;T.lastCount=null;T.lastCall=null;T.half=false;T.told=T.told||new Set();T.how=false;renderSeg();announce(s);tick();saveResume();}
 const roundsLabel = s => !s.target?'rounds':T.rounds>=s.target?'goal reached':`of ${s.target} rounds`;
 function renderSeg(){
   const s=T.segs[T.i], nx=T.segs[T.i+1], tm=$('#timer');
@@ -3740,11 +3773,7 @@ function tick(){
   $('#t-prog').style.width=(100*(1-rest/T.total))+'%';
   if(T.paused)return;
   if(Date.now()-(T.sv||0)>5000){T.sv=Date.now();saveResume();}
-  if(s.kind==='work'&&!T.half&&ms<=s.secs*500){
-    const fc=formCheck(s.id);
-    if(fc){T.half=true;say(fc);}
-    else if(!s.str&&s.secs>=40){T.half=true;say('Halfway. Keep going.');}
-  }
+  coach(s,ms,left);
   if(left<=3&&left>0&&T.lastBeep!==left){T.lastBeep=left;beep(660,.12);c.classList.remove('pulse');void c.offsetWidth;c.classList.add('pulse');}
   if(ms<=0)nextSeg();
 }
