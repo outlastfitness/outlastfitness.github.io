@@ -1281,7 +1281,7 @@ const GENTLE = [
   W("Shoulder Rolls","Roll your shoulders up, back and down, slowly."),
   W("Seated Hip Stretch","Sit on a sturdy chair, rest one ankle on the other knee, lean forward slightly. Switch halfway."),
 ];
-const CHEERS = ["Kaya mo 'yan!","Dahan-dahan lang, pero tuloy-tuloy.","Laban lang!","Isa pa!","Konti na lang!","Ganda ng form mo!","Hinga lang — inhale, exhale.","You vs. you — and you're winning.","Tuloy lang!"];
+const CHEERS = ["You've got this!","Slow and steady, but keep going.","Keep fighting!","One more!","Just a little more!","Your form looks strong!","Breathe in, breathe out.","You vs. you — and you're winning.","Keep it up!"];
 
 const HELP = {
   wod:{t:'What is a "WOD"?',b:'<p>Gym talk for <b>Workout of the Day</b>. The app makes a new one each time.</p>'},
@@ -1293,7 +1293,7 @@ const HELP = {
   jf:{t:'Joint-friendly',b:'<p>No jumping and no heavy weights overhead — easier on knees, hips, back and shoulders.</p><p>Leave it <b>on</b> if unsure. With it off, Advanced and Expert users under 60 with 4+ weeks of workouts may also get light, springy hops.</p>'},
   streak:{t:'Your streak',b:'<p>Pick a weekly goal: <b>2 to 5 workouts a week</b>. Each week (Monday to Sunday) you reach it adds 1 to your streak.</p><p>Any workout counts, even 5 minutes. Stopping early counts after 3 minutes. Two workouts on one day count once.</p><p><b>Rest days are part of the plan.</b> Your body gets stronger while it rests. Extra workouts are a bonus, never a must.</p><p>Change your goal in Today\'s settings.</p>'},
   lbprivacy:{t:'What leaderboards store',b:'<p>Your <b>nickname</b>, your <b>Google email</b> (for sign-in) and one short line per finished workout: the <b>date, minutes and type</b> (mixed, strength or gentle).</p><p>No health data, no weights, no location. Groups only see nicknames and totals.</p><p>You can delete it all anytime under Rank, then your account. Data Privacy Act of 2012 (RA 10173).</p>'},
-  safety:{t:'Stay safe',b:'<p>This is not medical advice. Check with your doctor before starting, especially if you have a heart, blood-pressure, joint or other health condition.</p><p>Go at a pace where you can still talk. <b>Stop if you feel sharp pain, dizziness, chest discomfort or unusual shortness of breath.</b></p><p>A muscle burn during a set and some soreness the next day are normal.</p><p><b>Dahan-dahan lang, pero tuloy-tuloy.</b></p>'},
+  safety:{t:'Stay safe',b:'<p>This is not medical advice. Check with your doctor before starting, especially if you have a heart, blood-pressure, joint or other health condition.</p><p>Go at a pace where you can still talk. <b>Stop if you feel sharp pain, dizziness, chest discomfort or unusual shortness of breath.</b></p><p>A muscle burn during a set and some soreness the next day are normal.</p><p><b>Slow and steady, but keep going.</b></p>'},
 };
 
 /* ================= UTILITIES ================= */
@@ -2033,7 +2033,7 @@ function levelLine(level){
 /* ================= HOME ================= */
 function renderHome(){
   const h=new Date().getHours();
-  $('#greet').textContent = h<12?'Magandang umaga!':h<18?'Magandang hapon!':'Magandang gabi!';
+  $('#greet').textContent = h<12?'Good morning!':h<18?'Good afternoon!':'Good evening!';
   const doneToday=doneDays().has(dayKey()), wk=thisWeek();
   $('#hero').textContent = doneToday ? 'Nice work today!' : wk.hit ? 'Goal reached. Rest day or bonus?' : 'Ready for today?';
   renderHomeCourse(); renderStreakCard(); renderReasons(); renderSummary(); renderBasicsRow(); renderResumeRow();
@@ -2230,7 +2230,7 @@ function openReport(){
     <div class="opt-group"><h3>What's it about?</h3><div class="chips" role="group" aria-label="Report type">${FB_KINDS.map(k=>`<button class="chip press" data-kind="${k.id}" aria-pressed="false">${k.id==='unsafe'?icon('i-warn'):''}${esc(k.label)}</button>`).join('')}</div></div>
     <div class="rp-safe" id="rpSafe" hidden role="note"><b>${icon('i-warn')} Your safety first</b>
       <p>Stop the workout and rest. If you have chest pain, dizziness, trouble breathing or sharp pain, <b style="display:inline;color:inherit">call 911 now</b>.</p>
-      <p>If the pain is still there after a few days, see a doctor. Ingat po!</p>
+      <p>If the pain is still there after a few days, see a doctor. Stay safe!</p>
       <p>Tell us which move and what you felt. Please leave out medical details we don't need.</p></div>
     <div class="opt-group"><h3><label for="rpMsg">What happened?</label></h3>
       <textarea class="field area" id="rpMsg" maxlength="1000" placeholder="e.g. The timer stopped talking after the warm-up." aria-describedby="rpCount"></textarea>
@@ -2263,8 +2263,8 @@ function openReport(){
 }
 function reportDone(res,kind){
   const body=res==='limit'?`<h2>Ay, sorry!</h2><p class="lede">We've had too many reports today, so this one didn't go through. Please try again tomorrow.</p>`
-    :res==='queued'?`<h2>Saved, salamat!</h2><p class="lede">You seem to be offline. Your report is saved on your phone and will send by itself when you're back online.</p>`
-    :`<h2>Salamat!</h2><p class="lede">Got your report. We read every one${kind==='bug'?' and fix what we can':''}.</p>`;
+    :res==='queued'?`<h2>Saved, thank you!</h2><p class="lede">You seem to be offline. Your report is saved on your phone and will send by itself when you're back online.</p>`
+    :`<h2>Thank you!</h2><p class="lede">Got your report. We read every one${kind==='bug'?' and fix what we can':''}.</p>`;
   openSheet(`<div class="hero-art"><svg class="m" aria-hidden="true"><use href="#medal"/></svg></div>${body}
     ${kind==='unsafe'&&res!=='limit'?`<p class="fine-print">Remember: rest, and see a doctor if the pain stays.</p>`:''}
     <button class="btn primary" data-close>Done</button>`, b=>b.querySelector('[data-close]').onclick=closeSheet);
@@ -2546,7 +2546,7 @@ function renderHist(){
       <div class="item-main"><b>${esc(String(e.wod.title).replace(/ · .*$/,''))}</b><small>${e.wod.settings.mins} min${e.partial?', stopped early':''}${e.rounds?`, ${e.rounds} round${e.rounds===1?'':'s'}`:''}</small></div>
       ${e.wod.pruned?'':`<button class="icon-btn press" data-redo="${e.id}" aria-label="Do again">${icon('i-repeat')}</button>`}
       <button class="link press" data-del="${e.id}">Delete</button></div>`;}).join('')
-    : emptyState('medal','Your medals show up here. The first one is waiting. Kaya mo \'yan!'));
+    : emptyState('medal','Your medals show up here. The first one is waiting. You\'ve got this!'));
   bindEmpty(el);
   el.querySelectorAll('[data-redo]').forEach(b=>b.onclick=()=>{current=h.find(x=>x.id===b.dataset.redo).wod;showTab('gen');showWod(current,true);});
   el.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>removeWithUndo(KEY.hist,b.dataset.del,renderHist,'Deleted'));
@@ -3153,7 +3153,7 @@ function openBlockPicker(){
     <button class="btn primary" id="blkGo">Start ${esc(blockOf(sel).name)}</button>`,b=>{
       const go=b.querySelector('#blkGo');
       b.querySelectorAll('[data-blk]').forEach(x=>x.onclick=()=>{buzz(8);sel=x.dataset.blk;b.querySelectorAll('[data-blk]').forEach(y=>y.setAttribute('aria-pressed',y===x));go.textContent=`Start ${blockOf(sel).name}`;});
-      go.onclick=()=>{const c2=courseState();c2.block={id:sel,num:(c2.blocks[sel]||0)+1,start:c2.count};store.set(CKEY,c2);closeSheet();renderHomeCourse();toast(`${blockOf(sel).name} ${c2.block.num} started. Kaya mo 'yan!`);};
+      go.onclick=()=>{const c2=courseState();c2.block={id:sel,num:(c2.blocks[sel]||0)+1,start:c2.count};store.set(CKEY,c2);closeSheet();renderHomeCourse();toast(`${blockOf(sel).name} ${c2.block.num} started. You've got this!`);};
     });
 }
 let courseFull=false;
@@ -3403,7 +3403,7 @@ function pickRunner(){
 /* ================= FIRST-TIME WALKTHROUGH (2 screens) ================= */
 const INTRO=[
   {ic:'medal',cls:'',h:TAGLINE,b:'Short, safe workouts a few days a week. The timer tells you what to do.',next:'Next'},
-  {ic:'i-shield',cls:'teal',h:'Safety first',b:'Next, 3 quick health questions. Stop if you feel sharp pain, dizziness or chest discomfort.',next:'Tara na!'},
+  {ic:'i-shield',cls:'teal',h:'Safety first',b:'Next, 3 quick health questions. Stop if you feel sharp pain, dizziness or chest discomfort.',next:"Let's go!"},
 ];
 function showIntro(i=0){
   const p=INTRO[i], last=i===INTRO.length-1;
@@ -3603,7 +3603,7 @@ function voiceParts(text,has){
   }
   return out;
 }
-const VOICE_PACK='./voice/v2', VOICE_CACHE='outlast-voice';
+const VOICE_PACK='./voice/v3', VOICE_CACHE='outlast-voice';
 let pack=null, packBusy=false, playing=[], sayNo=0, talkEnd=0;
 const talking = () => Date.now()<talkEnd || !!(window.speechSynthesis&&speechSynthesis.speaking);
 const clipBufs=new Map();
@@ -3617,7 +3617,7 @@ async function voiceFile(url){
 async function loadVoice(){
   if(pack||packBusy||!settings.voice)return; packBusy=true;
   try{const idx=await (await voiceFile(VOICE_PACK+'.json')).json(), data=await (await voiceFile(VOICE_PACK+'.mp3')).arrayBuffer(); pack={idx,data};}catch(e){}
-  if(pack)try{const c=await caches.open(VOICE_CACHE);await Promise.all(['.json','.mp3'].map(x=>c.delete('./voice/v1'+x)));}catch(e){}
+  if(pack)try{const c=await caches.open(VOICE_CACHE);await Promise.all(['v1.json','v1.mp3','v2.json','v2.mp3'].map(x=>c.delete('./voice/'+x)));}catch(e){}
   packBusy=false;
 }
 const audioCtx = () => actx=actx||new (window.AudioContext||window.webkitAudioContext)();
@@ -3690,7 +3690,7 @@ function announce(s){
   else if(s.kind==='amrap')say(`Max rounds. Go! ${moveList(s.list||[])}`);
   else if(s.kind==='rounds')say(`Your pace. Go! ${moveList(s.list||[])}`);
 }
-const COACH_CHEERS=['Keep going.','Kaya mo yan.','Hinga lang. Keep breathing.','Good pace. Stay steady.','Dahan-dahan. Good form first.','Ayos! Nice work.'];
+const COACH_CHEERS=['Keep going.',"You've got this.",'Keep breathing.','Good pace. Stay steady.','Slow and steady. Good form first.','Nice work.'];
 /* what the voice says while a step runs; lines that can wait are skipped or held while it is still talking */
 function coach(s,ms,left){
   const gone=s.secs-left, timed=s.kind==='work'||s.kind==='warm'||s.kind==='cool';
@@ -3708,7 +3708,7 @@ function coach(s,ms,left){
     return;
   }
   if(talking())return;
-  if(s.kind==='rest'&&s.secs>=40&&!T.half&&ms<=s.secs*500){T.half=true;say('Hinga lang. Keep breathing.');return;}
+  if(s.kind==='rest'&&s.secs>=40&&!T.half&&ms<=s.secs*500){T.half=true;say('Keep breathing.');return;}
   if(left===10&&s.secs>=30&&T.lastCall!==left){T.lastCall=left;say(timed?'10 seconds left.':'10 seconds. Get ready.');}
 }
 function startSeg(){const s=T.segs[T.i];T.end=Date.now()+s.secs*1000;T.lastBeep=null;T.lastCount=null;T.lastCall=null;T.half=false;T.told=T.told||new Set();T.how=false;renderSeg();announce(s);tick();saveResume();}
@@ -3725,7 +3725,7 @@ function renderSeg(){
     stage=`<div class="t-stage">${demoHtml(nx.id,patternOf(nx.id,nx.pattern))}</div>`;
   }
   const head = s.list ? '' : s.kind==='rest'
-      ? `<h2 class="t-name">Pahinga</h2><p class="t-sub">${nx?'Next up: <b>'+nameHtml(nx)+'</b>':'Breathe'}${s.sub&&s.sub!=='Breathe and shake it out'?'<br>'+esc(s.sub):''}</p>`
+      ? `<h2 class="t-name">Rest</h2><p class="t-sub">${nx?'Next up: <b>'+nameHtml(nx)+'</b>':'Breathe'}${s.sub&&s.sub!=='Breathe and shake it out'?'<br>'+esc(s.sub):''}</p>`
       : `<h2 class="t-name">${nameHtml(s)}</h2>${sd?`<p class="t-dose">${esc(sd.big)}${sd.small?` <small>${esc(sd.small)}</small>`:''}</p>`:''}
          ${s.kind==='warm'||s.kind==='cool'?`<p class="t-sub">${esc(s.how||'')}</p>`:s.sub?`<p class="t-sub">${esc(s.sub)}${s.str&&s.note?'. '+esc(s.note):''}</p>`:''}
          ${s.kind==='work'&&formCheck(s.id)?`<p class="t-fc">${icon('i-check')}<span>${esc(formCheck(s.id))}</span></p>`:''}`;
@@ -3830,7 +3830,7 @@ function wireRating(root,id,w,asked){
     box.classList.add('done'); box.setAttribute('role','status'); box.innerHTML=`<p class="rate-thanks">${esc(line)}</p>`;
     if(out.level){
       const up=out.level==='up', msg=up?`Moved up to ${levelName(ls)}`:'We eased things off a little';
-      if(up) lv.innerHTML=`<div class="badge gold lvl-up">${icon('i-trophy')}<span><b>Level up!</b> You are now ${esc(levelName(ls))}. Kaya mo 'yan!</span></div>`;
+      if(up) lv.innerHTML=`<div class="badge gold lvl-up">${icon('i-trophy')}<span><b>Level up!</b> You are now ${esc(levelName(ls))}. You've got this!</span></div>`;
       toast(msg,{label:'Undo',run:()=>{ undoLevel(out.snap); renderHome(); const b2=levelState(); box.innerHTML=`<p class="rate-thanks">${esc(`Level is back to ${levelName(b2)}.`)}</p>`; lv.innerHTML=''; }});
     }
   });
@@ -3876,11 +3876,11 @@ function finish(partial=false){
   // count the workouts on this workout's day
   const [cur,...older]=histAll();
   const enough=older.some(e=>dayKey(new Date(e.done))===dayKey(new Date(cur.done)));
-  say(partial?'Nice! That still counts.':r.goalHit?`Tapos na! Weekly goal reached. ${wks(r.n)} in a row.`:`Tapos na! Great job. ${wk.n} of ${wk.goal} this week.`);
+  say(partial?'Nice! That still counts.':r.goalHit?`Workout done! Weekly goal reached. ${wks(r.n)} in a row.`:`Workout done! Great job. ${wk.n} of ${wk.goal} this week.`);
   const recs=newRecaps(r), rec=recs.find(x=>x.kind==='year')||recs.find(x=>x.kind==='m')||recs[0];
   const seen=new Set(), wlLeft=T.segs.slice(0,T.i+1).filter(x=>x.wlog&&!(T.wl&&T.wl[x.id])&&!seen.has(x.id)&&seen.add(x.id));
   const tm=$('#timer'); tm.className='ph-done';
-  const leg=r.course&&r.course.leg, kicker=partial?'Counts pa rin!':'Tapos na!', pick=r.course&&r.course.medal&&r.course.medal.pick;
+  const leg=r.course&&r.course.leg, kicker=partial?'It still counts!':'Workout done!', pick=r.course&&r.course.medal&&r.course.medal.pick;
   const dots=Array.from({length:Math.max(wk.goal,wk.n)},(_,i)=>`<i class="${i<wk.n?(i===wk.n-1?'on new':'on'):''}"></i>`).join('');
   const weekLine=r.goalHit?'Weekly goal reached!':wk.n>wk.goal?'Bonus workout!':`${wk.n} of ${wk.goal} this week`;
   tm.innerHTML=`<div class="t-wrap"><div class="done screens">
@@ -3891,7 +3891,7 @@ function finish(partial=false){
         <div class="fs-week" aria-hidden="true">${dots}</div>
         <h2>${weekLine}</h2>
         ${r.n||r.goalHit?`<div class="streak-big"><span id="d-n">${from}</span>${r.goalHit&&from!==r.n?'<span class="plus">+1</span>':''}</div>
-        <p class="streak-lbl">week streak${r.milestone?'. Grabe, ang galing mo!':''}</p>`:''}
+        <p class="streak-lbl">week streak${r.milestone?'. Amazing work!':''}</p>`:''}
         ${enough?`<p id="d-enough">That's enough for today. Rest helps you get stronger.</p>`:''}
       </section>
       <section class="fs" hidden>
@@ -4513,13 +4513,13 @@ function fillWelcomeRanks(){
 }
 function openWelcome(){
   const n=currentStreak(), done=doneDays().has(dayKey()), wk=thisWeek(), h=new Date().getHours();
-  const hi=h<12?'Magandang umaga':h<18?'Magandang hapon':'Magandang gabi';
+  const hi=h<12?'Good morning':h<18?'Good afternoon':'Good evening';
   openSheet(`<p class="w-hi" id="wHi" data-hi="${hi}">${hi}!</p>
     <div class="streak w-streak">${streakHtml()}</div>
-    <p class="w-line">${done?'Done today. Ayos!':wk.hit?'Weekly goal reached! Rest or do a bonus workout, your call.':`${wk.need} more workout${wk.need===1?'':'s'} this week ${n&&!wk.hit?`makes it ${wks(n+1)} in a row`:'starts your streak'}. Rest days are part of the plan.`}</p>
+    <p class="w-line">${done?'Done today. Nice!':wk.hit?'Weekly goal reached! Rest or do a bonus workout, your call.':`${wk.need} more workout${wk.need===1?'':'s'} this week ${n&&!wk.hit?`makes it ${wks(n+1)} in a row`:'starts your streak'}. Rest days are part of the plan.`}</p>
     <div id="wRanks">${welcomeRanksHtml()}</div>
     ${(LB.user&&LB.profile&&!BK.on()&&BK.avail!==false&&store.get(BK_NUDGE,0)<3)?`<button class="btn" id="wBk">Back up my progress</button><p class="fine-print">Keeps your course and streak safe if you change phones or reinstall.</p>`:''}
-    <button class="btn primary" data-close>Tara na!</button>`, b=>{ b.querySelector('[data-close]').onclick=closeSheet; bindWelcome(b);
+    <button class="btn primary" data-close>Let's go!</button>`, b=>{ b.querySelector('[data-close]').onclick=closeSheet; bindWelcome(b);
       const wb=b.querySelector('#wBk'); if(wb){ store.set(BK_NUDGE,store.get(BK_NUDGE,0)+1); wb.onclick=()=>{ closeSheet(); setTimeout(openAccount,150); }; } });
   if(rankStatus()==='loading'||(freshRS()&&Date.now()-RS.at>5*60*1000)) refreshRanks();
 }
@@ -4538,7 +4538,7 @@ const BASICS=[
     cues:['Feet shoulder-width apart, toes slightly out.',"Push your hips back, like you're sitting on a chair.",'Push the floor away with your whole foot, heels down.'],
     mistake:'Knees caving inward', easier:'Sit all the way down onto a chair, then stand.', harder:'Goblet squat, Wall sit',
     tr:{secs:30, sub:'Slow squats to a chair: 3 seconds down, 1 second up.',
-      say:['Slow squats to a chair. Hips back.','Dahan-dahan. Push the floor away.','Last few. Heels down.']}},
+      say:['Slow squats to a chair. Hips back.','Slowly. Push the floor away.','Last few. Heels down.']}},
   {key:'hinge', id:'bow-forward', short:'Picking things up safely',
     why:'This is how you pick things up off the floor without straining your back.',
     cues:['Knees soft.','Push your hips back, like closing a car door with your behind.','Back flat, chest proud.'],
@@ -4551,21 +4551,21 @@ const BASICS=[
     cues:['Hold a wall or chair.','Take a long step back, back heel up.','Bend both knees, front heel down, then push up through the front heel.'],
     mistake:'Front knee caving in, or back knee banging the floor', easier:'Take a smaller step, holding a chair.', harder:'Step-up, Split-squat hold',
     tr:{secs:30, sub:'Alternate legs, holding a chair.',
-      say:['Hold a chair. Step back and bend both knees.','Front heel down. Kaya mo yan.','Switch legs each time. Last few.']}},
+      say:['Hold a chair. Step back and bend both knees.',"Front heel down. You've got this.",'Switch legs each time. Last few.']}},
   {key:'push', id:'push-up-ladder', demo:'table-push-up', pattern:'push', gym:'Push-up ladder', name:'Wall, Table, Knee', short:'Pushing yourself up',
     why:'Pushing yourself up from the floor, and opening heavy doors.',
     cues:['Hands slightly wider than your shoulders.','Body straight, like a plank.','Elbows angled back, not straight out to the sides.'],
     mistake:'Hips sagging or sticking up',
     easierT:'Pick your rung', easier:'The lowest rung where you can do 8 good reps: wall, then table, then knees.', harder:'Move one rung down.',
     tr:{secs:30, move:'wall-push-up', sub:'Wall push-ups at your own pace.',
-      say:['Wall push-ups. Body straight like a plank.','Elbows angled back. Ayos!','Last few. Push the wall away.'],
-      end:'Ayos! If that felt easy, try the table next time.'}},
+      say:['Wall push-ups. Body straight like a plank.','Elbows angled back. Nice!','Last few. Push the wall away.'],
+      end:'Nice! If that felt easy, try the table next time.'}},
   {key:'plank', id:'plank', short:'Protects your back',
     why:'Protects your back in everything you do.',
     cues:['Elbows under your shoulders.','Straight line from head to heels.',"Tighten your stomach like you're about to cough, and keep breathing."],
     mistake:'Hips sagging, or holding your breath', easier:'From your knees, or hands on a table.', harder:'Side plank, longer holds',
     tr:{secs:20, sub:'Forearms and toes. Straight line, head to heels.',
-      say:['Hold. Straight line, head to heels.','Hinga lang. Keep breathing.','Almost there. Stomach tight.'],
+      say:['Hold. Straight line, head to heels.','Keep breathing.','Almost there. Stomach tight.'],
       sup:{sub:'From your knees. Straight line, head to knees.',say0:'Hold, from your knees. Straight line.'}}},
   {key:'bridge', id:'hip-lift', short:'Strong hips, happier back',
     why:'Strong hips for walking, and a happier lower back.',
@@ -4644,7 +4644,7 @@ function openLesson(i){
 /* all 7 learned */
 function openBasicsDone(){
   openSheet(`<div class="b-hero"><svg class="m" aria-hidden="true"><use href="#medal"/></svg></div>
-    <h2 class="b-center">Ready ka na!</h2>
+    <h2 class="b-center">You're ready!</h2>
     <p class="b-lead b-center">You know the 7 basics. Every Outlast workout is built from these moves.</p>
     <button class="btn primary" id="bWod">Get today's workout</button>
     <button class="btn" data-close>Back to Today</button>`, body=>{
@@ -4744,9 +4744,9 @@ function practiceEnd(learned){
   $('#timer').hidden=true;$('#timer').innerHTML='';document.body.style.overflow='';document.body.classList.remove('timing');
   if(!learned){openLesson(i);return;}
   markLearned(x.key); beep(1200,.15); buzz([80,60,80]);
-  say(t.end||'Ayos! Nice work.');
+  say(t.end||'Nice work.');
   if(bAllDone()&&!basicsState().celebrated){const b=basicsState();b.celebrated=true;saveBasics(b);openBasicsDone();return;}
-  openLesson(i); toast(`${twoNames(bMove(x))[0]} learned. Ayos!`);
+  openLesson(i); toast(`${twoNames(bMove(x))[0]} learned. Nice!`);
 }
 
 /* ================= INIT ================= */
