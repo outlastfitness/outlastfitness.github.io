@@ -169,6 +169,7 @@ dialog.sheet.full{inset:0;max-width:none;width:100%;height:100%;max-height:none;
 @keyframes urTop{from{transform:none}to{transform:translate(-9px,-7px) rotate(-7deg)}}
 @keyframes urBot{from{transform:none}to{transform:translate(9px,7px) rotate(5deg)}}
 @media (prefers-reduced-motion: reduce){.ps *,.s-alert,.s-alert *{animation-duration:.01ms!important;animation-delay:0s!important;animation-iteration-count:1!important}}
+.rm-steps{margin:0 0 var(--s4);padding-left:1.3em}.rm-steps li{margin:var(--s2) 0}
 .fs-earn{margin:var(--s4) 0 0;font-weight:700}
 
 .label{font-size:var(--t-sm);font-weight:700;margin:var(--s5) 0 var(--s3)}
@@ -1463,10 +1464,13 @@ function hydrateDemos(root){
    A saved week links the streak but adds nothing to it. At most one saved week in any 4 (st.saved = its Monday). */
 const GOALS=[2,3,4,5], DEF_GOAL=3, PARTIAL_SECS=180;
 const isWeekMilestone = n => [4,12,26,52].includes(n) || (n>52 && n%26===0);
-function dayKey(d=new Date()){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+/* the time the streak rules look at. The phone-reminder planner moves it forward to see what the app would say on the coming days */
+let CLOCK=null;
+const nowD = () => CLOCK?new Date(CLOCK):new Date();
+function dayKey(d=nowD()){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
 function addDays(d,n){const x=new Date(d);x.setDate(x.getDate()+n);return x;}
-function weekStart(d=new Date()){const x=new Date(d);x.setHours(12,0,0,0);return addDays(x,-((x.getDay()+6)%7));}
-const weekKey = (d=new Date()) => dayKey(weekStart(d));
+function weekStart(d=nowD()){const x=new Date(d);x.setHours(12,0,0,0);return addDays(x,-((x.getDay()+6)%7));}
+const weekKey = (d=nowD()) => dayKey(weekStart(d));
 const keyDate = k => new Date(k+'T12:00:00');
 function streakState(){const s=Object.assign({goals:[]},store.get(KEY.streak,{}));if(!Array.isArray(s.goals))s.goals=[];if(!Array.isArray(s.saved))s.saved=[];return s;}
 function weeklyGoal(){const g=streakState().goals;return g.length?g[g.length-1].g:DEF_GOAL;}
@@ -1476,7 +1480,7 @@ function saveGoal(n){
   // first goal ever saved: keep the default for every earlier week (goalFor() reads the first entry for weeks before it)
   if(!st.goals.length&&n!==DEF_GOAL) st.goals.push({w:'0000-01-01',g:DEF_GOAL});
   st.goals=st.goals.filter(x=>x.w!==wk); st.goals.push({w:wk,g:n}); st.goals.sort((a,b)=>a.w<b.w?-1:a.w>b.w?1:0);
-  store.set(KEY.streak,st);
+  store.set(KEY.streak,st); RM.sync();
 }
 function setGoal(n){
   saveGoal(n);
@@ -1489,7 +1493,7 @@ const restoredTimes=()=>restoredDays().map(d=>Date.parse(d+'T12:00:00')).filter(
 function weekCounts(){const c={};for(const k of doneDays()){const w=weekKey(keyDate(k));c[w]=(c[w]||0)+1;}return c;}
 const weekHit = (c,wk) => (c[wk]||0) >= goalFor(wk);
 function thisWeek(){const c=weekCounts(), wk=weekKey(), goal=goalFor(wk), n=c[wk]||0;
-  const left=6-((new Date().getDay()+6)%7);   // days after today in this week
+  const left=6-((nowD().getDay()+6)%7);   // days after today in this week
   return {n,goal,hit:n>=goal,need:Math.max(0,goal-n),left};}
 const weekSaved = wk => streakState().saved.includes(wk);
 /* weeks in a row ending at the week that starts on w (saved weeks link, but are not counted) */
@@ -1509,7 +1513,7 @@ const EARN_NEED=2, EARN_DAYS=4, EARN_GAP=4;   // 2 workout days, Monday to Thurs
 /* may the missed week that starts on wk still be saved? */
 const canSaveWeek = wk => !streakState().saved.some(x=>Math.abs(Math.round((keyDate(wk)-keyDate(x))/DAY))<EARN_GAP*7);
 /* last week was missed and a streak ended with it: {week, n, open, did, need, days}. open = it can still be earned back */
-function lostStreak(ref=new Date()){
+function lostStreak(ref=nowD()){
   const c=weekCounts(), mon=weekStart(ref), last=addDays(mon,-7), week=dayKey(last);
   if(weekHit(c,week)||weekSaved(week)) return null;
   const n=runEnding(c,addDays(last,-7)); if(!n) return null;
@@ -1519,7 +1523,7 @@ function lostStreak(ref=new Date()){
   return {week,n,did,need,days,keys,open:canSaveWeek(week)&&need>0&&need<=days};
 }
 /* saves last week once the 2 workouts are in; returns true when it just happened */
-function settleEarnBack(ref=new Date()){
+function settleEarnBack(ref=nowD()){
   const l=lostStreak(ref); if(!l||l.need||!canSaveWeek(l.week)) return false;
   const st=streakState(); st.saved=[...st.saved,l.week].slice(-60); store.set(KEY.streak,st); return true;
 }
@@ -1528,7 +1532,7 @@ function settleEarnBack(ref=new Date()){
    tight: one spare day left · last: every day left is needed · gone: the goal no longer fits.
    b2b: today's workout comes right before or after another one, so it is offered as a light one.
    Never on the day of a workout, never before the first workout, never while the health check asks for a doctor. */
-const didYesterday = () => doneDays().has(dayKey(addDays(new Date(),-1)));
+const didYesterday = () => doneDays().has(dayKey(addDays(nowD(),-1)));
 function weekRisk(){
   if(screenBlocked()||!doneDays().size||doneDays().has(dayKey())) return null;
   const wk=thisWeek(), days=wk.left+1, need=wk.need, n=currentStreak(), y=didYesterday(); if(wk.hit) return null;
@@ -1544,7 +1548,7 @@ function weekRisk(){
 /* the days that spread the workouts left as far apart as the week allows, starting today: 0 = today, 1 = tomorrow ... */
 const spreadDays = (need,days) => Array.from({length:need},(_,i)=>i?Math.round(i*(days-1)/(need-1)):0);
 /* midnight at the end of the day that is n days from today */
-const endOfDay = (n=0) => { const d=addDays(new Date(),n); d.setHours(24,0,0,0); return d.getTime(); };
+const endOfDay = (n=0) => { const d=addDays(nowD(),n); d.setHours(24,0,0,0); return d.getTime(); };
 /* What Today and the daily poster say, or null. t is the headline; p is one plain sentence that says what to do and by when,
    with the key part in <mark>, so a first-time user understands the screen on its own.
    hot: today is needed · warm: one spare day left · earn: a lost streak that can come back · go: a good day to move · rest: nothing needed today.
@@ -1558,7 +1562,7 @@ function streakAlert(){
   if(screenBlocked()) return null;
   const l=lostStreak(), today=doneDays().has(dayKey());
   if(l&&l.open){
-    const now=!today&&l.days===l.need, rest=!today&&!now&&didYesterday(), thu=3-(new Date().getDay()+6)%7, off=today||rest, back=`to get ${yourStreak(l.n)} back.`;
+    const now=!today&&l.days===l.need, rest=!today&&!now&&didYesterday(), thu=3-(nowD().getDay()+6)%7, off=today||rest, back=`to get ${yourStreak(l.n)} back.`;
     return {tone:off?'rest':'earn',n:l.n,lost:true,full:!off,quick:!off,easy:didYesterday()||(now&&l.need>1),now,until:endOfDay(now?0:thu),left:'left to win it back',hero:'Win your streak back',
       t:rest?'Rest today':today?'Done today!':'Win your streak back!',
       p:now?`Do ${key(l.need>1?'a workout today and tomorrow':'1 workout today')} ${back}`
@@ -1619,8 +1623,8 @@ function urgentDue(){
   const a=streakAlert(); if(!a||!a.full) return null;
   const u=store.get(URGKEY,{}); return u.day!==dayKey()||(a.now&&Date.now()-u.at>=30*6e4)?a:null;
 }
-const weekStrip = plan => { const done=doneDays(), mon=weekStart(), t=(new Date().getDay()+6)%7;
-  return `<div class="ps-week" role="img" aria-label="Best days left: ${plan.map(i=>i?addDays(new Date(),i).toLocaleDateString('en',{weekday:'long'}):'today').join(', ')}">${['M','T','W','T','F','S','S'].map((l,i)=>`<i class="${done.has(dayKey(addDays(mon,i)))?'on':plan.includes(i-t)?(i===t?'now':'next'):''}">${l}</i>`).join('')}</div><p class="ps-l">Best days to work out</p>`; };
+const weekStrip = plan => { const done=doneDays(), mon=weekStart(), t=(nowD().getDay()+6)%7;
+  return `<div class="ps-week" role="img" aria-label="Best days left: ${plan.map(i=>i?addDays(nowD(),i).toLocaleDateString('en',{weekday:'long'}):'today').join(', ')}">${['M','T','W','T','F','S','S'].map((l,i)=>`<i class="${done.has(dayKey(addDays(mon,i)))?'on':plan.includes(i-t)?(i===t?'now':'next'):''}">${l}</i>`).join('')}</div><p class="ps-l">Best days to work out</p>`; };
 const pipsHtml = ([d,n],l) => `<div class="ps-pips" role="img" aria-label="${d} of ${n} done">${Array.from({length:Math.max(d,n)},(_,i)=>`<i class="${i<d?'on':''}"></i>`).join('')}</div><p class="ps-l">${d} of ${n} ${l||'workouts done this week'}</p>`;
 function openPoster(a){
   if(a.full) store.set(URGKEY,{day:dayKey(),at:Date.now()});
@@ -2251,7 +2255,7 @@ function levelLine(level){
 
 /* ================= HOME ================= */
 function renderHome(){
-  settleEarnBack();
+  settleEarnBack(); RM.sync();
   const h=new Date().getHours();
   $('#greet').textContent = h<12?'Good morning!':h<18?'Good afternoon!':'Good evening!';
   const doneToday=doneDays().has(dayKey()), wk=thisWeek();
@@ -2412,7 +2416,7 @@ function openCustomize(){
 /* ================= REPORT A PROBLEM =================
    Reports go to Supabase through submit_feedback() (see 2026-12-08-outlast-feedback-schema.sql).
    Signing in is not needed. Offline reports wait on the phone (FBQ) and go out later. */
-const APP_VER = '30';
+const APP_VER = '31';
 const FBQ = 'wod.feedback.queue';
 const FB_KINDS = [{id:'bug',label:"Something's broken"},{id:'complaint',label:'Complaint'},{id:'idea',label:'Suggestion'},{id:'unsafe',label:'Unsafe or painful'}];
 function deviceInfo(){
@@ -2882,6 +2886,7 @@ function renderProfile(){
       <button class="pf-row" id="pfPlan">${icon('i-flag')}<span class="tx"><b>Your plan</b><small>Goal, days, joints, how active you are</small></span>${icon('i-chev','chev')}</button>
       <button class="pf-row" id="pfChk">${icon('i-shield')}<span class="tx"><b>Health check</b><small>Redo the quick questions</small></span>${icon('i-chev','chev')}</button>
       <button class="pf-row" id="pfBas">${icon('i-learn')}<span class="tx"><b>Learn the basics</b><small>7 moves every workout is built on</small></span>${icon('i-chev','chev')}</button>
+      ${RM.can()?`<button class="pf-row" id="pfRem">${icon('i-clock')}<span class="tx"><b>Phone reminders</b><small>${RM.isOn()?'On, around '+remindTimeText():'Off'}</small></span>${icon('i-chev','chev')}</button>`:''}
       <button class="pf-row" id="pfRep">${icon('i-flag')}<span class="tx"><b>Report a problem</b><small>Bugs, ideas, or if something hurt</small></span>${icon('i-chev','chev')}</button>
       <button class="pf-row" id="pfSaf">${icon('i-warn')}<span class="tx"><b>Safety &amp; disclaimer</b></span>${icon('i-chev','chev')}</button>
       <a class="pf-row" href="privacy.html" target="_blank" rel="noopener">${icon('i-lock')}<span class="tx"><b>Privacy notice</b><small>What is stored and who sees it</small></span>${icon('i-chev','chev')}</a>
@@ -2899,11 +2904,111 @@ function renderProfile(){
   $('#pfPlan').onclick=()=>{buzz(8);openSetup();};
   $('#pfChk').onclick=()=>{buzz(8);showScreen();};
   $('#pfBas').onclick=()=>{buzz(8);openBasics();};
+  { const m=$('#pfRem'); if(m) m.onclick=()=>{buzz(8);openReminders();}; }
   $('#pfRep').onclick=()=>{buzz(8);openReport();};
   $('#pfSaf').onclick=()=>showHelp('safety');
 }
 /* after an account change: refresh whichever tab shows it */
 function acctChanged(){ if(tab==='rank')renderRank(); if(tab==='profile')renderProfile(); }
+
+/* ================= PHONE REMINDERS (v31, optional, off until turned on) =================
+   The phone works out its own next reminders from the same rules as the daily poster and sends only their times and words to
+   Supabase, with the push address the browser gives out. No account, no workouts. The list is replaced each time the app opens
+   or a workout is finished, so a finished workout cancels what it made untrue. See supabase: save_reminders(), send-reminders. */
+const RMKEY='wod.remind';   // {on, asked, sent}
+const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const isInstalled = () => (window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||!!navigator.standalone;
+const RM={
+  key:null, _t:0,
+  st(){ return Object.assign({on:false,asked:false,sent:''},store.get(RMKEY,{})); },
+  put(x){ store.set(RMKEY,{...this.st(),...x}); },
+  works(){ return 'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window; },
+  needsInstall(){ return !this.works()&&isIOS()&&!isInstalled(); },
+  can(){ return !!this.key&&(this.works()||this.needsInstall()); },   // no key: the sending side is not set up yet, so nothing is shown
+  denied(){ return this.works()&&Notification.permission==='denied'; },
+  isOn(){ return this.st().on&&this.works()&&Notification.permission==='granted'; },
+  async rpc(name,args){
+    const res=await fetch(`${LB_URL}/rest/v1/rpc/${name}`,{method:'POST',headers:{'Content-Type':'application/json',apikey:LB_KEY,Authorization:'Bearer '+LB_KEY},body:JSON.stringify(args||{})});
+    if(!res.ok) throw new Error(name+' '+res.status); const t=await res.text(); return t?JSON.parse(t):null;
+  },
+  async init(){ if(!LB_URL||!LB_KEY||!(this.works()||this.needsInstall())) return;
+    try{ this.key=await this.rpc('push_key'); }catch(e){ return; }
+    if(tab==='profile') renderProfile(); this.sync(); },
+  async sub(make){ const reg=await navigator.serviceWorker.ready; let x=await reg.pushManager.getSubscription();
+    if(!x&&make) x=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:Uint8Array.from(atob(this.key.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))});
+    return x; },
+  async save(items,make){ const x=await this.sub(make); if(!x) throw new Error('no subscription'); const j=x.toJSON();
+    return this.rpc('save_reminders',{p_endpoint:j.endpoint,p_p256dh:j.keys.p256dh,p_auth:j.keys.auth,p_items:items}); },
+  /* call from a tap: phones only allow the question then. Returns 'on' | 'blocked' | 'error' */
+  async turnOn(){
+    if(await Notification.requestPermission()!=='granted') return 'blocked';
+    try{ const items=planReminders(), hello={at:Date.now(),title:'Reminders are on',body:"We'll tell you when your week needs a workout."};
+      if(await this.save([hello,...items],true)!=='ok') return 'error';
+      this.put({on:true,asked:true,sent:JSON.stringify(items),at:Date.now()}); return 'on';
+    }catch(e){ return 'error'; }
+  },
+  async turnOff(){ this.put({on:false,sent:''});
+    try{ const x=await this.sub(); if(x){ const e=x.endpoint; await x.unsubscribe(); await this.rpc('stop_reminders',{p_endpoint:e}); } }catch(e){} },   // once unsubscribed, nothing can arrive even if the second call fails
+  /* keeps the saved list right; quiet, and only when it changed */
+  sync(){ clearTimeout(this._t); this._t=setTimeout(async()=>{
+    if(!this.key||!this.isOn()) return;
+    const items=planReminders(), now=JSON.stringify(items); if(now===this.st().sent&&Date.now()-(this.st().at||0)<7*DAY) return;
+    try{ if(await this.save(items,true)==='ok') this.put({sent:now,at:Date.now()}); }catch(e){}
+  },1500); }
+};
+/* the hour people usually work out (middle of the last 10 workouts), between 7 AM and 8 PM; 5:30 PM until there are 3 */
+function remindMinute(){
+  const m=store.get(KEY.hist,[]).slice(0,10).map(e=>{ const d=new Date(e.done-(e.secs||0)*1000); return d.getHours()*60+d.getMinutes(); }).filter(x=>x>0).sort((a,b)=>a-b);
+  return m.length<3?1050:Math.min(1200,Math.max(420,Math.round(m[Math.floor(m.length/2)]/15)*15));
+}
+const remindTimeText = () => { const m=remindMinute(); return new Date(2000,0,1,Math.floor(m/60),m%60).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}); };
+const plainText = h => { const d=document.createElement('div'); d.innerHTML=h; return d.textContent; };
+/* what to send if no workout happens from now on: at most one a day, none on a rest day, and none after 3 weeks away */
+function planReminders(){
+  const out=[], days=[...doneDays()].sort(), last=days[days.length-1], at0=remindMinute(), seen=new Set(), base=new Date(); if(!last||screenBlocked()) return out;
+  let quiet=-9;
+  try{ for(let i=0;i<=35;i++){
+    const d=addDays(base,i), away=Math.round((keyDate(dayKey(d))-keyDate(last))/DAY), wk=weekKey(d); if(away>21) break;
+    d.setHours(0,at0,0,0); CLOCK=d.getTime();
+    const a=streakAlert(); let x=null;
+    if(a&&(a.n||away<7)){
+      if(a.tone==='earn'){ if(a.now||!seen.has('earn'+wk)) x=a; seen.add('earn'+wk); }          // the first day, and the last chance
+      else if(a.tone==='go'){ if(!seen.has('go'+wk)) x=a; seen.add('go'+wk); }                   // one gentle nudge a week
+      else if(a.tone==='hot'||a.tone==='warm') x=a;
+    }
+    if(x&&a.tone==='hot'&&at0<1080) d.setHours(18,0,0,0);                                          // the last chance comes in the evening
+    if(!x&&away>=7&&away<21&&i-quiet>2&&!seen.has('away')){ seen.add('away'); x={t:'Ready for a short one?',p:"It's been a while. 5 minutes is enough to start again."}; }
+    if(!x&&away===21) x={t:'Your plan is waiting',p:'Come back any time and start easy. This is our last reminder.'};
+    if(x){ quiet=i; if(d.getTime()>base.getTime()) out.push({at:d.getTime(),title:plainText(x.t),body:plainText(x.p)}); }
+  } } finally{ CLOCK=null; }
+  return out;
+}
+function openReminders(offer){
+  const on=RM.isOn(), denied=RM.denied(), close='<button class="btn" data-close>'+(offer?'Not now':'Close')+'</button>';
+  const html=RM.needsInstall()
+    ?`<h2>Get reminders</h2><p class="lede">On iPhone, reminders work once Outlast is on your Home Screen:</p>
+      <ol class="rm-steps"><li>In Safari, tap <b>Share</b>.</li><li>Tap <b>Add to Home Screen</b>.</li><li>Open Outlast from its new icon, then turn on reminders in <b>Profile</b>.</li></ol>${close}`
+    :denied?`<h2>Reminders are blocked</h2><p class="lede">Your phone is blocking notifications from Outlast. Allow them in your phone's settings, then come back here.</p>${close}`
+    :on?`<h2>Reminders are on</h2><p class="lede">They come around <b>${remindTimeText()}</b>${histAll().length<3?'':', when you usually work out'}. Last chances come at 6 PM or later. Never more than one a day.</p>
+      ${close.replace('class="btn"','class="btn primary"')}<button class="btn" id="rmOff" style="margin-top:var(--s3)">Turn off reminders</button>`
+    :`<h2>Want a reminder when your week needs a workout?</h2><p class="lede">We only write when it matters: <b>never more than one a day</b>, and never on a rest day.</p>
+      <button class="btn primary" id="rmOn">Turn on reminders</button><p class="muted-line" id="rmMsg" role="status"></p>${close}
+      <p class="fine-print">We save only your next reminders and your phone's notification address, with no name. <a href="privacy.html" target="_blank" rel="noopener">Privacy notice</a></p>`;
+  openSheet(html,b=>{
+    b.querySelector('[data-close]').onclick=closeSheet;
+    const y=b.querySelector('#rmOn'), n=b.querySelector('#rmOff'), again=()=>{ if(tab==='profile') renderProfile(); };
+    if(y) y.onclick=async()=>{ buzz(10); y.disabled=true; const res=await RM.turnOn(); y.disabled=false;
+      if(res==='on'){ closeSheet(); toast('Reminders are on. A first one arrives in a few minutes.'); again(); }
+      else if(res==='blocked'){ if(RM.denied()) openReminders(offer); }
+      else b.querySelector('#rmMsg').textContent='That did not work. Check your internet and try again.'; };
+    if(n) n.onclick=async()=>{ buzz(8); n.disabled=true; await RM.turnOff(); closeSheet(); toast('Reminders are off.'); again(); };
+  });
+}
+/* asked once, right after a finished workout */
+function maybeOfferReminders(){
+  if(!RM.can()||RM.st().asked||RM.isOn()||T||$('#sheet').open||RM.denied()||!store.get(KEY.hist,[]).length) return;
+  RM.put({asked:true}); openReminders(true);
+}
 
 /* ================= COURSE (progress map) =================
    Every finished workout moves the runner one marker. Units are named by theme, never by level (v26, spec 8.1): Learn the moves 8, Build the habit 10, Go further 12.
@@ -4091,6 +4196,7 @@ function finish(partial=false){
   const secs=Math.round(activeSecs());
   const hasRounds=T.segs.some(s=>s.kind==='amrap'||s.kind==='rounds');
   const r=recordSession(T.w,hasRounds?T.rounds:null,partial,secs,T.started);
+  RM.sync();   // a finished workout cancels the reminders it made untrue
   LB.queue({client_id:uid(),minutes:Math.max(1,Math.round(secs/60)),planned:T.w.settings.mins,kind:T.w.fmt==='strength'?'strength':T.w.fmt==='gentle'?'gentle':'mixed',done_at:new Date(r.done).toISOString()});
   const from = r.goalHit||r.earned ? r.prevN : r.n, wk=r.week;
   // v27: the level moves by the one-tap rating (spec 6.2). Not asked: the workout kinds ratingAsked() leaves out. Those count toward the no-ratings fallback.
@@ -4135,7 +4241,7 @@ function finish(partial=false){
       if(at===screens.length-1) $('#t-close').textContent='Done';
       if(at===1&&from!==r.n) setTimeout(()=>{const n=$('#d-n');if(n){n.textContent=r.n;n.classList.add('bump');}},reduceMotion()?0:900);
       return; }
-    if(askRate&&!tm.querySelector('.rate.done')) evalFallback(); closeTimer();backHome();};   // skipped the rating: the no-ratings count still runs
+    if(askRate&&!tm.querySelector('.rate.done')) evalFallback(); closeTimer();backHome();setTimeout(maybeOfferReminders,350);};   // skipped the rating: the no-ratings count still runs
   wireRating(tm,r.id,T.w,askRate);
   wireWlog(tm);
   tm.scrollTop=0;
@@ -5013,6 +5119,7 @@ document.addEventListener('visibilitychange',()=>{ if(document.visibilityState!=
   if(welcomeDue()){ if(!$('#view-home').hidden)renderHome(); refreshRanks(); setTimeout(maybeWelcome,350); }
   else if(urgentDue()){ renderHome(); setTimeout(()=>maybeWelcome(true),350); }
   else if(RS&&Date.now()-RS.at>15*60*1000) refreshRanks(); });
+RM.init();
 if('serviceWorker' in navigator && location.protocol.startsWith('http')){
   navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
