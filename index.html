@@ -1206,31 +1206,32 @@ dialog.intro{border-radius:0}
 /* Today */
 #view-home .top{min-height:52px;margin-bottom:4px}
 .hstats{justify-content:flex-start;gap:22px;font-size:17px}.hstats .c2{color:var(--ink)}
-.cwrap{position:relative;margin:0 calc(-1*var(--s4))}
-.cwrap .cview{margin:0;border-radius:0}.cwrap .cview:not(.full){height:clamp(230px,calc(100dvh - 396px),520px)}
+.cwrap{position:relative;margin:18px calc(-1*var(--s4)) 0}
+.cwrap .cview{margin:0;border-radius:0}.cwrap .cview:not(.full){height:clamp(300px,46vh,420px)}
 .cwrap .ucard{position:absolute;left:12px;top:12px;z-index:4;display:flex;align-items:center;justify-content:flex-start;gap:8px;min-height:0;border:0;border-image:none;border-radius:14px;background:rgba(255,255,255,.95);color:#24282C;padding:6px 14px 6px 8px}
 .cwrap .ucard img{width:19px;height:36px}.cwrap .ucard b{font-size:21px;margin:0}.cwrap .ucard small{font-size:14px;font-weight:600;color:#5C6166;margin-top:1px}
 .cx{position:absolute;right:12px;top:12px;z-index:4;width:44px;height:44px;border:0;border-radius:50%;background:rgba(255,255,255,.95);color:#24282C;display:grid;place-items:center;cursor:pointer}
 .cx svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
-.cm-tag:not(.cm-pick):not(.rest){width:max-content;border:0;border-image:none;border-radius:12px;background:#fff;color:#24282C;padding:10px 14px;min-height:44px;filter:none;box-shadow:0 4px 12px rgba(23,25,27,.28)}
-.cm-tag:not(.cm-pick):not(.rest)::before{display:none}.cm-tag:not(.cm-pick):not(.rest) b{font-size:20px}
+.cm-tag:not(.cm-pick):not(.rest){width:max-content;border:0;border-image:none;border-radius:16px;background:#D4371C;color:#fff;padding:10px 24px 12px 18px;min-height:60px;gap:10px;filter:none;box-shadow:0 5px 0 #A3260F,0 8px 16px rgba(23,25,27,.4)}
+.cm-tag:not(.cm-pick):not(.rest):active{transform:translateY(4px);box-shadow:0 1px 0 #A3260F}
+.cm-tag:not(.cm-pick):not(.rest)::before{display:none}.cm-tag:not(.cm-pick):not(.rest) b{font-size:32px}.cm-tag:not(.cm-pick):not(.rest) .ico{fill:#fff}
 .cwrap .cm.ring,.cwrap .cm.next{width:28px;height:28px}.cwrap .cm.ring::after,.cwrap .cm.next::after{background-size:19px;opacity:.75}
 .cwrap .cm-runner{width:48px;height:110px}.cwrap .cm-runner.top{width:28px;height:64px}
-#view-home #summary{position:relative;z-index:5;margin-top:-34px}
+#view-home #summary{margin-top:10px}
 #summary .bib-top{padding-top:5px;padding-bottom:4px;font-size:17px}
-#summary .bib-body{align-items:center;padding-top:10px;gap:16px}#summary .bib-num{font-size:104px;padding-top:0;line-height:.86}#summary .bib-meta{padding:0}
+#summary .bib-body{align-items:center;padding-top:10px;gap:16px}#summary .bib-num{font-size:88px;padding-top:0;line-height:.86}#summary .bib-meta{padding:0}
 .bib-unit,.bib-day{display:block}.bib-day{font:900 28px/1.05 var(--display);color:#24282C;margin-top:4px}
 #summary .bib-tear{margin-top:10px;padding-top:9px;padding-bottom:11px}
-#view-home .label{margin:34px 0 14px;font-size:24px}
+#view-home .label{margin:18px 0 10px;font-size:22px}
 #view-home>.chips{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
-#view-home>.chips .chip{border:0;border-image:none;background:none;display:flex;flex-direction:column;align-items:center;gap:6px;padding:0;font-size:14px;font-weight:600;min-height:80px;color:var(--ink);white-space:nowrap}
-#view-home>.chips .chip .ico{box-sizing:border-box;width:54px;height:54px;padding:14px;border-radius:50%;background:var(--sunk);margin:0}
+#view-home>.chips .chip{border:0;border-image:none;background:none;display:flex;flex-direction:column;align-items:center;gap:4px;padding:0;font-size:14px;font-weight:600;min-height:72px;color:var(--ink);white-space:nowrap}
+#view-home>.chips .chip .ico{box-sizing:border-box;width:48px;height:48px;padding:12px;border-radius:50%;background:var(--sunk);margin:0}
 #view-home>.chips .chip[aria-pressed=true]{color:var(--red-ink)}#view-home>.chips .chip[aria-pressed=true] .ico{background:#D4371C;color:#fff}
 #view-home .plan-card,#view-home .streak{border:0;border-image:none;background:var(--sunk);border-radius:16px;padding:16px;margin-top:28px}
+#view-home .plan-card{margin-top:14px}#view-home .plan-card.plain{background:none;padding:0 2px;margin-top:12px}.plan-card.plain .pc-why{margin:0;font-size:17px}
 #view-home .streak{background:none;padding:0;margin-top:36px}#view-home .pill.goal{background:none;color:var(--muted);padding:0}#view-home .pill.goal.hit{color:var(--green-ink)}
 #view-home .rankstrip.join{border:0;border-image:none;border-top:1px solid var(--line);border-radius:0;padding:16px 0;margin-top:24px}
 #view-home .plan-card[hidden],#view-home .rankstrip[hidden]{display:none}
-body.home-dock #view-home{padding-bottom:96px}
 /* workout page: the road through the workout, 1 to 3 */
 .wh{display:block;min-height:0;height:286px;background:url(images/px/gym.jpg) 50% 62%/cover}
 .wh .back{position:absolute;z-index:2;left:12px;top:calc(12px + env(safe-area-inset-top));margin:0;min-height:44px;padding:0 14px 0 8px;border-radius:99px;background:rgba(255,255,255,.95);color:#24282C;display:flex;align-items:center}
@@ -1276,14 +1277,12 @@ body.home-dock #view-home{padding-bottom:96px}
 @media (max-height:780px){#timer .t-stage .demo{max-height:23vh}#timer .track:not(.sm):not(.round){width:min(62vw,34vh)}#timer .t-adj{margin-top:4px}#timer .t-list button{padding:5px 0}}
 @media (max-height:600px){#timer:not(.ph-done) .t-stage .demo{max-height:17vh}#timer .track:not(.sm):not(.round){width:min(50vw,28vh)}#timer .track:not(.sm):not(.round) .t-clock{font-size:46px}.t-name{font-size:30px}#timer .t-ctrl.go .c{height:54px;font-size:24px}#timer .t-fc .bub{font-size:14px}#timer .track.sm{width:112px}#timer .track.sm .t-clock{font-size:28px}#timer .t-list .demo{width:62px}}
 @media (max-width:350px){.wh>.bib{width:166px}.wh .bib-num{font-size:60px}.hd.wh>.wh-me{right:-8px}#timer .t-ctrl:not(.go) .c{width:48px;height:48px}.wod-h{font-size:34px}#summary .bib-num{font-size:88px}}
-.cm-here{position:absolute;width:76px;height:124px;transform:translate(-50%,-100%);margin-top:10px;border:0;background:none;z-index:3;cursor:pointer;border-radius:16px}
 #timer .track.round{width:min(74vw,36vh,310px)}#timer .track.round .t-clock{font-size:min(15vw,8vh,62px)}
 #timer .t-rounds{width:100%;max-width:400px;gap:18px}#timer .t-rounds .t-plus{flex:1;min-height:64px;font-size:30px}
 @media (max-height:600px){#timer .track.round{width:min(52vw,27vh)}#timer .track.round .t-clock{font-size:34px}#timer .t-rounds .t-plus{min-height:54px;font-size:25px}}
 #timer.ph-ready .t-fc>.bub{color:#fff}.br-foot .t-adjb,#timer .br-foot .t-adjb{flex:1 1 0;background:rgba(255,255,255,.18);color:#fff;border-radius:12px;min-height:50px}
 .wh>.bib{z-index:1}
 @media (max-height:780px) and (min-height:601px){#timer .t-stage .demo{max-height:19vh}#timer .track:not(.sm):not(.round){width:min(52vw,28vh)}#timer .track:not(.sm):not(.round) .t-clock{font-size:min(17vw,10vh)}.t-name{font-size:33px}#timer .t-fc{margin-top:4px}}
-.home-dock #coursePick{visibility:hidden}
 #timer .t-next{margin-top:0}#timer:not(.ph-rest) .t-next{min-height:30px}
 #timer:has(.wlog) .track.round{width:min(46vw,20vh)}#timer:has(.wlog) .track.round .t-clock{inset:0;display:grid;place-items:center;font-size:min(12vw,5.5vh)}
 #timer.ph-work .t-stage .demo{max-height:22vh}
@@ -1398,13 +1397,13 @@ body.home-dock #view-home{padding-bottom:96px}
       <h1 class="hero" id="hero"></h1>
       <button class="rankstrip join press" id="resumeRow" hidden aria-label="Resume your unfinished workout"></button>
       <div class="s-alert" id="streakAlert" hidden></div>
-      <h2 class="sr">Your course</h2>
-      <div id="homeCourse"></div>
       <button class="bib press" id="summary" aria-label="Change workout settings"></button>
+      <div class="plan-card" id="planCard"></div>
       <p class="pass-line" id="passLine" hidden><button class="link" id="coursePass">Regular workout instead</button></p>
       <h2 class="label">Anything in the way today?</h2>
       <div class="chips" id="reasons" role="group" aria-label="Anything in the way today?"></div>
-      <div class="plan-card" id="planCard" hidden></div>
+      <h2 class="sr">Your course</h2>
+      <div id="homeCourse"></div>
       <button class="rankstrip join press" id="beatRow" hidden></button>
       <button class="streak" id="streak" aria-label="How your streak works"></button>
       <button class="rankstrip join press" id="daysRow"></button>
@@ -3040,15 +3039,10 @@ function renderSummary(){
 /* ================= DOCK (main action) ================= */
 function setDock(){
   const cta=$('#cta'), dock=$('#dock');
-  const home = tab==='gen' && !$('#view-home').hidden && !doneDays().has(dayKey());
-  const show = tab==='gen' && !$('#view-wod').hidden || home;
-  document.body.classList.toggle('home-dock',home);
+  const show = tab==='gen' && !$('#view-wod').hidden;   // on Today, Start is on the map
   dock.hidden=!show; document.body.classList.toggle('no-dock',!show);
   if(!show)return;
-  if(home){
-    const pk=$('#coursePick'); cta.innerHTML=pk?'Pick your next block':`${icon('i-play')} Start`;
-    cta.onclick=()=>pk?$('#coursePick').click():$('#courseGo')?$('#courseGo').click():startCourse();
-  } else if(current && !$('#view-wod').hidden){
+  if(current && !$('#view-wod').hidden){
     cta.innerHTML=`${icon('i-play')} Start`;
     cta.onclick=()=>startTimer(current);
   } else {
@@ -4313,13 +4307,15 @@ function renderPlanCard(){
   const changedMins=settings.mins!==rec.mins, changed=custom||changedMins;
   const rest=done&&histAll().filter(e=>dayKey(new Date(e.done))===dayKey()).length>=2;   // two done today: rest first, Go again stays small
   el.className='plan-card'+(changed?' custom':'');
+  if(!changed&&!done){   // the bib above already shows the type and the minutes, so one short line is enough
+    el.className='plan-card plain'; el.innerHTML=`<p class="pc-why"><b>Recommended today: ${esc(title)}.</b> ${esc(plan.reason.charAt(0).toUpperCase()+plan.reason.slice(1))}.</p>`; return;
+  }
   el.innerHTML=`<div class="pc-head">${changed?'Your pick':'Today\'s plan'}${done?' · done today':''}</div>
     <div class="pc-title">${esc(title)} · ${t.mins} min</div>
     <p class="pc-why">${esc(changed?'You changed it for today. Recommended: '+(rec.c.comeback?'Comeback workout':rec.plan.name)+', '+rec.mins+' min.':plan.reason.charAt(0).toUpperCase()+plan.reason.slice(1)+'.')}</p>
     ${rest?'<p class="pc-why"><b>Done for today. Rest up.</b></p><button class="link" id="pcStart" style="min-height:44px">Go again</button>'
       :`<button class="btn primary" id="pcStart">${icon('i-play')} ${done?'Go again':'Start'}</button>`}
     ${changed?'<button class="btn" id="pcRec">Use recommended</button>':''}`;
-  el.hidden=!changed&&!done;
   if(done) $('#pcStart').onclick=()=>startCourse(); else $('#pcStart').remove();
   const r=$('#pcRec'); if(r) r.onclick=()=>{buzz(8);useRecommended();};
 }
@@ -4557,7 +4553,7 @@ function renderHomeCourse(){
     const twice=histAll().filter(e=>dayKey(new Date(e.done))===dayKey()).length>=2;
     map+=doneToday
       ? `<button class="cm-tag rest" id="courseGo" data-x="${rx}" data-y="${ry}" style="left:0;top:0" aria-label="${twice?'Done for today':'Done today. Go again'}">${icon('i-check')}<span>${twice?'<b>Done for today</b>':'<b>Done today!</b><small>Go again</small>'}</span></button>`
-      : `<button class="cm-here" id="courseGo" data-x="${rx}" data-y="${ry}" style="${cpx(rx,ry)}" aria-label="You are here. Start a ${mins}-minute ${tagName.toLowerCase()}, workout ${c.count+1}"></button>`;
+      : `<button class="cm-tag" id="courseGo" data-x="${rx}" data-y="${ry}" style="left:0;top:0" aria-label="You are here. Start a ${mins}-minute ${tagName.toLowerCase()}, workout ${c.count+1}">${icon('i-play')}<b>Start</b></button>`;
   } else {
     CPOS.forEach(([x,y])=>map+=`<span class="cm dim" style="${cpx(x,y)}"></span>`);
     ry=405;
@@ -4570,7 +4566,7 @@ function renderHomeCourse(){
   $('#courseMore').innerHTML=`${shelf}<p class="fine"><button class="link" id="courseRunner">Change marker</button>${recapStore().list.length?' <button class="link" id="courseRecaps">Recaps</button>':''}</p>`;
   const view=el.querySelector('.cview'), mapEl=el.querySelector('.cmap');
   if(!courseFull){ const H=mapEl.clientHeight, V=view.clientHeight, y=ry/693*H; mapEl.style.transform=`translateY(${-Math.max(0,Math.min(H-V,y-V*0.5))}px)`; }
-  const go=$('#courseGo'); if(go&&!go.classList.contains('cm-here')) placeTag(go);
+  const go=$('#courseGo'); if(go) placeTag(go);
   const g=$('#courseGo'); if(g) g.onclick=()=>startCourse(plan);
   $('#passLine').hidden=!(leg&&rp); $('#coursePass').onclick=()=>{buzz(8);const c2=courseState();c2.pass=dayKey();store.set(CKEY,c2);refreshToday();};
   const pk=$('#coursePick'); if(pk) pk.onclick=()=>{buzz(8);openBlockPicker();};
@@ -4588,7 +4584,7 @@ function placeTag(t,extra=0){
   const boxes=[...m.querySelectorAll('.cm-road,.cm-flag,.cm.next,.cm-pill,.cm-tent'),...m.parentNode.parentNode.querySelectorAll('.ucard,.cx')].map(b=>{const r=b.getBoundingClientRect();return [(r.left-mr.left)/sc,(r.top-mr.top)/sc,(r.right-mr.left)/sc,(r.bottom-mr.top)/sc];});
   const cx=Math.min(Math.max(6,x-tw/2),W-tw-6);
   const cand=[[x+32,y-th-14],[x-32-tw,y-th-14],[x+32,y+14],[x-32-tw,y+14],[cx,y-up-th-6],[cx,y+30],[cx-24,y+30],[cx+24,y+30],[cx-48,y+30],[cx+48,y+30],[cx-24,y-up-th-6],[cx+24,y-up-th-6],[cx-48,y-up-th-6],[cx+48,y-up-th-6]];
-  const v0=(m.parentNode.getBoundingClientRect().top-mr.top)/sc, v1=courseFull?H:v0+m.parentNode.clientHeight-34;   // the bib covers the last 34px
+  const v0=(m.parentNode.getBoundingClientRect().top-mr.top)/sc, v1=courseFull?H:v0+m.parentNode.clientHeight;
   const inside=([l,tp])=>l>=6&&l+tw<=W-6&&tp>=Math.max(0,v0)+6&&tp+th<=Math.min(H,v1)-6;
   const hit=([l,tp])=>boxes.reduce((n,[a,b,c,d])=>n+Math.max(0,Math.min(l+tw,c+4)-Math.max(l,a-4))*Math.max(0,Math.min(tp+th,d+4)-Math.max(tp,b-4)),0);
   const ok=cand.filter(inside);
@@ -5375,7 +5371,7 @@ function finish(partial=false){
   const weekLine=r.earned?'You got your streak back!':r.goalHit?'Weekly goal reached!':wk.n>wk.goal?'Bonus workout!':`${wk.n} of ${wk.goal} this week`;
   const cameBack=r.back&&!r.earned&&!r.goalHit, cbs=r.back?comebacks():0;   // a comeback gets its own moment unless the week or the streak is won at the same time
   tm.innerHTML=`<div class="t-wrap"><div class="done screens">
-      <section class="fs">${leg&&leg.done>=leg.len
+      <section class="fs">${leg
         ?`<p class="fs-kicker">${kicker}</p>${finishCourseHtml(leg,pick)}`
         :`<div class="fin-hd" aria-hidden="true"></div><h2 class="fin-t">${kicker}</h2>
           <div class="fin3"><div><small>Minutes</small><b>${pxImg('i-clock.svg','class="px"')}${Math.max(1,Math.round(secs/60))}</b></div><div><small>This week</small><b>${wk.n} of ${wk.goal}</b></div><div>${leg
@@ -5411,7 +5407,7 @@ function finish(partial=false){
   wireRating(tm,r.id,T.w,askRate);
   wireWlog(tm);
   tm.scrollTop=0;
-  if(leg&&leg.done>=leg.len) runFinishCourse(tm,leg);
+  if(leg) runFinishCourse(tm,leg);
   const sr=$('#seeRecap'); if(sr) sr.onclick=()=>openRecap(rec);
   rankAfterFinish();
 }
