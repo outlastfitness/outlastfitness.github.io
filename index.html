@@ -4588,7 +4588,13 @@ function placeTag(t,extra=0){
   const inside=([l,tp])=>l>=6&&l+tw<=W-6&&tp>=Math.max(0,v0)+6&&tp+th<=Math.min(H,v1)-6;
   const hit=([l,tp])=>boxes.reduce((n,[a,b,c,d])=>n+Math.max(0,Math.min(l+tw,c+4)-Math.max(l,a-4))*Math.max(0,Math.min(tp+th,d+4)-Math.max(tp,b-4)),0);
   const ok=cand.filter(inside);
-  let pos=ok.find(c=>hit(c)===0) || ok.sort((p,q)=>hit(p)-hit(q))[0] || [cx,Math.min(Math.max(0,v0)+62,Math.min(H,v1)-th-6)];
+  let pos=ok.find(c=>hit(c)===0);
+  if(!pos){   // no usual spot is free (the unit's name can be in the way): take the nearest free one, clear of the runner too
+    let best=1e9; const t0=Math.max(0,v0)+6, t1=Math.min(H,v1)-th-6;
+    for(let tp=t0;tp<=t1;tp+=8) for(let l=6;l<=W-tw-6;l+=8){ const d=Math.hypot(l+tw/2-x,tp+th/2-(y-up/2));
+      if(d<best&&!(l<x+26&&l+tw>x-26&&tp<y+6&&tp+th>y-up)&&hit([l,tp])===0){best=d;pos=[l,tp];} }
+  }
+  pos=pos || ok.sort((p,q)=>hit(p)-hit(q))[0] || [cx,Math.min(Math.max(0,v0)+62,Math.min(H,v1)-th-6)];
   t.style.left=pos[0]+'px'; t.style.top=pos[1]+'px';
 }
 function pickRunner(){
