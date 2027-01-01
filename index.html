@@ -4853,11 +4853,48 @@ function openSetup(o={}){
 
 /* ================= VOICE + SOUND ================= */
 let actx=null, wake=null, voice=null;
+/* iPhones can leave the sound engine dead after the app was in the background, the phone was locked or a call came in:
+   it says 'running' but plays nothing, and resume() doesn't help. So after any of those (audioStale) the next tap builds
+   a new one. It has to be a tap: phones only let a new engine start inside one. */
+let audioStale=false, audioKicked=false, audioSeen=null, lastSaid='';
+function audioCtx(){
+  if(!actx||actx.state==='closed'){
+    const c=actx=new (window.AudioContext||window.webkitAudioContext)(); let ran=false; audioStale=audioKicked=false; audioSeen=null;
+    c.onstatechange=()=>{ if(c!==actx)return; if(c.state==='running')ran=true; else if(ran)audioStale=true; };
+  }
+  return actx;
+}
+/* 'running' but its clock stands still: dead */
+function audioFrozen(){
+  if(!actx||actx.state!=='running'){audioSeen=null;return false;}
+  const now=Date.now(), t=actx.currentTime, o=audioSeen;
+  if(o&&o.t===t)return now-o.at>600;
+  audioSeen={t,at:now}; return false;
+}
+function wakeAudio(e){try{
+  // a finger going down or a scroll is not a tap to an iPhone: replacing the engine then would leave the new one silent
+  const tap=e.type==='click'||(e.type==='touchend'&&navigator.userActivation&&navigator.userActivation.isActive);
+  let again='';
+  if(tap&&actx&&(audioStale||audioFrozen()||(e.type==='click'&&e.target.closest&&e.target.closest('#t-sound')))){
+    if(playing.length&&Date.now()<talkEnd)again=lastSaid;   // this cuts a line that may be playing, so say it again
+    const old=actx; actx=null; clipBufs.clear(); try{const p=old.close();if(p)p.catch(()=>{});}catch(x){} }
+  const c=audioCtx(); if(c.state!=='running'){const p=c.resume();if(p)p.catch(()=>{});}
+  if(again)say(again);   // a button's own line or hush comes after this and wins
+}catch(x){}}
+/* gives the engine a moment to run; without a tap the best we can do for a stale one is to stop and start it */
+async function audioReady(){
+  const c=audioCtx(), wait=p=>Promise.race([Promise.resolve(p).catch(()=>{}),new Promise(r=>setTimeout(r,800))]);
+  if(audioStale&&!audioKicked){audioKicked=true;await wait(c.suspend());await wait(c.resume());}
+  else if(c.state!=='running')await wait(c.resume());
+}
 function beep(freq=880,dur=.15){try{
-  actx=actx||new (window.AudioContext||window.webkitAudioContext)();
-  const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=freq;o.connect(g);g.connect(actx.destination);
-  g.gain.setValueAtTime(.25,actx.currentTime);g.gain.exponentialRampToValueAtTime(.001,actx.currentTime+dur);
-  o.start();o.stop(actx.currentTime+dur);}catch(e){}}
+  const c=audioCtx(), at=Date.now(), go=()=>{try{ const t0=c.currentTime;
+    const o=c.createOscillator(),g=c.createGain();o.frequency.value=freq;o.connect(g);g.connect(c.destination);
+    g.gain.setValueAtTime(.25,c.currentTime);g.gain.exponentialRampToValueAtTime(.001,c.currentTime+dur);
+    o.start();o.stop(c.currentTime+dur);
+    setTimeout(()=>{if(c===actx&&c.state==='running'&&c.currentTime===t0)audioStale=true;},700);}catch(e){}};
+  if(c.state==='running')go(); else c.resume().then(()=>{if(Date.now()-at<500)go();}).catch(()=>{});   // a late beep is worse than none
+}catch(e){}}
 function pickVoice(){try{const v=speechSynthesis.getVoices();voice=v.find(x=>/en[-_](PH)/i.test(x.lang))||v.find(x=>/en[-_](US|GB|AU)/i.test(x.lang)&&/female|samantha|google/i.test(x.name))||v.find(x=>/^en/i.test(x.lang))||null;}catch(e){}}
 if('speechSynthesis' in window){pickVoice();speechSynthesis.onvoiceschanged=pickVoice;}
 /* recorded voice: a line is played from short clips; any part without a clip sends the whole line to the phone voice */
@@ -4931,7 +4968,6 @@ async function warmVoice(lines,still){
   const next=async()=>{ while(keys.length&&still()&&!pack.data){ try{await clipBytes(keys.shift());}catch(e){} } };
   await Promise.all([next(),next(),next(),next()]);
 }
-const audioCtx = () => actx=actx||new (window.AudioContext||window.webkitAudioContext)();
 function clipBuf(k){
   if(!clipBufs.has(k)){clipBufs.set(k,clipBytes(k).then(d=>new Promise((ok,no)=>audioCtx().decodeAudioData(d,ok,no))).catch(e=>{clipBufs.delete(k);throw e;}));}
   return clipBufs.get(k);
@@ -4946,27 +4982,30 @@ function speak(text){
 }
 async function playClips(parts,text,no){
   try{
-    const ctx=audioCtx();
-    if(ctx.state!=='running')await Promise.race([ctx.resume(),new Promise(r=>setTimeout(r,300))]);
+    await audioReady();
     const bufs=await orLater(Promise.all(parts.map(clipBuf)),VOICE_WAIT);
     if(no!==sayNo)return;
+    const ctx=audioCtx(), t0=ctx.currentTime;
     if(ctx.state!=='running')return speak(text);
-    let t=ctx.currentTime+.02;
+    let t=t0+.02;
     for(const b of bufs){const src=ctx.createBufferSource();src.buffer=b;src.connect(ctx.destination);src.start(t);t+=b.duration;playing.push(src);}
     talkEnd=Date.now()+(t-ctx.currentTime)*1000;
+    setTimeout(()=>{ if(no!==sayNo||ctx.currentTime>t0)return;   // dead engine: the phone voice reads this line, the next tap repairs it
+      if(ctx===actx)audioStale=true; playing.forEach(x=>{try{x.stop();}catch(e){}}); playing=[]; talkEnd=0; speak(text); },700);
   }catch(e){if(no===sayNo)speak(text);}
 }
 function say(text){
   if(lineList){lineList.push(text);return;}   // only listing what a workout will say
   if(!settings.voice)return;
-  hush(); const no=sayNo;
+  hush(); lastSaid=text; const no=sayNo;
   const go=()=>{ if(no!==sayNo)return;
     const parts=pack&&voiceParts(text,k=>Object.hasOwn(pack.idx,k));
     if(parts&&parts.length){talkEnd=Date.now()+VOICE_WAIT;playClips(parts,text,no);} else {talkEnd=0;speak(text);} };
   if(pack)go(); else {talkEnd=Date.now()+VOICE_WAIT;orLater(loadVoice(),VOICE_WAIT).catch(()=>{}).then(go);}
 }
 /* phones only let sound start after a tap */
-document.addEventListener('pointerdown',()=>{try{const c=audioCtx();if(c.state!=='running')c.resume();}catch(e){}},{passive:true});
+for(const ev of ['pointerdown','touchend','click'])document.addEventListener(ev,wakeAudio,{passive:true,capture:true});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&actx){audioStale=true;audioKicked=false;}});
 async function keepAwake(on){try{
   if(on&&'wakeLock' in navigator){wake=await navigator.wakeLock.request('screen');}
   else if(!on&&wake){await wake.release();wake=null;}}catch(e){}}
