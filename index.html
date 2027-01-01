@@ -5341,7 +5341,7 @@ const thenStats=held(()=>{
   const L=Object.keys(all).filter(id=>MOVE_BY_ID[id]&&all[id][0]&&s.lifts[id]&&all[id][0].day!==s.lifts[id].day)
     .map(id=>({id,f:s.lifts[id],l:all[id][0],a:toUnit(s.lifts[id],u),b:toUnit(all[id][0],u)})).filter(x=>x.b>x.a).sort((x,y)=>(y.b-y.a)-(x.b-x.a))[0];
   if(L) out.push({k:'lift',name:mname(L.id),h:`You lift ${+(L.b-L.a).toFixed(1)} ${u} more`,sub:mname(L.id),a:L.a,b:L.b,u,al:tnDate(L.f.d),bl:tnDate(L.l.d),big:`+${+(L.b-L.a).toFixed(1)} ${u}`,line:`${mname(L.id)}${inWeeks(L.f.d,L.l.d)}: ${L.a} to ${L.b} ${u}`});
-  if(s.push&&s.top&&s.top.i>s.push.i){ const x=s.push.i,y=s.top.i; out.push({k:'push',name:'Push-ups',h:y===3?`From the ${['wall','table','knees'][x]} to the floor`:'You moved up a push-up',sub:'The push-up in your workouts',x,y,a:mname(PUSHES[x]),b:mname(PUSHES[y]),al:tnDate(s.push.d),bl:tnDate(s.top.d),
+  if(s.push&&s.top&&s.top.i>s.push.i){ const x=s.push.i,y=s.top.i; out.push({k:'push',name:'Push-ups',h:y===3?`From the ${['wall','table','knees'][x]} to the floor`:`You moved up to ${y===2?'knee':'table'} push-ups`,sub:'The push-up in your workouts',x,y,a:['Wall','Table','Knees'][x],b:['Wall','Table','Knees','Floor'][y],al:tnDate(s.push.d),bl:tnDate(s.top.d),
     big:y===3?`${['Wall','Table','Knees'][x]} to floor`:'One step up',line:`My push-ups${inWeeks(s.push.d,s.top.d)}`}); }
   const ks=Object.keys(s.wk).sort(), tw=weekKey();
   if(ks.length){ const W=[]; for(let d=keyDate(ks[0]);dayKey(d)<tw&&W.length<2000;d=addDays(d,7)) W.push(s.wk[dayKey(d)]||0);
