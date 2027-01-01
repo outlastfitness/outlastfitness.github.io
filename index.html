@@ -539,6 +539,8 @@ dialog::backdrop{background:rgba(23,25,27,.55);animation:fade .2s}
 #toast.show{opacity:1;transform:translate(-50%,0);pointer-events:auto}
 #toast button{border:0;background:none;color:var(--yellow);font-weight:700;text-decoration:underline;min-width:44px;min-height:44px;cursor:pointer}
 body.no-dock #toast{bottom:calc(var(--nav-h) + 12px + env(safe-area-inset-bottom))}
+body.today-dock #toast{bottom:calc(var(--nav-h) + 96px + env(safe-area-inset-bottom))}
+html:has(body.today-dock){scroll-padding-bottom:calc(var(--nav-h) + 96px + env(safe-area-inset-bottom))}
 body.timing #toast{bottom:calc(24px + env(safe-area-inset-bottom))}
 
 /* ===== Timer: one lap of the track ===== */
@@ -3047,19 +3049,22 @@ function renderSummary(){
 /* ================= DOCK (main action) ================= */
 function setDock(){
   const cta=$('#cta'), dock=$('#dock'), wod=!$('#view-wod').hidden, show=tab==='gen'&&wod;
-  document.body.classList.toggle('no-dock',!show); cta.removeAttribute('aria-label');
+  document.body.classList.toggle('no-dock',!show); document.body.classList.remove('today-dock'); cta.removeAttribute('aria-label');
   if(!show){ dockOnToday(); return; }
   dock.hidden=false; cta.innerHTML=`${icon('i-play')} Start`; cta.onclick=()=>startTimer(current);
 }
 /* On Today, Start is in the garden. While that one is still below the screen, the same Start waits at the bottom (one Start in view at a time). */
 function dockOnToday(){
-  const cta=$('#cta'), dock=$('#dock'), go=$('#courseGo'); if(!$('#view-wod').hidden) return;
+  const cta=$('#cta'), dock=$('#dock'), go=$('#courseGo'); if(tab==='gen'&&!$('#view-wod').hidden) return;
   const show=tab==='gen'&&!!go&&!go.classList.contains('rest')&&go.getBoundingClientRect().bottom>$('.nav').getBoundingClientRect().top+1;
-  if(show&&dock.hidden){ cta.innerHTML=`${icon('i-play')} Start`; cta.setAttribute('aria-label',go.getAttribute('aria-label')); }
-  if(show) cta.onclick=()=>$('#courseGo').click();
-  dock.hidden=!show;
+  const label=show?go.getAttribute('aria-label')||'Start':'';
+  if(show&&(dock.hidden||cta.getAttribute('aria-label')!==label)){ cta.innerHTML=`${icon('i-play')} Start`; cta.setAttribute('aria-label',label); cta.onclick=()=>$('#courseGo').click(); }
+  if(!show&&go&&document.activeElement===cta) go.focus({preventScroll:true});
+  if(dock.hidden===show) dock.hidden=!show;
+  document.body.classList.toggle('today-dock',show);
 }
-window.addEventListener('scroll',dockOnToday,{passive:true}); window.addEventListener('resize',dockOnToday);
+window.addEventListener('scroll',dockOnToday,{passive:true}); window.addEventListener('resize',dockOnToday); window.addEventListener('load',dockOnToday);
+if(document.fonts&&document.fonts.ready) document.fonts.ready.then(dockOnToday);
 
 /* ================= SHEET (slide-up panel) ================= */
 function openSheet(html,onReady){
