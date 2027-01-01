@@ -3046,19 +3046,20 @@ function renderSummary(){
 
 /* ================= DOCK (main action) ================= */
 function setDock(){
-  const cta=$('#cta'), dock=$('#dock');
-  const show = tab==='gen' && !$('#view-wod').hidden;   // on Today, Start is on the map
-  dock.hidden=!show; document.body.classList.toggle('no-dock',!show);
-  if(!show)return;
-  if(current && !$('#view-wod').hidden){
-    cta.innerHTML=`${icon('i-play')} Start`;
-    cta.onclick=()=>startTimer(current);
-  } else {
-    const rs=todayReasons(), str=effective(settings,rs).focus==='strength'&&!rs.includes('sore');
-    cta.innerHTML=str?`Get today's strength workout`:`Get today's workout`;
-    cta.onclick=()=>{buzz(10);current=generate(freeSettings(),todayReasons());showWod(current);};
-  }
+  const cta=$('#cta'), dock=$('#dock'), wod=!$('#view-wod').hidden, show=tab==='gen'&&wod;
+  document.body.classList.toggle('no-dock',!show); cta.removeAttribute('aria-label');
+  if(!show){ dockOnToday(); return; }
+  dock.hidden=false; cta.innerHTML=`${icon('i-play')} Start`; cta.onclick=()=>startTimer(current);
 }
+/* On Today, Start is in the garden. While that one is still below the screen, the same Start waits at the bottom (one Start in view at a time). */
+function dockOnToday(){
+  const cta=$('#cta'), dock=$('#dock'), go=$('#courseGo'); if(!$('#view-wod').hidden) return;
+  const show=tab==='gen'&&!!go&&!go.classList.contains('rest')&&go.getBoundingClientRect().bottom>$('.nav').getBoundingClientRect().top+1;
+  if(show&&dock.hidden){ cta.innerHTML=`${icon('i-play')} Start`; cta.setAttribute('aria-label',go.getAttribute('aria-label')); }
+  if(show) cta.onclick=()=>$('#courseGo').click();
+  dock.hidden=!show;
+}
+window.addEventListener('scroll',dockOnToday,{passive:true}); window.addEventListener('resize',dockOnToday);
 
 /* ================= SHEET (slide-up panel) ================= */
 function openSheet(html,onReady){
@@ -4513,6 +4514,7 @@ function renderGarden(){
   $('#passLine').hidden=!rp; $('#coursePass').onclick=()=>{buzz(8);const c2=courseState();c2.pass=dayKey();store.set(CKEY,c2);refreshToday();};
   el.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{buzz(8);openPlant(+b.dataset.p);}); el.querySelector('.gv-g').onclick=()=>{buzz(8);openPlant(g.idx);};
   $('#courseRunner').onclick=pickRunner; setFace();
+  dockOnToday();
   const on=(id,f)=>{const x=$(id); if(x) x.onclick=()=>{buzz(8);f();};}; on('#courseRecaps',openRecapList); on('#grAll',openPlants); on('#courseBlock',openBlockPicker);
 }
 /* after the first 30 workouts, training goes in blocks of 12: the suggested one starts by itself, and "Training block" changes it */
