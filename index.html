@@ -182,6 +182,20 @@ dialog.sheet.full{inset:0;max-width:none;width:100%;height:100%;max-height:none;
 @media (prefers-reduced-motion: reduce){.ps *,.s-alert,.s-alert *{animation-duration:.01ms!important;animation-delay:0s!important;animation-iteration-count:1!important}}
 .rm-steps{margin:0 0 var(--s4);padding-left:1.3em}.rm-steps li{margin:var(--s2) 0}
 .fs-earn{margin:var(--s4) 0 0;font-weight:700}
+/* workout days */
+.dp{display:flex;justify-content:space-between;gap:4px;margin:var(--s3) 0 var(--s2);max-width:420px}
+.dp button{flex:1;max-width:44px;min-width:0;aspect-ratio:1;padding:0;border-radius:50%;border:2px solid var(--line);background:none;color:var(--ink);font:700 18px var(--body);cursor:pointer}
+.dp button[aria-pressed="true"]{background:#D4371C;border-color:#D4371C;color:#fff}
+.dp.db button[aria-pressed="true"]{background:#FFC629;border-color:#FFC629;color:#24282C}
+.dp button:disabled{opacity:.3;cursor:default}
+#dpSave{position:sticky;bottom:0;z-index:1}
+.dp-time{display:flex;align-items:center;justify-content:space-between;gap:var(--s3);margin-top:var(--s3);font-weight:700}
+.dp-time input{color-scheme:light dark;min-width:132px;min-height:48px;padding:0 10px;border:2px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:700 18px var(--body)}
+.medal.plan::after{content:"";width:28px;height:28px;margin-bottom:1px;border-radius:50%;border:3px solid var(--ink);box-sizing:border-box}
+.medal.bkup::after{content:"";width:28px;height:28px;margin-bottom:1px;border-radius:50%;border:3px dashed var(--yellow-deep);box-sizing:border-box}
+.day.is-today .medal.plan::after{border-color:var(--red)}
+.fin-back{animation:psHop .8s 3}.fs-sub{margin:var(--s3) 0 0;font-weight:700;color:var(--muted)}
+@media (prefers-reduced-motion: reduce){.fin-back{animation:none}}
 
 .label{font-size:var(--t-sm);font-weight:700;margin:var(--s5) 0 var(--s3)}
 .chips{display:flex;gap:var(--s2);flex-wrap:wrap}
@@ -1393,6 +1407,7 @@ body.home-dock #view-home{padding-bottom:96px}
       <div class="plan-card" id="planCard" hidden></div>
       <button class="rankstrip join press" id="beatRow" hidden></button>
       <button class="streak" id="streak" aria-label="How your streak works"></button>
+      <button class="rankstrip join press" id="daysRow"></button>
       <button class="rankstrip press" id="rankStrip" hidden aria-label="Your leaderboard ranks. Open the Rank tab"></button>
       <button class="rankstrip join basics press" id="basicsRow" hidden aria-label="Learn the basic moves"></button>
       <div id="courseMore"></div>
@@ -1903,7 +1918,7 @@ const HELP = {
   styles:{t:'Workout styles',b:'<p><b>Every Minute</b> <small>(EMOM)</small> — each minute, do one move. Rest the leftover time.</p><p><b>Work &amp; Rest</b> <small>(Intervals)</small> — move for a set time, then rest.</p><p><b>Max Rounds</b> <small>(AMRAP)</small> — repeat the list until time\'s up. Count your rounds.</p><p><b>Own Pace</b> <small>(Circuit)</small> — go through the list a few times, your speed.</p>'},
   focus:{t:'Mixed or Strength?',b:'<p><b>Mixed</b> — a bit of everything: legs, upper body, core and cardio, done as a circuit.</p><p><b>Strength</b> — weight training with dumbbells or a kettlebell. Do a few sets of each lift with rest in between, then a short finisher.</p><p><b>How heavy?</b> Pick a weight you could lift 2–3 more times. If the last reps feel easy, go a bit heavier next time.</p>'},
   jf:{t:'Joint-friendly',b:'<p>No jumping and no heavy weights overhead — easier on knees, hips, back and shoulders.</p><p>Advanced and Expert users under 60 may still get floor push-ups and plank shoulder taps. They are left out if your wrists or shoulders need care.</p><p>Leave it <b>on</b> if unsure. With it off, Advanced and Expert users under 60 with 4+ weeks of workouts may also get light, springy hops.</p>'},
-  streak:{t:'Your streak',b:'<p>Pick a weekly goal: <b>2 to 5 workouts a week</b>. Each week (Monday to Sunday) you reach it adds 1 to your streak.</p><p>Any workout counts, even 5 minutes. Stopping early counts after 3 minutes. Two workouts on one day count once.</p><p><b>Rest days are part of the plan.</b> Your body gets stronger while it rests. Extra workouts are a bonus, never a must. We remind you while your workouts still fit with rest days between them.</p><p><b>Missed a week?</b> Do 2 workouts by Thursday of the next week and your streak comes back. You can do this once every 4 weeks.</p><p>Change your goal in Today\'s settings.</p>'},
+  streak:{t:'Your streak',b:'<p>Pick a weekly goal: <b>2 to 5 workouts a week</b>. Each week (Monday to Sunday) you reach it adds 1 to your streak.</p><p>Any workout counts, even 5 minutes. Stopping early counts after 3 minutes. Two workouts on one day count once.</p><p><b>Rest days are part of the plan.</b> Your body gets stronger while it rests. Extra workouts are a bonus, never a must. We remind you while your workouts still fit with rest days between them.</p><p><b>Missed a week?</b> Do 2 workouts by Thursday of the next week and your streak comes back. You can do this once every 4 weeks.</p><p><b>Your workout days</b> are a plan, not a rule. A workout on any other day counts just the same.</p><p>Change your goal or your days in Today\'s settings.</p>'},
   lbprivacy:{t:'What leaderboards store',b:'<p>Your <b>nickname</b>, your <b>Google email</b> (for sign-in) and one short line per finished workout: the <b>date, minutes and type</b> (mixed, strength or gentle).</p><p>No health data, no weights, no location. Groups only see nicknames and totals.</p><p>You can delete it all anytime under Rank, then your account. Data Privacy Act of 2012 (RA 10173).</p>'},
   safety:{t:'Stay safe',b:'<p>This is not medical advice. Check with your doctor before starting, especially if you have a heart, blood-pressure, joint or other health condition.</p><p>Go at a pace where you can still talk. <b>Stop if you feel sharp pain, dizziness, chest discomfort or unusual shortness of breath.</b></p><p>A muscle burn during a set and some soreness the next day are normal.</p><p><b>Slow and steady, but keep going.</b></p>'},
 };
@@ -2005,11 +2020,11 @@ const keyDate = k => new Date(k+'T12:00:00');
 function streakState(){const s=Object.assign({goals:[]},store.get(KEY.streak,{}));if(!Array.isArray(s.goals))s.goals=[];if(!Array.isArray(s.saved))s.saved=[];return s;}
 function weeklyGoal(){const g=streakState().goals;return g.length?g[g.length-1].g:DEF_GOAL;}
 function goalFor(wk){const g=streakState().goals;if(!g.length)return DEF_GOAL;let v=g[0].g;for(const x of g)if(x.w<=wk)v=x.g;return v;}
-function saveGoal(n){
-  n=GOALS.includes(+n)?+n:DEF_GOAL; const st=streakState(), wk=weekKey();
+function saveGoal(n,later){   // later: from next Monday, so a bigger goal never undoes the week in progress
+  n=GOALS.includes(+n)?+n:DEF_GOAL; const st=streakState(), now=goalFor(weekKey()), wk=later?weekKey(addDays(nowD(),7)):weekKey();
   // first goal ever saved: keep the default for every earlier week (goalFor() reads the first entry for weeks before it)
   if(!st.goals.length&&n!==DEF_GOAL) st.goals.push({w:'0000-01-01',g:DEF_GOAL});
-  st.goals=st.goals.filter(x=>x.w!==wk); st.goals.push({w:wk,g:n}); st.goals.sort((a,b)=>a.w<b.w?-1:a.w>b.w?1:0);
+  st.goals=st.goals.filter(x=>x.w<wk); if(later&&goalFor(weekKey())!==now) st.goals.push({w:weekKey(),g:now}); st.goals.push({w:wk,g:n}); st.goals.sort((a,b)=>a.w<b.w?-1:a.w>b.w?1:0);
   store.set(KEY.streak,st); RM.sync();
 }
 function setGoal(n){
@@ -2100,6 +2115,7 @@ function streakAlert(){
         :l.did?`Do ${key('1 more workout by Thursday')} ${back}`:`You missed last week. Do ${key(`${wo(l.need)} by Thursday`)} ${back}`,
       pips:[l.did,EARN_NEED],pl:'workouts done',go:l.need>1?'Start a 5-minute workout':'Win it back in 5 minutes'};
   }
+  { const n=currentStreak(), pa=planAlert(n?`to keep ${yourStreak(n)}.`:neverStreak()?'to reach your weekly goal.':'to start a new streak.'); if(pa!==undefined) return pa; }
   const r=weekRisk(); if(!r) return null;
   const wk=thisWeek(), a={n:r.n,pips:[wk.n,wk.goal],easy:r.b2b}, why=r.n?`to keep ${yourStreak(r.n)}.`:neverStreak()?'to reach your weekly goal.':'to start a new streak.';
   if(r.k==='gone') return canSaveWeek(weekKey())
@@ -2124,13 +2140,128 @@ function dailyPoster(){
     const p=n&&canSaveWeek(weekKey())?`This week's goal is out of reach. Do ${key(`${wo(EARN_NEED)} by Thursday next week`)} to keep ${yourStreak(n)}.`:`Every workout helps. ${never?'Your next full week starts':'A new streak can start'} ${key('on Monday')}.`;
     return today||screenBlocked()||didYesterday()?{...b,pips:null,tone:'rest',t:today?'Done today!':'Rest today',p}:{...b,pips:null,tone:'go',t:'Work out today!',p};
   }
-  if(today) return {...b,tone:'rest',t:'Done today!',p:more+goal};
+  const pl=planNow(), next=pl&&nextText(pl);
+  if(today) return {...b,tone:'rest',t:'Done today!',p:next?`Next workout: ${key(next.replace(/^on /,''))}.`:more+goal};
   if(screenBlocked()) return {...b,tone:'rest',t:'Take it easy',p:'Your workouts are set to light. Go at your own pace.'};
+  if(next&&!last) return {...b,tone:'go',t:'Ready when you are!',p:`Your first workout day is ${key(next.replace(/^on /,''))}. Or start today.`};
+  if(next&&dayGap(last,dayKey())<14) return {...b,tone:'rest',t:pl.kind==='ahead'?'You are ahead!':'Rest today',p:`Next workout: ${key(next.replace(/^on /,''))}.`};
   if(didYesterday()) return {...b,tone:'rest',t:'Rest today',p:`Rest helps you get stronger. ${key(`${wo(wk.need)} left`)} this week.`};
   if(last&&Math.round((keyDate(dayKey())-keyDate(last))/DAY)>=14) return {...b,tone:'go',t:'Welcome back!',p:more+goal+(courseState().comeback?" Today's is short and easy.":'')};
   return n?{...b,tone:'go',t:'Keep your streak going!',p:more+goal}:!never?{...b,tone:'go',t:'Start a new streak!',p:more+'to start. Every week you reach your goal adds 1.'}
     :wk.n?{...b,tone:'go',t:'Keep going!',p:more+goal}:{...b,tone:'go',t:`Work out ${wk.goal} times this week`,p:`That's your weekly goal. ${key('Start with one today')}.`};
 }
+/* ================= WORKOUT DAYS (v36) =================
+   People choose which days they work out, a usual time and a backup day for a missed one: {days:[0 Monday .. 6 Sunday], at: minutes, backup, set}.
+   The number of days is the weekly goal. The streak rules do not change: any day still counts. The days only decide what the app
+   asks for and when it reminds. set = the first day the choice counts from, so an earlier day is never called missed. */
+const DKEY='wod.days', DAYN=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
+const DAY_SETS={2:[0,3],3:[0,2,4],4:[0,1,3,4],5:[0,1,2,4,5]};   // rest days spread through the week
+const dow = (d=nowD()) => (d.getDay()+6)%7;
+const isDow = d => Number.isInteger(d)&&d>=0&&d<7;
+/* the goal was changed somewhere else: keep as many of the chosen days as fit, with the widest gaps */
+function fitDays(days,n){
+  if(days.length===n) return days;
+  let best=null, top=-1e9;
+  for(let m=0;m<128;m++){ const x=[0,1,2,3,4,5,6].filter(i=>m>>i&1); if(x.length!==n) continue;
+    const v=x.filter(d=>days.includes(d)).length*1000-x.reduce((a,d,i)=>a+((x[(i+1)%n]-d+7)%7)**2,0); if(v>top){ top=v; best=x; } }
+  return best;
+}
+function workDays(){
+  const p=store.get(DKEY,null); if(!p||typeof p!=='object'||!Array.isArray(p.days)) return null;
+  let days=[...new Set(p.days.filter(isDow))].sort(); if(!days.length) return null;
+  days=fitDays(days,weeklyGoal());
+  return {days,at:Number.isInteger(p.at)&&p.at>=0&&p.at<1440?p.at:null,backup:isDow(p.backup)&&!days.includes(p.backup)?p.backup:null,set:/^\d{4}-\d\d-\d\d$/.test(p.set)?p.set:'0000-01-01'};
+}
+/* a goal this week can no longer hold starts on Monday */
+const goalWaits = n => { const wk=thisWeek(), free=wk.left+(doneDays().has(dayKey())?0:1); return !!doneDays().size&&n>wk.goal&&(wk.hit||n-wk.n>free); };
+function saveDays(v){
+  const old=workDays(), days=[...v.days].sort(), same=old&&old.days.join()===days.join(), now=nowD(), past=v.at!=null&&now.getHours()*60+now.getMinutes()>v.at;
+  if(days.length!==weeklyGoal()) saveGoal(days.length,goalWaits(days.length));
+  store.set(DKEY,{v:1,days,at:v.at??null,backup:v.backup??null,set:same?old.set:dayKey(addDays(now,past?1:0))}); RM.sync();
+}
+const timeText = m => new Date(2000,0,1,Math.floor(m/60),m%60).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+const listText = l => l.length<2?l.join(''):l.slice(0,-1).join(', ')+' and '+l[l.length-1];
+const daysText = p => p.days.map(d=>DAYN[d].slice(0,3)).join(', ')+(p.at!=null?` at ${timeText(p.at)}`:'');
+/* the day after the last workout day, so it can catch any miss; with Sunday taken, the last free day */
+const backupFor = days => { const f=[0,1,2,3,4,5,6].filter(d=>!days.includes(d)), l=Math.max(...days); return f.find(d=>d>l)??f[f.length-1]; };
+/* today seen from the chosen days, or null when there are none or the streak rules should speak (the workouts left no longer fit the days).
+   kind: day | backup | rest | ahead (a workout extra already, so today can rest) | extra (the goal is out of reach, today still counts) */
+function planNow(){
+  const p=workDays(), wk=thisWeek(); if(!p||wk.hit||screenBlocked()) return null;
+  const t=dow(), done=doneDays(), today=done.has(dayKey()), mon=weekStart(), open=d=>d>t||(d===t&&!today);
+  const left=p.days.filter(open), bk=p.backup!=null&&open(p.backup)?p.backup:null, spare=wk.need-left.length;
+  if(spare>(bk!=null?1:0)) return !today&&left.includes(t)&&wk.need>wk.left+1?{kind:'extra',p,wk,t}:null;
+  const miss=p.days.filter(d=>d<t&&dayKey(addDays(mon,d))>=p.set&&!done.has(dayKey(addDays(mon,d)))).pop();
+  const use=(spare>0?[...left,bk]:left).sort(), kind=today?'rest':left.includes(t)?(spare<0&&didYesterday()?'ahead':'day'):spare>0&&bk===t?'backup':'rest';
+  return {kind,p,wk,t,today,spare,bk,use,miss:spare>0&&miss!=null?DAYN[miss]:null,next:use.find(d=>d>t)};
+}
+const nextText = x => x.next==null?'':`${x.next===x.t+1?'tomorrow':'on '+DAYN[x.next]}${x.p.at!=null?' at '+timeText(x.p.at):''}`;
+/* what the chosen days ask for today; undefined = let the streak rules speak, null = nothing to ask */
+function planAlert(why){
+  const x=planNow(), last=[...doneDays()].sort().pop(); if(!x||(last&&dayGap(last,dayKey())>=14)) return undefined;
+  const a={n:currentStreak(),pd:true,pips:[x.wk.n,x.wk.goal],go:"Start today's workout"}, need=x.wk.need;
+  if(x.kind==='extra') return {...a,tone:'go',t:"It's workout day!",p:`This week's goal is out of reach, but ${key('today still counts')}.`};
+  if(x.kind==='day'||x.kind==='backup'){
+    const now=nowD(); if(x.wk.left===0&&a.n&&now.getHours()*60+now.getMinutes()>=remindMinute()+60) return undefined;   // Sunday, an hour past the usual time: the streak warning takes over
+    const plan=x.use.map(d=>d-x.t);
+    if(x.kind==='backup') return {...a,tone:'go',t:"It's your backup day!",p:x.miss?`You missed ${x.miss}. ${key('Do it today')} and your week is on track.`:`${key('1 workout today')} keeps your week on track.`,plan,quick:didYesterday(),easy:didYesterday(),go:didYesterday()?'Start a 5-minute workout':a.go};
+    return {...a,tone:'go',quiet:!x.miss,t:"It's workout day!",p:need===1?`Do ${key('1 workout today')} ${why}`:x.use.length===need?`${key(`${wo(need)} left`)} this week: ${listText(x.use.map(d=>d===x.t?'today':DAYN[d]))}.`:`${key(`${wo(need)} left`)} this week. Do one today.`,plan};
+  }
+  if(!x.today&&x.miss) return {...a,pips:null,tone:'rest',t:'Rest today',p:`You missed ${x.miss}. That's OK, ${key(`${DAYN[x.bk]} is your backup day`)}.`};
+  return null;
+}
+const dayGap = (a,b) => Math.round((keyDate(b)-keyDate(a))/DAY);
+/* A workout after a miss (call before it is saved): {k:'day', name} a chosen day went by without it · {k:'gap', n} 10 or more days away ·
+   {k:'week'} the first one after a week below the goal. null when nothing was missed. */
+function comebackNow(from){
+  const done=[...doneDays()].sort(), day=dayKey(from), last=done.filter(k=>k<day).pop(); if(!last||done.includes(day)) return null;
+  const gap=dayGap(last,day), c=weekCounts(), p=workDays(); if(gap>=10) return {k:'gap',n:gap};
+  if(p) for(let i=1;i<gap;i++){ const d=addDays(from,-i), k=dayKey(d), w=weekKey(d); if(k<p.set||!p.days.includes(dow(d))||weekHit(c,w)) continue;
+    // a workout on another day of that week stands in for the chosen one
+    const due=p.days.filter(x=>x<=dow(d)&&dayKey(addDays(weekStart(d),x))>=p.set).length, did=done.filter(x=>x>=w&&x<=k).length; if(did<due) return {k:'day',name:DAYN[dow(d)]}; }
+  const mon=weekKey(from), prev=dayKey(addDays(weekStart(from),-7));
+  return last<mon&&done[0]<prev&&!weekHit(c,prev)&&!weekSaved(prev)?{k:'week'}:null;
+}
+const comebacks = () => histAll().filter(e=>e.back).length;
+const backText = b => b.k==='day'?`You missed ${b.name}, and you still showed up.`:b.k==='gap'?`${b.n} days away, and you still showed up.`:'Last week was short, and you still showed up.';
+/* ----- choosing the days ----- */
+const dpRow = (on,cls,lab) => `<div class="dp ${cls}" role="group" aria-label="${lab}">${DAYN.map((n,i)=>`<button data-${cls}="${i}" aria-pressed="${on(i)}" aria-label="${n}">${n[0]}</button>`).join('')}</div>`;
+const dpDays = v => `${dpRow(i=>v.days.includes(i),'dd','Workout days')}<p class="muted-line" id="dpNote" role="status"></p>`;
+const DP_TIMES=[['Morning',420],['Noon',720],['Evening',1080]], hhmm=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
+const dpWhen = v => `<div class="opt-group"><h3>Usual time</h3><div class="seg" role="group" aria-label="Usual time">${DP_TIMES.map(([l,m])=>`<button data-dt="${m}" aria-pressed="${v.at===m}">${l}</button>`).join('')}</div>
+    <label class="dp-time">Exact time <input type="time" id="dpAt" value="${v.at==null?'':hhmm(v.at)}"></label></div>
+  <div class="opt-group"><h3>Backup day</h3>${dpRow(i=>v.backup===i,'db','Backup day')}<p class="muted-line">For when you miss one. Tap it again for none.</p></div>`;
+/* v = {days, at, backup}; changed in place. ok(bool): may it be saved? */
+function wireDays(root,v,ok){
+  const sync=()=>{
+    const n=v.days.length, good=n>=2&&n<=5, note=root.querySelector('#dpNote');
+    root.querySelectorAll('[data-dd]').forEach(b=>b.setAttribute('aria-pressed',v.days.includes(+b.dataset.dd)));
+    root.querySelectorAll('[data-db]').forEach(b=>{ const d=+b.dataset.db; b.disabled=v.days.includes(d); b.setAttribute('aria-pressed',v.backup===d); });
+    root.querySelectorAll('[data-dt]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.dt===v.at));
+    if(note) note.textContent=n<2?'Pick at least 2 days.':n>5?'Pick 5 at most. Rest days help you get stronger.':`${n} workouts a week.${n!==weeklyGoal()&&goalWaits(n)?` Starts Monday, this week stays at ${thisWeek().goal}.`:''}`;
+    if(ok) ok(good);
+  };
+  root.querySelectorAll('[data-dd]').forEach(b=>b.onclick=()=>{ buzz(8); const d=+b.dataset.dd, auto=v.backup!=null&&v.days.length&&v.backup===backupFor(v.days);
+    v.days=v.days.includes(d)?v.days.filter(x=>x!==d):[...v.days,d].sort();
+    if(v.days.length&&v.days.length<7&&(auto||v.days.includes(v.backup))) v.backup=backupFor(v.days); sync(); });
+  root.querySelectorAll('[data-db]').forEach(b=>b.onclick=()=>{ buzz(8); const d=+b.dataset.db; v.backup=v.backup===d?null:d; sync(); });
+  const at=root.querySelector('#dpAt');
+  root.querySelectorAll('[data-dt]').forEach(b=>b.onclick=()=>{ buzz(8); v.at=+b.dataset.dt; at.value=hhmm(v.at); sync(); });
+  if(at) at.onchange=()=>{ const m=/^(\d\d):(\d\d)/.exec(at.value); v.at=m?+m[1]*60+ +m[2]:null; sync(); };
+  sync();
+}
+function dayChoice(){ const p=workDays(); if(p) return {days:[...p.days],at:p.at,backup:p.backup}; const days=[...DAY_SETS[weeklyGoal()]]; return {days,at:store.get(KEY.hist,[]).length<3?1080:remindMinute(),backup:backupFor(days)}; }
+function openDays(){
+  const v=dayChoice(), rem=RM.can()&&!RM.isOn();
+  openSheet(`<h2>Your workout days</h2>${dpDays(v)}${dpWhen(v)}<button class="btn primary" id="dpSave">Save</button><button class="btn" data-close style="margin-top:var(--s3)">Cancel</button>`,b=>{
+    const go=b.querySelector('#dpSave'); wireDays(b,v,x=>{ go.disabled=!x; });
+    b.querySelector('[data-close]').onclick=closeSheet;
+    go.onclick=()=>{ buzz(10); saveDays(v); closeSheet(); if(tab==='profile') renderProfile(); else renderHome();
+      if(rem){ RM.put({asked:true}); setTimeout(()=>{ if(!$('#sheet').open&&!T) openReminders(true); },350); } else toast('Your workout days are saved.'); };
+  });
+}
+function renderDaysRow(){ const el=$('#daysRow'), p=workDays(); if(!el) return;
+  el.innerHTML=`${icon('i-flag')}<span><b>${p?esc(daysText(p)):'Pick your workout days'}</b><small>${p?(p.backup!=null?`Backup: ${DAYN[p.backup]}`:'Your workout days'):'A set day and time is easier to keep'}</small></span>${icon('i-chev','chev')}`; }
 const clockHtml = a => a.until?`<span class="s-clock"><b data-until="${a.until}">${clockText(a.until-Date.now())}</b> <small>${a.left}</small></span>`:'';
 function clockText(ms){
   const s=Math.max(0,Math.floor(ms/1000)), d=Math.floor(s/86400), p=n=>String(n).padStart(2,'0');
@@ -2141,7 +2272,7 @@ setInterval(()=>{ if(document.visibilityState!=='visible') return; let over=fals
   document.querySelectorAll('[data-until]').forEach(e=>{ const ms=+e.dataset.until-Date.now(); if(ms<=0) over=true; else e.textContent=clockText(ms); });
   if(over&&!T&&!P){ if($('#sheet').classList.contains('full')) closeSheet(); if($('#view-home').hidden) renderStreakAlert(); else renderHome(); } },1000);
 function renderStreakAlert(){
-  const el=$('#streakAlert'), a=streakAlert(); el.hidden=!a;
+  const el=$('#streakAlert'), a0=streakAlert(), a=a0&&a0.quiet?null:a0; el.hidden=!a;
   $('.nav [data-tab="gen"]').classList.toggle('dot',!!(a&&a.full)); if(!a){ el.innerHTML=''; return; }
   el.className='s-alert '+a.tone+(a.lost?' lost':'');
   el.innerHTML=`${a.n?`<b class="sa-n" aria-label="${a.n}-week streak">${a.n}</b>`:''}<div><b class="sa-t">${a.t}</b>${a.p?`<p>${a.p}</p>`:''}${a.full?clockHtml(a):''}</div>${a.quick?`<button class="btn" id="saQuick">${a.go}</button>`:''}`;
@@ -2153,8 +2284,8 @@ function urgentDue(){
   const a=streakAlert(); if(!a||!a.full) return null;
   const u=store.get(URGKEY,{}); return u.day!==dayKey()||(a.now&&Date.now()-u.at>=30*6e4)?a:null;
 }
-const weekStrip = plan => { const done=doneDays(), mon=weekStart(), t=(nowD().getDay()+6)%7;
-  return `<div class="ps-week" role="img" aria-label="Best days left: ${plan.map(i=>i?addDays(nowD(),i).toLocaleDateString('en',{weekday:'long'}):'today').join(', ')}">${['M','T','W','T','F','S','S'].map((l,i)=>`<i class="${done.has(dayKey(addDays(mon,i)))?'on':plan.includes(i-t)?(i===t?'now':'next'):''}">${l}</i>`).join('')}</div><p class="ps-l">Best days to work out</p>`; };
+const weekStrip = (plan,l='Best days to work out') => { const done=doneDays(), mon=weekStart(), t=(nowD().getDay()+6)%7;
+  return `<div class="ps-week" role="img" aria-label="${l}: ${plan.map(i=>i?addDays(nowD(),i).toLocaleDateString('en',{weekday:'long'}):'today').join(', ')}">${['M','T','W','T','F','S','S'].map((l,i)=>`<i class="${done.has(dayKey(addDays(mon,i)))?'on':plan.includes(i-t)?(i===t?'now':'next'):''}">${l}</i>`).join('')}</div><p class="ps-l">${l}</p>`; };
 const pipsHtml = ([d,n],l) => `<div class="ps-pips" role="img" aria-label="${d} of ${n} done">${Array.from({length:Math.max(d,n)},(_,i)=>`<i class="${i<d?'on':''}"></i>`).join('')}</div><p class="ps-l">${d} of ${n} ${l||'workouts done this week'}</p>`;
 function openPoster(a){
   if(a.full) store.set(URGKEY,{day:dayKey(),at:Date.now()});
@@ -2162,7 +2293,7 @@ function openPoster(a){
   const bk=rest&&LB.user&&LB.profile&&!BK.on()&&BK.avail!==false&&store.get(BK_NUDGE,0)<3;
   const art=a.tone==='go'?'':pxImg(`${lead()}-${{rest:'rest',hot:'hot',warm:'warm',earn:'lost'}[a.tone]||'rest'}.webp`);
   openSheet(`<div class="ps">${a.n?`<div class="ps-top" aria-hidden="true"><img src="images/${broken?'px/medal-grey':'progress/medal-regular'}.png" alt=""><div class="ps-n ${broken?'broken':''}"><i>${a.n}</i>${broken?`<i>${a.n}</i>`:''}</div><span class="ps-u">${a.n===1?'week':'weeks'}</span></div><p class="sr">${wks(a.n)} in a row</p>`:''}
-    <h2>${a.t}</h2>${a.p?`<p class="ps-p">${a.p}</p>`:''}${a.plan?weekStrip(a.plan):a.pips?pipsHtml(a.pips,a.pl):''}${a.full?clockHtml(a):''}<div class="ps-art" aria-hidden="true"${a.tone==='go'&&lead()==='woman'?' style="background:#8fb56b url(images/px/run.jpg) 32% 70%/cover"':''}>${art}</div></div>
+    <h2>${a.t}</h2>${a.p?`<p class="ps-p">${a.p}</p>`:''}${a.plan?weekStrip(a.plan,a.pd?'Your workout days':undefined):a.pips?pipsHtml(a.pips,a.pl):''}${a.full?clockHtml(a):''}<div class="ps-art" aria-hidden="true"${a.tone==='go'&&lead()==='woman'?' style="background:#8fb56b url(images/px/run.jpg) 32% 70%/cover"':''}>${art}</div></div>
     <div class="ps-foot">${rest?`<button class="btn primary" data-close>OK</button>`:`<button class="btn primary" id="psGo">${a.go}</button><button class="btn ps-no" data-close>Not now</button>`}
     ${bk?'<button class="btn ps-no" id="wBk">Back up my progress</button>':''}</div>`,b=>{
     b.querySelector('[data-close]').onclick=closeSheet;
@@ -2180,15 +2311,15 @@ function recordSession(w,rounds,partial,secs,started){
   const day=dayKey(from), late=day<dayKey(now), done=late?new Date(from).setHours(23,59,59,0):now.getTime();
   const weekOf=()=>{ if(!late)return thisWeek(); const wk=weekKey(from), goal=goalFor(wk), n=weekCounts()[wk]||0;
     return {n,goal,hit:n>=goal,need:Math.max(0,goal-n),left:6-((from.getDay()+6)%7)}; };
-  const before=doneDays().has(day), prevN=currentStreak(), wasHit=weekOf().hit;
-  const h=store.get(KEY.hist,[]), hid=uid();h.unshift({id:hid,done,rounds,partial,secs,wod:w});store.set(KEY.hist,h.slice(0,500));
+  const before=doneDays().has(day), prevN=currentStreak(), wasHit=weekOf().hit, back=comebackNow(from);
+  const h=store.get(KEY.hist,[]), hid=uid();h.unshift({id:hid,done,rounds,partial,secs,wod:w,...(back?{back:1}:{})});store.set(KEY.hist,h.slice(0,500));
   if(w.gentleNext&&!partial){ const pp=planPrivate(); if(pp.easyNext){ delete pp.easyNext; savePlanPrivate(pp); } }   // the lighter workout is done: the one-shot flag is used up
   const earned=settleEarnBack(from), lost=lostStreak(from);
   const n=currentStreak(), wk=weekOf(), goalHit=!wasHit&&wk.hit;
   const milestone=goalHit&&isWeekMilestone(n);
   const ran=courseLeg(courseState()), course=courseAdd(w);
   if(ran) course.leg={...ran,done:ran.done+1};
-  return {id:hid,done,n,prevN,firstToday:!before,goalHit,earned,lost:lost&&lost.open?lost:null,week:wk,milestone,total:h.length,course};
+  return {id:hid,done,back,n,prevN,firstToday:!before,goalHit,earned,lost:lost&&lost.open?lost:null,week:wk,milestone,total:h.length,course};
 }
 /* One-time note for people who had the old daily streak (v25). New people pick a goal in the health check. */
 const WNOTE='wod.weeklyNote';
@@ -2875,13 +3006,14 @@ const bibInner = o => `<i class="pin tl"></i><i class="pin tr"></i><i class="pin
     <span class="bib-top"><span>${esc(SHORT_NAME.toUpperCase())}</span><span>${esc(todayLabel())}</span></span>
     <span class="bib-body"><span class="bib-num">${o.num}</span><span class="bib-meta"><span class="bib-unit">${esc(o.unit)}</span>${o.name?`<span class="bib-day">${esc(o.name)}</span>`:''}</span></span>
     <span class="bib-tear">${o.level?`<span class="bib-lvl">${o.level}</span>`:''}${o.rows.filter(Boolean).map(r=>`<span>${r}</span>`).join('')}${o.change?'<span class="bib-change">Change settings</span>':''}</span>`;
-function renderStreakCard(){ renderStats(); $('#streak').innerHTML=streakHtml(); renderRankStrip(); }
+function renderStreakCard(){ renderStats(); $('#streak').innerHTML=streakHtml(); renderDaysRow(); renderRankStrip(); }
 function streakHtml(){
   const done=doneDays(), n=currentStreak(), wk=thisWeek(), tk=dayKey(), monday=weekStart();
   const l=screenBlocked()?null:lostStreak(), back=!n&&l&&l.open;   // the lost streak stays in view, greyed, while it can be earned back
+  const wd=workDays();
   const week=['M','T','W','T','F','S','S'].map((l,i)=>{
     const k=dayKey(addDays(monday,i)), isDone=done.has(k);
-    const cls=isDone?'done':k<tk?'rest':'none';   // past days without a workout are rest days, not misses
+    const cls=isDone?'done':k<tk||wk.hit&&wd?'rest':!wd?'none':wd.days.includes(i)?'plan':wd.backup===i?'bkup':'rest';   // past days without a workout are rest days, not misses
     return `<div class="day ${k===tk?'is-today':''}"><span class="medal ${cls}">${isDone?'<svg class="m" aria-hidden="true"><use href="#medal"/></svg>':''}</span>${l}</div>`;}).join('');
   const never=!n&&!back&&neverStreak();
   return `<div class="streak-row">
@@ -2970,7 +3102,7 @@ function openCustomize(){
   openSheet(`<h2>Today's settings</h2>
     <div class="rec-note" id="recNote" role="status"></div>
     <div class="opt-group"><h3>Minutes</h3>${seg('mins',MINS.map(m=>({id:m,label:m+''})),settings.mins).replace('class="seg"','class="seg nums"')}</div>
-    <div class="opt-group"><h3>Weekly goal <button class="icon-btn" data-help="streak" aria-label="How your streak works">${icon('i-help')}</button></h3>${goalSeg()}<p class="muted-line">Workouts a week. Rest days are part of the plan.</p></div>
+    <div class="opt-group"><h3>Weekly goal <button class="icon-btn" data-help="streak" aria-label="How your streak works">${icon('i-help')}</button></h3>${goalSeg()}<p class="muted-line">Workouts a week. Rest days are part of the plan.</p><button class="btn" id="daysOpen">${workDays()?esc(daysText(workDays())):'Pick your workout days'}</button></div>
     <div class="opt-group"><h3>Focus <button class="icon-btn" data-help="focus" aria-label="Mixed or Strength?">${icon('i-help')}</button></h3>${seg('focus',FOCUS,curFocus)}
       <p class="note" id="strNote" hidden>Tick Dumbbells or Kettlebell below for a real strength day.</p></div>
     <div class="opt-group"><h3>Level <button class="icon-btn" data-help="level" aria-label="Which level am I?">${icon('i-help')}</button></h3>${seg('level',LEVELS,settings.level)}
@@ -3008,7 +3140,8 @@ function openCustomize(){
       b.querySelectorAll('[data-eq]').forEach(x=>x.onclick=()=>{buzz(8);const id=x.dataset.eq;
         settings.equip=settings.equip.includes(id)?settings.equip.filter(e=>e!==id):[...settings.equip,id];saveSettings();
         x.setAttribute('aria-pressed',settings.equip.includes(id));sync();refreshToday();});
-      wireGoalSeg(b,g=>{setGoal(g);renderStreakCard();renderStreakAlert();});
+      wireGoalSeg(b,g=>{setGoal(g);renderStreakCard();renderStreakAlert();if(workDays())b.querySelector('#daysOpen').textContent=daysText(workDays());});
+      b.querySelector('#daysOpen').onclick=()=>{buzz(8);openDays();};
       b.querySelector('#jf').onclick=e=>{settings.jf=!settings.jf;saveSettings();e.currentTarget.setAttribute('aria-checked',settings.jf);renderSummary();};
       b.querySelector('#tendon').onclick=e=>{settings.tendon=!settings.tendon;saveSettings();e.currentTarget.setAttribute('aria-checked',settings.tendon);};
       b.querySelector('#runnerOpen').onclick=()=>{buzz(8);pickRunner();};
@@ -3465,7 +3598,7 @@ function profStats(){
   const extra=[...restoredDays()].filter(k=>!histDays.has(k)).length;     // days rebuilt from a backup have no entry
   const wkMins=key=>h.filter(e=>weekKey(new Date(e.done))===key).reduce((a,e)=>a+entryMins(e),0);
   return {total:h.length+extra, mins:h.reduce((a,e)=>a+entryMins(e),0), days:dd.size,
-    strength:h.filter(e=>e.wod&&e.wod.fmt==='strength').length,
+    strength:h.filter(e=>e.wod&&e.wod.fmt==='strength').length, backs:comebacks(),
     streak:currentStreak(), best:bestStreak(), goal:weeklyGoal(),
     tw:c[wk]||0, lw:c[lw]||0, twMin:wkMins(wk), lwMin:wkMins(lw), first:dd.size?[...dd].sort()[0]:null};
 }
@@ -3477,7 +3610,9 @@ const BADGES=[
   {id:'s4',name:'4-week streak',how:'Reach your weekly goal 4 weeks in a row.',ic:'i-star',need:4,val:s=>s.best},
   {id:'s12',name:'12-week streak',how:'Reach your weekly goal 12 weeks in a row.',ic:'i-flame',need:12,val:s=>s.best},
   {id:'str',name:'First strength day',how:'Finish a Strength workout.',ic:'e-db',need:1,val:s=>s.strength},
-  {id:'h10',name:'10 hours moved',how:'Move for 10 hours in total (600 minutes).',ic:'i-clock',need:600,val:s=>s.mins}];
+  {id:'h10',name:'10 hours moved',how:'Move for 10 hours in total (600 minutes).',ic:'i-clock',need:600,val:s=>s.mins},
+  {id:'cb1',name:'Comeback',how:'Work out again after a miss.',ic:'i-repeat',need:1,val:s=>s.backs},
+  {id:'cb5',name:'5 comebacks',how:'Come back after a miss 5 times.',ic:'i-repeat',need:5,val:s=>s.backs}];
 function badgesHtml(s){
   const got=BADGES.filter(b=>b.val(s)>=b.need).length;
   return `<h2 class="pf-h">Badges</h2><p class="muted-line" style="margin-top:0">${got} of ${BADGES.length} earned. Tap one to see how.</p>
@@ -3553,6 +3688,7 @@ function renderProfile(){
     <div class="pf-list">
       <button class="pf-row" id="pfSet">${icon('i-sliders')}<span class="tx"><b>Workout settings</b><small>${esc(sum)}</small></span>${icon('i-chev','chev')}</button>
       <button class="pf-row" id="pfPlan">${icon('i-flag')}<span class="tx"><b>Your plan</b><small>Goal, days, joints, how active you are</small></span>${icon('i-chev','chev')}</button>
+      <button class="pf-row" id="pfDays">${icon('i-flame')}<span class="tx"><b>Workout days</b><small>${workDays()?esc(daysText(workDays())):'Pick your days, time and a backup day'}</small></span>${icon('i-chev','chev')}</button>
       <button class="pf-row" id="pfChk">${icon('i-shield')}<span class="tx"><b>Health check</b><small>Redo the quick questions</small></span>${icon('i-chev','chev')}</button>
       <button class="pf-row" id="pfBas">${icon('i-learn')}<span class="tx"><b>Learn the basics</b><small>7 moves every workout is built on</small></span>${icon('i-chev','chev')}</button>
       ${canInstall()?`<button class="pf-row" id="pfInst">${icon('i-down')}<span class="tx"><b>Add to home screen</b><small>Opens like an app and keeps your progress</small></span>${icon('i-chev','chev')}</button>`:''}
@@ -3567,6 +3703,7 @@ function renderProfile(){
   el.querySelectorAll('[data-bd]').forEach(b=>b.onclick=()=>{buzz(8);showBadge(b.dataset.bd,s);});
   $('#pfSet').onclick=()=>{buzz(8);openCustomize();};
   $('#pfPlan').onclick=()=>{buzz(8);openSetup();};
+  $('#pfDays').onclick=()=>{buzz(8);openDays();};
   $('#pfChk').onclick=()=>{buzz(8);showScreen();};
   $('#pfBas').onclick=()=>{buzz(8);openBasics();};
   if($('#pfInst')) $('#pfInst').onclick=()=>{buzz(8);openInstall();};
@@ -3583,7 +3720,6 @@ function acctChanged(){ if(tab==='rank')renderRank(); if(tab==='profile')renderP
    or a workout is finished, so a finished workout cancels what it made untrue. See supabase: save_reminders(), send-reminders. */
 const RMKEY='wod.remind';   // {on, asked, sent}
 const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-const isInstalled = () => (window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||!!navigator.standalone;
 const RM={
   key:null, _t:0,
   st(){ return Object.assign({on:false,asked:false,sent:''},store.get(RMKEY,{})); },
@@ -3608,7 +3744,7 @@ const RM={
   /* call from a tap: phones only allow the question then. Returns 'on' | 'blocked' | 'error' */
   async turnOn(){
     if(await Notification.requestPermission()!=='granted') return 'blocked';
-    try{ const items=planReminders(), hello={at:Date.now(),title:'Reminders are on',body:"We'll tell you when your week needs a workout."};
+    try{ const items=planReminders(), hello={at:Date.now(),title:'Reminders are on',body:"We'll tell you when it's time to work out."};
       if(await this.save([hello,...items],true)!=='ok') return 'error';
       this.put({on:true,asked:true,sent:JSON.stringify(items),at:Date.now()}); return 'on';
     }catch(e){ return 'error'; }
@@ -3624,21 +3760,23 @@ const RM={
 };
 /* the hour people usually work out (middle of the last 10 workouts), between 7 AM and 8 PM; 5:30 PM until there are 3 */
 function remindMinute(){
+  const p=workDays(); if(p&&p.at!=null) return p.at;   // the time they chose
   const m=store.get(KEY.hist,[]).slice(0,10).map(e=>{ const d=new Date(e.done-(e.secs||0)*1000); return d.getHours()*60+d.getMinutes(); }).filter(x=>x>0).sort((a,b)=>a-b);
   return m.length<3?1050:Math.min(1200,Math.max(420,Math.round(m[Math.floor(m.length/2)]/15)*15));
 }
-const remindTimeText = () => { const m=remindMinute(); return new Date(2000,0,1,Math.floor(m/60),m%60).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}); };
+const remindTimeText = () => timeText(remindMinute());
 const plainText = h => { const d=document.createElement('div'); d.innerHTML=h; return d.textContent; };
 /* what to send if no workout happens from now on: at most one a day, none on a rest day, and none after 3 weeks away */
 function planReminders(){
-  const out=[], days=[...doneDays()].sort(), last=days[days.length-1], at0=remindMinute(), seen=new Set(), base=new Date(); if(!last||screenBlocked()) return out;
+  const out=[], days=[...doneDays()].sort(), last=days[days.length-1], at0=remindMinute(), seen=new Set(), base=new Date(), p=workDays(); if((!last&&!p)||screenBlocked()) return out;
   let quiet=-9;
   try{ for(let i=0;i<=35;i++){
-    const d=addDays(base,i), away=Math.round((keyDate(dayKey(d))-keyDate(last))/DAY), wk=weekKey(d); if(away>21) break;
+    const d=addDays(base,i), away=dayGap(last||p.set,dayKey(d)), wk=weekKey(d); if(away>21) break;
     d.setHours(0,at0,0,0); CLOCK=d.getTime();
     const a=streakAlert(); let x=null;
-    if(a&&(a.n||away<7)){
-      if(a.tone==='earn'){ if(a.now||!seen.has('earn'+wk)) x=a; seen.add('earn'+wk); }          // the first day, and the last chance
+    if(a&&a.pd){ if(a.tone==='go') x=a; }                                                         // their own workout days and backup day (none after 2 weeks away)
+    else if(a&&(a.n||away<7)){
+      if(a.tone==='earn'){ if(a.now||!seen.has('earn'+wk)||(p&&p.days.includes(dow(d)))) x=a; seen.add('earn'+wk); }          // the first day, and the last chance
       else if(a.tone==='go'){ if(!seen.has('go'+wk)) x=a; seen.add('go'+wk); }                   // one gentle nudge a week
       else if(a.tone==='hot'||a.tone==='warm') x=a;
     }
@@ -3647,7 +3785,7 @@ function planReminders(){
     if(!x&&away===21) x={t:'Your plan is waiting',p:'Come back any time and start easy. This is our last reminder.'};
     if(x){ quiet=i; if(d.getTime()>base.getTime()) out.push({at:d.getTime(),title:plainText(x.t),body:plainText(x.p)}); }
   } } finally{ CLOCK=null; }
-  return out;
+  return out.slice(0,18);   // the server takes 20 at most
 }
 function openReminders(offer){
   const on=RM.isOn(), denied=RM.denied(), close='<button class="btn" data-close>'+(offer?'Not now':'Close')+'</button>';
@@ -3655,9 +3793,9 @@ function openReminders(offer){
     ?`<h2>Get reminders</h2><p class="lede">On iPhone, reminders work once Outlast is on your Home Screen:</p>
       <ol class="rm-steps"><li>In Safari, tap <b>Share</b>.</li><li>Tap <b>Add to Home Screen</b>.</li><li>Open Outlast from its new icon, then turn on reminders in <b>Profile</b>.</li></ol>${close}`
     :denied?`<h2>Reminders are blocked</h2><p class="lede">Your phone is blocking notifications from Outlast. Allow them in your phone's settings, then come back here.</p>${close}`
-    :on?`<h2>Reminders are on</h2><p class="lede">They come around <b>${remindTimeText()}</b>${histAll().length<3?'':', when you usually work out'}. Last chances come at 6 PM or later. Never more than one a day.</p>
+    :on?`<h2>Reminders are on</h2><p class="lede">${workDays()?`They come at <b>${remindTimeText()}</b> on your workout days, and when your streak needs you.`:`They come around <b>${remindTimeText()}</b>${histAll().length<3?'':', when you usually work out'}. Last chances come at 6 PM or later.`} Never more than one a day.${screenBlocked()?' None are sent while your health check keeps workouts light.':''}</p>
       ${close.replace('class="btn"','class="btn primary"')}<button class="btn" id="rmOff" style="margin-top:var(--s3)">Turn off reminders</button>`
-    :`<h2>Want a reminder when your week needs a workout?</h2><p class="lede">We only write when it matters: <b>never more than one a day</b>, and never on a rest day.</p>
+    :`<h2>${workDays()?'Want a reminder on your workout days?':'Want a reminder when your week needs a workout?'}</h2><p class="lede">${workDays()?'One at your usual time, and one when your streak needs you. ':'We only write when it matters: '}<b>Never more than one a day</b>.</p>
       <button class="btn primary" id="rmOn">Turn on reminders</button><p class="muted-line" id="rmMsg" role="status"></p>${close}
       <p class="fine-print">We save only your next reminders and your phone's notification address, with no name. <a href="privacy.html" target="_blank" rel="noopener">Privacy notice</a></p>`;
   openSheet(html,b=>{
@@ -4636,7 +4774,7 @@ $('#sheet').addEventListener('close',()=>clearInterval(chairTimer));   // the sh
 function saveBaseline(n){ const pp=planPrivate(); pp.baseline=pp.baseline.concat([{at:Date.now(),n}]).slice(-20); savePlanPrivate(pp); }
 
 function openSetup(o={}){
-  const first=!planState().setupDone, ps=planState(), pp=planPrivate(), STEPS=4;
+  const first=!planState().setupDone, ps=planState(), pp=planPrivate(), STEPS=5; let dv=dayChoice();
   const existing=histAll().length||courseState().count>0||restoredDays().length;   // anyone with workouts, course steps or restored days already has a level
   /* a new user under 40 with a clear health check picks their own starting level, and Joint-friendly goes off once they say nothing needs care */
   const sc=screenState(), young=first&&!existing&&settings.age==='u40'&&!!sc&&(sc.mode==='ok'||sc.cleared);
@@ -4645,7 +4783,7 @@ function openSetup(o={}){
   /* a: answers given so far. Prefilled from the current plan; a skipped question changes nothing. */
   const a={}, pre=!first;
   if(pre){ a.goal=ps.goal; a.joints=pp.joints.slice(); a.steady=pp.steady; if(pp.history) a.history=pp.history; }
-  a.days=weeklyGoal(); a.mins=MINS.includes(settings.mins)?settings.mins:15; const touched={};
+  a.mins=MINS.includes(settings.mins)?settings.mins:15; const touched={};
   let i=0;
   const ask=q=>`<div class="setup-dots" role="img" aria-label="Question ${i+1} of ${STEPS}"><span><b style="width:${100*(i+1)/STEPS}%"></b></span></div><div class="ask">${pxImg(lead()+'.webp')}<div class="bub"><h2>${q}</h2></div></div>`;
   const nav=(nextLbl,ok=true)=>`<button class="btn primary" id="suNext" ${ok?'':'disabled'}>${nextLbl}</button>
@@ -4653,7 +4791,7 @@ function openSetup(o={}){
   const finish=skipAll=>{
     clearInterval(chairTimer);
     const p=planState(); if(touched.goal&&a.goal) p.goal=a.goal; p.setupDone=true; p.setupAt=Date.now(); savePlan(p);
-    if(touched.days&&a.days!==weeklyGoal()){ saveGoal(a.days); }
+    if(touched.days){ const o=workDays(); if(!touched.when){ dv.at=o?o.at:null; dv.backup=o&&!dv.days.includes(o.backup)?o.backup:null; } saveDays(dv); }   // a skipped time question changes nothing
     if(touched.days||first) store.set(WNOTE,true);
     if(touched.mins){ settings.mins=a.mins; const pm=planState(); pm.mins=a.mins; savePlan(pm); }
     const q=planPrivate();
@@ -4674,18 +4812,19 @@ function openSetup(o={}){
   };
   const single=(list,cur)=>list.map(x=>`<button class="pick-row" data-v="${x.id}" aria-pressed="${x.id===cur}">${esc(x.l)}</button>`).join('');
   const go=n=>{
+    if(n===2&&!touched.days){ dv=dayChoice(); if(!workDays()) n=3; }   // the days were skipped: nothing to set a time for
     i=n; if(i>=STEPS){ finish(false); return; }
     if(i===0) openSheet(`${ask("What's your main goal?")}<div class="pick-list">${single(PLAN_GOALS,a.goal)}</div>${nav('Next',!!a.goal)}`,b=>{
       b.querySelectorAll('.pick-row').forEach(x=>x.onclick=()=>{ buzz(8); a.goal=x.dataset.v; touched.goal=true; b.querySelectorAll('.pick-row').forEach(y=>y.setAttribute('aria-pressed',y===x)); b.querySelector('#suNext').disabled=false; });
       wire(b); });
-    else if(i===1) openSheet(`${ask("How many days a week, and about how long?")}
-      <div class="opt-group"><h3>Days a week</h3>${goalSeg(a.days)}<p class="muted-line" id="suGoalNote" hidden></p></div>
+    else if(i===1) openSheet(`${ask("Which days, and for how long?")}
+      <div class="opt-group"><h3>Workout days</h3>${dpDays(dv)}</div>
       <div class="opt-group"><h3>Usual minutes</h3><div class="seg nums" role="group" aria-label="Minutes">${MINS.map(m=>`<button data-m="${m}" aria-pressed="${m===a.mins}">${m}</button>`).join('')}</div></div>${nav('Next')}`,b=>{
-      const note=()=>{ const n=b.querySelector('#suGoalNote'), cur=weeklyGoal(), ch=a.days!==cur; n.hidden=!ch; if(ch) n.textContent=`Your weekly streak goal changes too: ${cur} to ${a.days} workouts a week.`; };
-      wireGoalSeg(b,g=>{ a.days=g; touched.days=true; b.querySelectorAll('[data-goal]').forEach(y=>y.setAttribute('aria-pressed',+y.dataset.goal===g)); note(); });
+      wireDays(b,dv,x=>{ b.querySelector('#suNext').disabled=!x; });
       b.querySelectorAll('[data-m]').forEach(x=>x.onclick=()=>{ buzz(8); a.mins=+x.dataset.m; touched.mins=true; b.querySelectorAll('[data-m]').forEach(y=>y.setAttribute('aria-pressed',y===x)); });
-      wire(b,()=>{ touched.days=touched.days||a.days!==weeklyGoal(); touched.mins=true; }); });
-    else if(i===2) openSheet(`${ask("Anything to go easy on?")}<p class="muted-line">Tick any that apply.</p>
+      wire(b,()=>{ touched.days=true; touched.mins=true; }); });
+    else if(i===2) openSheet(`${ask("What time, and which backup day?")}${dpWhen(dv)}${nav('Next')}`,b=>{ wireDays(b,dv); wire(b,()=>{ touched.when=touched.days=true; }); });
+    else if(i===3) openSheet(`${ask("Anything to go easy on?")}<p class="muted-line">Tick any that apply.</p>
       <div class="pick-list">${PLAN_JOINTS.map(j=>`<button class="chk-row" data-j="${j.id}" aria-pressed="${!!(a.joints&&a.joints.includes(j.id))}"><span class="chk-box">${icon('i-check')}</span><span>${esc(j.l)}</span></button>`).join('')}
       <button class="chk-row" data-j="steady" aria-pressed="${!!a.steady}"><span class="chk-box">${icon('i-check')}</span><span>I've fallen in the past year, or I feel unsteady on my feet</span></button>
       <button class="chk-row" data-j="none" aria-pressed="${!!(a.joints&&!a.joints.length&&!a.steady)}"><span class="chk-box">${icon('i-check')}</span><span>None</span></button></div>
@@ -5234,6 +5373,7 @@ function finish(partial=false){
   const leg=r.course&&r.course.leg, kicker=partial?'It still counts!':T.w.beat&&T.rounds?(!oldBest?`Your first score: ${roundsTxt(T.rounds)}!`:T.rounds>oldBest?`New best: ${roundsTxt(T.rounds)}!`:`${roundsTxt(T.rounds)}. Your best is ${oldBest}.`):'Workout done!', pick=r.course&&r.course.medal&&r.course.medal.pick;
   const dots=Array.from({length:Math.max(wk.goal,wk.n)},(_,i)=>`<i class="${i<wk.n?(i===wk.n-1?'on new':'on'):''}"></i>`).join('');
   const weekLine=r.earned?'You got your streak back!':r.goalHit?'Weekly goal reached!':wk.n>wk.goal?'Bonus workout!':`${wk.n} of ${wk.goal} this week`;
+  const cameBack=r.back&&!r.earned&&!r.goalHit, cbs=r.back?comebacks():0;   // a comeback gets its own moment unless the week or the streak is won at the same time
   tm.innerHTML=`<div class="t-wrap"><div class="done screens">
       <section class="fs">${leg&&leg.done>=leg.len
         ?`<p class="fs-kicker">${kicker}</p>${finishCourseHtml(leg,pick)}`
@@ -5241,9 +5381,11 @@ function finish(partial=false){
           <div class="fin3"><div><small>Minutes</small><b>${pxImg('i-clock.svg','class="px"')}${Math.max(1,Math.round(secs/60))}</b></div><div><small>This week</small><b>${wk.n} of ${wk.goal}</b></div><div>${leg
             ?`<small>To medal</small><b><img class="md" src="images/progress/medal-${leg.medal}.png" alt="">${leg.len-leg.done}</b>`:`<small>Workouts</small><b>${histAll().length}</b>`}</div></div>`}</section>
       <section class="fs" hidden>
-        ${r.n||r.goalHit?`<img class="fin-medal" src="images/progress/medal-regular.png" alt=""><div class="streak-big"><span id="d-n">${from}</span>${r.goalHit&&!r.earned&&from!==r.n?'<span class="plus">+1</span>':''}</div>
+        ${cameBack?`${pxImg(lead()+'-happy.webp','class="fin-face fin-back"')}<div class="fs-box"><h2>You came back!</h2><p class="fs-earn">${backText(r.back)}</p>
+        <div class="fs-week" aria-hidden="true">${dots}</div><p class="fs-sub">${weekLine}${cbs>1?`. Comeback number ${cbs}!`:''}</p>`
+        :`${r.n||r.goalHit?`<img class="fin-medal" src="images/progress/medal-regular.png" alt=""><div class="streak-big"><span id="d-n">${from}</span>${r.goalHit&&!r.earned&&from!==r.n?'<span class="plus">+1</span>':''}</div>
         <p class="streak-lbl">${r.n===1?'week':'weeks'} in a row${r.milestone?'. Amazing work!':''}</p>`:pxImg(lead()+'-happy.webp','class="fin-face"')}
-        <div class="fs-box"><div class="fs-week" aria-hidden="true">${dots}</div><h2>${weekLine}</h2>
+        <div class="fs-box"><div class="fs-week" aria-hidden="true">${dots}</div><h2>${weekLine}</h2>${r.back?`<p class="fs-earn">${backText(r.back)}</p>`:''}`}
         ${r.goalHit&&r.n===1?`<p class="fs-earn">You have started a streak! Reach your goal each week and this number grows.</p>`:''}
         ${r.lost?`<p class="fs-earn">${r.lost.need} more by Thursday to win your streak back</p>`:''}
         ${enough?`<p id="d-enough" style="margin-bottom:0">That's enough for today. Rest helps you get stronger.</p>`:''}</div>
@@ -5461,7 +5603,7 @@ const LB = {
    2) Optional backup (OFF until the user switches it on): a JSON copy of progress in the user's own row (table user_state).
    Never backed up: health-check answers, "feels easier" answers, age group. Stays out of every share card. */
 const BK_ON='wod.bk.on', BK_SESS='wod.bk.sess', BK_DECL='wod.bk.declined', BK_NUDGE='wod.bk.nudge', BK_DAYS='wod.restored';
-const BK_SYNC=new Set([KEY.settings,KEY.saved,KEY.hist,KEY.streak,KEY.intro,CKEY,'wod.basics','wod.recaps','wod.lifts',BK_DAYS,'wod.plan']);   // wod.plan: goal and setupDone only. wod.planPrivate is NOT in this list on purpose.
+const BK_SYNC=new Set([KEY.settings,KEY.saved,KEY.hist,KEY.streak,KEY.intro,CKEY,'wod.basics','wod.recaps','wod.lifts',BK_DAYS,'wod.plan',DKEY]);   // wod.plan: goal and setupDone only. wod.planPrivate is NOT in this list on purpose.
 /* Left out on purpose: the "feels easier" answers inside wod.recaps, the age group, the health check, and wod.planPrivate (joints, exercise history, chair-test numbers, avoid list). That key is not in BK_SYNC, so it is never saved or overwritten on restore. Lift weights (wod.lifts) are included since 24.2, only when the user switches the backup on. */
 /* health-check answers that sit inside a workout's own settings (age group, light/moderate mode): never in the backup, on restore either */
 const scrubWod = w => { if(!w||typeof w!=='object'||!w.settings||typeof w.settings!=='object'||Array.isArray(w.settings)) return w; const {age,light,...rest}=w.settings; return {...w,settings:rest}; };
@@ -6115,6 +6257,7 @@ $('#appName').textContent=SHORT_NAME.toUpperCase();
 document.querySelectorAll('.nav button').forEach(b=>b.onclick=()=>{buzz(8);showTab(b.dataset.tab);});
 $('#summary').onclick=openCustomize;
 $('#streak').onclick=()=>showHelp('streak');
+$('#daysRow').onclick=()=>{buzz(8);openDays();};
 $('#rankStrip').onclick=()=>{buzz(8);showTab('rank');};
 $('#helpBtn').onclick=()=>showIntro(0);
 $('#safetyBtn').onclick=()=>showHelp('safety');
