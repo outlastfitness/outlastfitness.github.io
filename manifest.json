@@ -1,11 +1,11 @@
 {
   "name": "Outlast Fitness",
   "short_name": "Outlast",
-  "description": "You vs. You, for life. Simple, safe workouts for beginners and adults 40+.",
+  "description": "You vs. You, for life. Simple, safe workouts for beginners of any age.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#F7F7F4",
+  "background_color": "#FFFFFF",
   "theme_color": "#D4371C",
   "icons": [
     {
