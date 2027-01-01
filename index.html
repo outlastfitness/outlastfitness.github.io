@@ -1934,9 +1934,13 @@ const pick = a => a[Math.floor(Math.random()*a.length)];
 function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
 const uid = () => Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const mmss = s => {s=Math.max(0,Math.round(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');};
+/* held(f): while f runs, each saved list is read and worked out only once. For code that reads the whole History many times and never changes what it read. */
+let HOLD=null;
+const held=f=>(...a)=>{ if(HOLD) return f(...a); HOLD=new Map(); try{ return f(...a); } finally{ HOLD=null; } };
+const once=(k,f)=>{ if(!HOLD) return f(); if(!HOLD.has(k)) HOLD.set(k,f()); return HOLD.get(k); };
 const store = {
-  get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d;}catch(e){return d;}},
-  set(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}}
+  get(k,d){try{const v=once(k,()=>{const x=localStorage.getItem(k);return x?JSON.parse(x):undefined;});return v===undefined?d:v;}catch(e){return d;}},
+  set(k,v){if(HOLD)HOLD.clear();try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}}
 };
 const KEY = {screen:'wod.screen',settings:'wod.settings',saved:'wod.saved',hist:'wod.history',intro:'wod.introSeen',streak:'wod.streak',reasons:'wod.reasons'};
 const icon = (id,cls='') => `<svg class="ico ${cls}" aria-hidden="true"><use href="#${id}"/></svg>`;
@@ -2031,15 +2035,15 @@ function saveGoal(n,later){   // later: from next Monday, so a bigger goal never
   st.goals=st.goals.filter(x=>x.w<wk); if(later&&goalFor(weekKey())!==now) st.goals.push({w:weekKey(),g:now}); st.goals.push({w:wk,g:n}); st.goals.sort((a,b)=>a.w<b.w?-1:a.w>b.w?1:0);
   store.set(KEY.streak,st); RM.sync();
 }
-function setGoal(n){
-  saveGoal(n);
+function setGoal(n){   // same rule as the workout days: a bigger goal that this week can't hold, or that would undo a full week, starts on Monday
+  const wait=goalWaits(+n); saveGoal(n,wait); if(wait) toast('Your new goal starts Monday.');
 }
-function doneDays(){return new Set([...store.get(KEY.hist,[]).map(e=>dayKey(new Date(e.done))),...restoredDays()]);}
+function doneDays(){return once('#days',()=>new Set([...store.get(KEY.hist,[]).map(e=>dayKey(new Date(e.done))),...restoredDays()]));}
 /* days rebuilt from the leaderboard record after a reinstall (see PROGRESS RESTORE AND BACKUP); same day format as dayKey() */
 function restoredDays(){const r=store.get('wod.restored',[]);return Array.isArray(r)?r:[];}
 const restoredTimes=()=>restoredDays().map(d=>Date.parse(d+'T12:00:00')).filter(t=>t>0);
 /* workout days per week: {'2026-12-07': 3, ...} keyed by the Monday */
-function weekCounts(){const c={};for(const k of doneDays()){const w=weekKey(keyDate(k));c[w]=(c[w]||0)+1;}return c;}
+function weekCounts(){return once('#weeks',()=>{const c={};for(const k of doneDays()){const w=weekKey(keyDate(k));c[w]=(c[w]||0)+1;}return c;});}
 const weekHit = (c,wk) => (c[wk]||0) >= goalFor(wk);
 function thisWeek(){const c=weekCounts(), wk=weekKey(), goal=goalFor(wk), n=c[wk]||0;
   const left=6-((nowD().getDay()+6)%7);   // days after today in this week
@@ -2316,13 +2320,13 @@ function recordSession(w,rounds,partial,secs,started){
   const weekOf=()=>{ if(!late)return thisWeek(); const wk=weekKey(from), goal=goalFor(wk), n=weekCounts()[wk]||0;
     return {n,goal,hit:n>=goal,need:Math.max(0,goal-n),left:6-((from.getDay()+6)%7)}; };
   const before=doneDays().has(day), prevN=currentStreak(), wasHit=weekOf().hit, back=comebackNow(from);
-  const h=store.get(KEY.hist,[]), hid=uid();h.unshift({id:hid,done,rounds,partial,secs,wod:w,...(back?{back:1}:{})});store.set(KEY.hist,h.slice(0,500));
+  const h=store.get(KEY.hist,[]), hid=uid(), entry={id:hid,done,rounds,partial,secs,wod:w,...(back?{back:1}:{})};h.unshift(entry);store.set(KEY.hist,h.slice(0,500));
   if(w.gentleNext&&!partial){ const pp=planPrivate(); if(pp.easyNext){ delete pp.easyNext; savePlanPrivate(pp); } }   // the lighter workout is done: the one-shot flag is used up
   const earned=settleEarnBack(from), lost=lostStreak(from);
   const n=currentStreak(), wk=weekOf(), goalHit=!wasHit&&wk.hit;
   const milestone=goalHit&&isWeekMilestone(n);
   const course=courseAdd(w);
-  return {id:hid,done,back,n,prevN,firstToday:!before,goalHit,earned,lost:lost&&lost.open?lost:null,week:wk,milestone,total:h.length,course};
+  return {id:hid,entry,done,back,n,prevN,firstToday:!before,goalHit,earned,lost:lost&&lost.open?lost:null,week:wk,milestone,total:h.length,course};
 }
 /* One-time note for people who had the old daily streak (v25). New people pick a goal in the health check. */
 const WNOTE='wod.weeklyNote';
@@ -2711,7 +2715,7 @@ const KG_LB=2.20462;
 const wUnit=()=>settings.wunit==='lb'?'lb':'kg';
 const liftLog=id=>(store.get(LKEY,{})[id]||[]);
 const lastLift=id=>liftLog(id)[0]||null;
-const toUnit=(e,u)=>e.u===u?e.v:u==='lb'?Math.round(e.v*KG_LB):Math.round(e.v/KG_LB*2)/2;
+const toUnit=(e,u)=>e.u===u?+e.v:u==='lb'?Math.round(e.v*KG_LB):Math.round(e.v/KG_LB*2)/2;
 const wText=e=>{const u=wUnit();return `${toUnit(e,u)} ${u}`;};
 const kgOf=e=>e.u==='kg'?e.v:e.v/KG_LB;
 function liftHint(id){
@@ -3736,7 +3740,7 @@ const RM={
   },
   async init(){ if(!LB_URL||!LB_KEY||!(this.works()||this.needsInstall())) return;
     try{ this.key=await this.rpc('push_key'); }catch(e){ return; }
-    if(tab==='profile') renderProfile(); this.sync(); },
+    if(tab==='profile') renderProfile(); this.sync(); this.forget().catch(()=>{}); },
   async sub(make){ const reg=await navigator.serviceWorker.ready; let x=await reg.pushManager.getSubscription();
     if(!x&&make) x=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:Uint8Array.from(atob(this.key.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))});
     return x; },
@@ -3751,7 +3755,8 @@ const RM={
     }catch(e){ return 'error'; }
   },
   async turnOff(){ this.put({on:false,sent:''});
-    try{ const x=await this.sub(); if(x){ const e=x.endpoint; await x.unsubscribe(); await this.rpc('stop_reminders',{p_endpoint:e}); } }catch(e){} },   // once unsubscribed, nothing can arrive even if the second call fails
+    try{ const x=await this.sub(); if(x){ this.put({gone:x.endpoint}); await x.unsubscribe(); await this.forget(); } }catch(e){} },
+  async forget(){ const e=this.st().gone; if(e){ await this.rpc('stop_reminders',{p_endpoint:e}); this.put({gone:''}); } },   // tried again at the next start when the phone was offline   // once unsubscribed, nothing can arrive even if the second call fails
   /* keeps the saved list right; quiet, and only when it changed */
   sync(){ clearTimeout(this._t); this._t=setTimeout(async()=>{
     if(!this.key||!this.isOn()) return;
@@ -3768,7 +3773,7 @@ function remindMinute(){
 const remindTimeText = () => timeText(remindMinute());
 const plainText = h => { const d=document.createElement('div'); d.innerHTML=h; return d.textContent; };
 /* what to send if no workout happens from now on: at most one a day, none on a rest day, and none after 3 weeks away */
-function planReminders(){
+const planReminders=held(()=>{
   const out=[], days=[...doneDays()].sort(), last=days[days.length-1], at0=remindMinute(), seen=new Set(), base=new Date(), p=workDays(); if((!last&&!p)||screenBlocked()) return out;
   let quiet=-9;
   try{ for(let i=0;i<=35;i++){
@@ -3787,7 +3792,7 @@ function planReminders(){
     if(x){ quiet=i; if(d.getTime()>base.getTime()) out.push({at:d.getTime(),title:plainText(x.t),body:plainText(x.p)}); }
   } } finally{ CLOCK=null; }
   return out.slice(0,18);   // the server takes 20 at most
-}
+});
 function openReminders(offer){
   const on=RM.isOn(), denied=RM.denied(), close='<button class="btn" data-close>'+(offer?'Not now':'Close')+'</button>';
   const html=RM.needsInstall()
@@ -3960,7 +3965,7 @@ const BEAT_SETS={   // one slot per line: the first move today's filters allow i
   advanced:[[['wide-stance-squat',15],['squat-to-sit',15]],[['push-up',6],['knee-push-up',10],['table-push-up',10],['lying-arm-and-leg-reach',12]],[['jumping-jack',20],['step-jack',30],['fast-march',40]]],
   expert:[[['wide-stance-squat',15],['squat-to-sit',15]],[['push-up',10],['knee-push-up',12],['table-push-up',12],['lying-arm-and-leg-reach',12]],[['get-down-get-up',5],['shadow-boxing',40]],[['jumping-jack',20],['step-jack',30],['fast-march',40]]]};
 const beatKey = w => (w.items||[]).map(i=>i.id+' '+i.dose).join('|');
-const beatRuns = () => histAll().filter(e=>e.wod&&e.wod.beat&&!e.partial&&e.rounds>0);   // newest first; no taps on +1 means no score
+const beatRuns = () => once('#beat',()=>histAll().filter(e=>e.wod&&e.wod.beat&&!e.partial&&e.rounds>0));   // newest first; no taps on +1 means no score
 const beatBest = k => Math.max(0,...beatRuns().filter(e=>e.wod.beat.k===k).map(e=>e.rounds));
 const roundsTxt = n => `${n} round${n===1?'':'s'}`;
 function beatMoves(){
@@ -4429,9 +4434,9 @@ const PLANTS=[   // r: width to height. fh: one fruit to the plant's height. at:
 const SPROUT={r:.726,at:[[.27,.5],[.73,.42],[.5,.2]]};   // the young plant that carries the first fruits
 const gImg=n=>`images/grove/${n}.webp`, plantOf=id=>PLANTS.find(p=>p.id===id);
 function groveStore(){ const raw=store.get(GKEY,null), s=isObj(raw)?raw:{}; return {v:1,weeks:Array.isArray(s.weeks)?s.weeks.filter(w=>/^\d{4}-\d\d-\d\d$/.test(w)):[],
-  kinds:Array.isArray(s.kinds)?s.kinds.slice(0,200).map(k=>plantOf(k)?k:null):[],done:Array.isArray(s.done)?s.done.slice(0,200).map(d=>isObj(d)&&typeof d.label==='string'&&typeof d.from==='string'?d:null):[],ask:Number.isInteger(s.ask)?s.ask:-1}; }
+  kinds:Array.isArray(s.kinds)?s.kinds.slice(0,200).map(k=>plantOf(k)?k:null):[],done:Array.isArray(s.done)?s.done.slice(0,200).map(d=>isObj(d)&&typeof d.label==='string'&&typeof d.from==='string'?{...d,n:Math.max(0,d.n|0)}:null):[],ask:Number.isInteger(s.ask)?s.ask:-1}; }
 /* where the garden stands. fr: fruits on the growing plant. frac: how full this week is, 0 to 1 (null once the week is full) */
-function grove(){
+const grove=held(()=>{
   const s=groveStore(), before=JSON.stringify(store.get(GKEY,null)), c=weekCounts(), tw=weekKey(), set=new Set(s.weeks.filter(w=>w<tw&&weekKey(keyDate(w))===w));
   for(const w in c) if(w<tw&&weekHit(c,w)) set.add(w);
   s.weeks=[...set].sort().slice(-2000);
@@ -4440,7 +4445,7 @@ function grove(){
   if(JSON.stringify(s)!==before) store.set(GKEY,s);
   const kind=k=>plantOf(s.kinds[k])||PLANTS[k%PLANTS.length];
   return {full:all.length,idx,fr:all.length%PLANT_WEEKS,frac:now?null:Math.min(1,n/goal),n,goal,kind,picked:k=>!!s.kinds[k],done:s.done.slice(0,idx),ask:s.ask};
-}
+});
 /* the biggest real gain of those 12 weeks; with none, that they kept going */
 function plantStory(ws,c){
   const a=keyDate(ws[0]).getTime(), b=addDays(keyDate(ws[ws.length-1]),7).getTime(), h=histAll(), In=t=>t>=a&&t<b, u=wUnit(), rec=thenRecord();
@@ -4534,10 +4539,10 @@ function openPlantPick(k){
 /* after the first workout, and when a plant is finished: pick the next one. Asked once for each place; never blocks Start */
 function maybePickPlant(){ const g=grove(); if(g.picked(g.idx)||g.ask>=g.idx||T||P||$('#sheet').open||!histAll().length) return false; openPlantPick(g.idx); return true; }
 /* ---- the first finish screen: what this workout grew ---- */
-function finishGarden(g0,g1,kicker,again){
-  const p=g1.kind(g0.idx), grew=g1.full>g0.full, whole=grew&&g0.fr===PLANT_WEEKS-1, need=g1.goal-g1.n, one=g1.picked(g0.idx)||g0.fr?p.one:'fruit';
+function finishGarden(g0,g1,kicker,again,wk){
+  const p=g1.kind(g0.idx), grew=g1.full>g0.full, whole=grew&&g0.fr===PLANT_WEEKS-1, need=wk.goal-wk.n, one=g1.picked(g0.idx)||g0.fr?p.one:'fruit';
   const [h,s]=whole?[`Your ${p.tree} is full grown!`,`12 full weeks. ${g1.done[g0.idx].label}.`]:grew?[g0.full?`A new ${one}!`:`Your first ${one}!`,`${g0.fr+1} of ${PLANT_WEEKS}. One for every full week.`]
-    :g1.frac===null?['Bonus workout!',`This week's ${one} is already yours.`]:[`${need} more to your ${g0.full?'next':'first'} ${one}`,again?'Two workouts on one day count once.':`${g1.n} of ${g1.goal} this week`];
+    :need<=0?['Bonus workout!',`This week's ${one} is already yours.`]:[`${need} more to your ${g0.full?'next':'first'} ${one}`,again?'Two workouts on one day count once.':`${wk.n} of ${wk.goal} this week`];
   return `<p class="fs-kicker">${kicker}</p><div class="gv fin" aria-hidden="true">${gardenHtml(g1,{g0})}</div><h2>${esc(h)}</h2><p class="fs-sub">${esc(s)}</p>`;
 }
 function runGarden(root,g0,g1){
@@ -5305,9 +5310,12 @@ const TNKEY='wod.then', MDKEY='wod.medals';
 const PUSHES=['wall-push-up','table-push-up','knee-push-up','push-up'], PUSH_HARD=['feet-raised-push-up','pike-push-up'];   // the harder ones are on the floor too
 const isObj=x=>!!x&&typeof x==='object'&&!Array.isArray(x);
 const pushIdx=e=>Math.max(-1,...((e.wod&&e.wod.items)||[]).map(i=>PUSH_HARD.includes(i.id)?3:PUSHES.indexOf(i.id)));
-function thenRecord(){
+const thenRecord=held(()=>{
   const raw=store.get(TNKEY,null), s=isObj(raw)?JSON.parse(JSON.stringify(raw)):{}; s.v=1; s.turn=s.turn|0;
   for(const k of ['wk','lifts','beat']) if(!isObj(s[k])) s[k]={};
+  for(const w in s.wk) if(!(typeof s.wk[w]==='number'&&s.wk[w]>=0)) delete s.wk[w];
+  for(const k in s.beat) if(!(isObj(s.beat[k])&&typeof s.beat[k].r==='number')) delete s.beat[k];
+  for(const k in s.lifts) if(!(isObj(s.lifts[k])&&typeof s.lifts[k].v==='number')) delete s.lifts[k];
   for(const k of ['push','top']) if(!(isObj(s[k])&&PUSHES[s[k].i]&&s[k].d>0)) delete s[k];
   const wk={};
   histAll().forEach(e=>{
@@ -5324,11 +5332,11 @@ function thenRecord(){
     if(!s.lifts[id]||!(s.lifts[id].v>0)||f.d<s.lifts[id].d||f.day===s.lifts[id].day) s.lifts[id]={v:f.v,u:f.u,d:f.d,day:f.day}; }
   if(JSON.stringify(raw)!==JSON.stringify(s)) store.set(TNKEY,s);
   return s;
-}
+});
 const tnDate=t=>new Date(t).toLocaleDateString('en-US',{month:'short',day:'numeric',...(new Date(t).getFullYear()!==new Date().getFullYear()?{year:'numeric'}:{})});
 const inWeeks=(a,b)=>{const w=Math.round((b-a)/DAY/7);return w>1?` in ${w} weeks`:'';};
 const pushShort=i=>['Wall','Table','Knee','Floor'][i];
-function thenStats(){
+const thenStats=held(()=>{
   const s=thenRecord(), out=[], u=wUnit(), all=store.get(LKEY,{});
   const L=Object.keys(all).filter(id=>MOVE_BY_ID[id]&&all[id][0]&&s.lifts[id]&&all[id][0].day!==s.lifts[id].day)
     .map(id=>({id,f:s.lifts[id],l:all[id][0],a:toUnit(s.lifts[id],u),b:toUnit(all[id][0],u)})).filter(x=>x.b>x.a).sort((x,y)=>(y.b-y.a)-(x.b-x.a))[0];
@@ -5337,6 +5345,7 @@ function thenStats(){
     big:y===3?`${['Wall','Table','Knees'][x]} to floor`:'One step up',line:`My push-ups${inWeeks(s.push.d,s.top.d)}`}); }
   const ks=Object.keys(s.wk).sort(), tw=weekKey();
   if(ks.length){ const W=[]; for(let d=keyDate(ks[0]);dayKey(d)<tw&&W.length<2000;d=addDays(d,7)) W.push(s.wk[dayKey(d)]||0);
+    if(new Date(s.at).getDay()!==1) W.shift();   // started mid-week: a short first week would make the gain look bigger than it is
     const n=Math.min(4,Math.floor(W.length/2)), avg=l=>Math.round(l.reduce((a,b)=>a+b,0)/l.length);
     if(n){ const a=avg(W.slice(0,n)), b=avg(W.slice(-n)), cut=W.length>16;
       if(b>a) out.push({k:'mins',name:'Minutes a week',h:`You move ${b-a} more minutes a week`,sub:cut?'Your first 4 weeks and your last 12':'Each bar is one week',weeks:cut?[...W.slice(0,4),...W.slice(-12)]:W,n,a,b,u:'min',al:n>1?`First ${n} weeks`:'First week',bl:n>1?`Last ${n} weeks`:'Last week',big:`+${b-a} min`,line:`moving every week: ${a} to ${b}`}); } }
@@ -5344,23 +5353,23 @@ function thenStats(){
   if(f&&best>f.r){ const d=beatRuns().filter(e=>e.wod.beat.k===k&&e.rounds===best).pop().done, m=best-f.r;
     out.push({k:'beat',name:'Beat your score',h:`${m} more round${m>1?'s':''} in the same ${BEAT_MIN} minutes`,sub:'Same moves, same clock',a:f.r,b:best,u:'rounds',al:tnDate(f.d),bl:tnDate(d),big:`+${m} round${m>1?'s':''}`,line:`in the same ${BEAT_MIN} minutes: ${f.r} to ${best}`}); }
   return out;
-}
+});
 /* ---- Medals ---- */
 const MEDALS=[
   {id:'floor',art:'ahon',name:'First floor push-up',h:'First push-up on the floor!',how:'Move up from an easier push-up to the floor.'},
-  {id:'weeks4',art:'regular',name:'4 weeks in a row',h:'4 weeks in a row!',how:'Reach your weekly goal 4 weeks in a row.'},
+  {id:'weeks4',art:'regular',name:'4 weeks in a row',h:'4 weeks in a row!',how:'Keep your weekly streak for 4 weeks.'},
   {id:'double',art:'lakas',name:'Double the weight',h:'You doubled your weight!',how:'Log a lift at twice the weight you started with.'},
   {id:'best',art:'liksi',name:'New best score',h:'New best score!',how:'Beat your first score in Beat your score.'}];
 const medalOf=id=>MEDALS.find(m=>m.id===id);
 const myMedals=()=>{const s=store.get(MDKEY,{}), l=Array.isArray(s&&s.list)?s.list:[];return l.filter(m=>m&&medalOf(m.id));};
-function medalsDue(){
+const medalsDue=held(()=>{
   const s=thenRecord(), all=store.get(LKEY,{}), out=[], u=wUnit();
   if(s.push&&s.top&&s.push.i<3&&s.top.i===3) out.push({id:'floor',line:`I started ${['at the wall','at a table','on my knees'][s.push.i]}.`});
-  if(bestStreak()>=4) out.push({id:'weeks4',line:'I reached my goal every week.'});
+  if(bestStreak()>=4) out.push({id:'weeks4',line:'I kept my streak for 4 weeks.'});
   for(const id in all){ const f=s.lifts[id], t=MOVE_BY_ID[id]&&f&&all[id].filter(e=>e.day!==f.day&&kgOf(e)>=2*kgOf(f)-.05).pop(); if(t){ out.push({id:'double',line:`${mname(id)}: ${toUnit(f,u)} to ${toUnit(t,u)} ${u}`}); break; } }
   for(const k in s.beat){ const b=beatBest(k); if(b>s.beat[k].r){ out.push({id:'best',line:`${s.beat[k].r} to ${b} rounds in ${BEAT_MIN} minutes`}); break; } }
   return out;
-}
+});
 /* adds what is due and returns only the new ones; called before a workout starts, so a medal is celebrated only by the workout that earned it */
 function syncMedals(){
   const have=myMedals(), nw=medalsDue().filter(m=>!have.some(x=>x.id===m.id)).map(m=>({...m,at:Date.now()}));
@@ -5474,7 +5483,7 @@ async function sharePicture(s,post){
   return new Promise((ok,no)=>cv.toBlob(b=>b?ok(b):no(new Error('no picture')),'image/png'));
 }
 /* what the picture of one finished workout can say; new: medals that workout earned */
-function workCard(e,won){
+const workCard=held((e,won)=>{
   const w=e.wod, day=dayKey(new Date(e.done)), u=wUnit(), min=entryMins(e), S=w.str, seen=new Set(), log=id=>{const x=lastLift(id);return x&&x.day===day?x:null;};
   const moves=e.partial?[]:(w.items||[]).filter(i=>MOVE_BY_ID[i.id]&&!seen.has(i.id)&&seen.add(i.id)).map(i=>{const x=log(i.id), m=S&&(w.items||[]).indexOf(i)<S.lifts&&/^(\d+) times(.*)$/.exec(i.dose||'');
     return {id:i.id,n:twoNames(i)[0],d:m?`${S.sets} x ${m[1]}${m[2]}`:i.dose||'',w:x?`${toUnit(x,u)} ${u}`:''};});
@@ -5483,7 +5492,7 @@ function workCard(e,won){
   const md=won&&won[0], hl=md?medalOf(md.id).name:k&&prev&&e.rounds>prev?`New best: ${roundsTxt(e.rounds)}`:heavy?'My heaviest yet':profStats().total===1?'Day 1':'';
   return {k:'work',big:`${min} minute${min===1?'':'s'}`,line:`${w.beat?'Beat your score':SESS[w.session]||shownTitle(String(w.title||'Workout').replace(/ · .*$/,''))}${moves.length?`, ${moves.length} move${moves.length===1?'':'s'}`:''}`,
     all:moves.slice(0,6),hl,hlw:!md&&heavy&&hl==='My heaviest yet'?`${heavy.m.n}: ${heavy.m.w}`:'',art:md?medalOf(md.id).art:'',date:tnDate(e.done),tag:md?'Medal':hl==='Day 1'?'Day 1':'New best'};
-}
+});
 const medalCard=m=>({k:'medal',art:medalOf(m.id).art,big:medalOf(m.id).name,line:`Medal earned. ${m.line||''}`.trim(),date:tnDate(m.at)});
 /* the share step. work: a workCard or null; prog: a stat, medal or Day 1 card or null; first: which one opens */
 function openShareStep(work,prog,first){
@@ -5606,7 +5615,7 @@ function finish(partial=false){
   const [cur,...older]=histAll();
   const enough=older.some(e=>dayKey(new Date(e.done))===dayKey(new Date(cur.done)));
   say(partial?'Nice! That still counts.':r.goalHit?`Workout done! Weekly goal reached. ${wks(r.n)} in a row.`:`Workout done! Great job. ${wk.n} of ${wk.goal} this week.`);
-  const g1=grove(), won=syncMedals(), entry=histAll()[0];   // what this workout grew, and the medals it earned
+  const g1=grove(), won=syncMedals(), entry=r.entry;   // what this workout grew, and the medals it earned
   const recs=newRecaps(r), rec=recs.find(x=>x.kind==='year')||recs.find(x=>x.kind==='m')||recs[0];
   const seen=new Set(), wlLeft=T.segs.slice(0,T.i+1).filter(x=>x.wlog&&!(T.wl&&T.wl[x.id])&&!seen.has(x.id)&&seen.add(x.id));
   const tm=$('#timer'); tm.className='ph-done';
@@ -5619,7 +5628,7 @@ function finish(partial=false){
   const moments=won.length>1?won.map(m=>({cls:'c-medal',html:medalScene(m),card:medalCard(m)})):[progressMoment(r,won,secs,news)].filter(Boolean);
   const showWeek=(news&&!streakMedal)||!moments.length, work=workCard(entry,won), prog=moments.length?moments[0].card:null;
   tm.innerHTML=`<div class="t-wrap"><div class="done screens">
-      <section class="fs">${finishGarden(g0,g1,kicker,enough)}</section>
+      <section class="fs">${finishGarden(g0,g1,kicker,enough,wk)}</section>
       ${showWeek?`<section class="fs" hidden data-s="week">
         ${cameBack?`${pxImg(lead()+'-happy.webp','class="fin-face fin-back"')}<div class="fs-box"><h2>You came back!</h2><p class="fs-earn">${backText(r.back)}</p>
         <div class="fs-week" aria-hidden="true">${dots}</div><p class="fs-sub">${weekLine}${cbs>1?`. Comeback number ${cbs}!`:''}</p>`
