@@ -2036,7 +2036,7 @@ function saveGoal(n,later){   // later: from next Monday, so a bigger goal never
   store.set(KEY.streak,st); RM.sync();
 }
 function setGoal(n){   // same rule as the workout days: a bigger goal that this week can't hold, or that would undo a full week, starts on Monday
-  const wait=goalWaits(+n); saveGoal(n,wait); if(wait) toast('Your new goal starts Monday.');
+  const wait=goalWaits(+n); saveGoal(n,wait); return wait;
 }
 function doneDays(){return once('#days',()=>new Set([...store.get(KEY.hist,[]).map(e=>dayKey(new Date(e.done))),...restoredDays()]));}
 /* days rebuilt from the leaderboard record after a reinstall (see PROGRESS RESTORE AND BACKUP); same day format as dayKey() */
@@ -3104,7 +3104,7 @@ function openCustomize(){
   openSheet(`<h2>Today's settings</h2>
     <div class="rec-note" id="recNote" role="status"></div>
     <div class="opt-group"><h3>Minutes</h3>${seg('mins',MINS.map(m=>({id:m,label:m+''})),settings.mins).replace('class="seg"','class="seg nums"')}</div>
-    <div class="opt-group"><h3>Weekly goal <button class="icon-btn" data-help="streak" aria-label="How your streak works">${icon('i-help')}</button></h3>${goalSeg()}<p class="muted-line">Workouts a week. Rest days are part of the plan.</p><button class="btn" id="daysOpen">${workDays()?esc(daysText(workDays())):'Pick your workout days'}</button></div>
+    <div class="opt-group"><h3>Weekly goal <button class="icon-btn" data-help="streak" aria-label="How your streak works">${icon('i-help')}</button></h3>${goalSeg()}<p class="muted-line" id="goalNote" role="status">Workouts a week. Rest days are part of the plan.</p><button class="btn" id="daysOpen">${workDays()?esc(daysText(workDays())):'Pick your workout days'}</button></div>
     <div class="opt-group"><h3>Focus <button class="icon-btn" data-help="focus" aria-label="Mixed or Strength?">${icon('i-help')}</button></h3>${seg('focus',FOCUS,curFocus)}
       <p class="note" id="strNote" hidden>Tick Dumbbells or Kettlebell below for a real strength day.</p></div>
     <div class="opt-group"><h3>Level <button class="icon-btn" data-help="level" aria-label="Which level am I?">${icon('i-help')}</button></h3>${seg('level',LEVELS,settings.level)}
@@ -3142,7 +3142,7 @@ function openCustomize(){
       b.querySelectorAll('[data-eq]').forEach(x=>x.onclick=()=>{buzz(8);const id=x.dataset.eq;
         settings.equip=settings.equip.includes(id)?settings.equip.filter(e=>e!==id):[...settings.equip,id];saveSettings();
         x.setAttribute('aria-pressed',settings.equip.includes(id));sync();refreshToday();});
-      wireGoalSeg(b,g=>{setGoal(g);renderStreakCard();renderStreakAlert();if(workDays())b.querySelector('#daysOpen').textContent=daysText(workDays());});
+      wireGoalSeg(b,g=>{b.querySelector('#goalNote').textContent=setGoal(g)?`Your goal of ${g} starts Monday.`:'Workouts a week. Rest days are part of the plan.';renderStreakCard();renderStreakAlert();if(workDays())b.querySelector('#daysOpen').textContent=daysText(workDays());});
       b.querySelector('#daysOpen').onclick=()=>{buzz(8);openDays();};
       b.querySelector('#jf').onclick=e=>{settings.jf=!settings.jf;saveSettings();e.currentTarget.setAttribute('aria-checked',settings.jf);renderSummary();};
       b.querySelector('#tendon').onclick=e=>{settings.tendon=!settings.tendon;saveSettings();e.currentTarget.setAttribute('aria-checked',settings.tendon);};
@@ -3751,12 +3751,12 @@ const RM={
     if(await Notification.requestPermission()!=='granted') return 'blocked';
     try{ const items=planReminders(), hello={at:Date.now(),title:'Reminders are on',body:"We'll tell you when it's time to work out."};
       if(await this.save([hello,...items],true)!=='ok') return 'error';
-      this.put({on:true,asked:true,sent:JSON.stringify(items),at:Date.now()}); return 'on';
+      this.put({on:true,asked:true,sent:JSON.stringify(items),at:Date.now(),gone:''}); return 'on';
     }catch(e){ return 'error'; }
   },
   async turnOff(){ this.put({on:false,sent:''});
     try{ const x=await this.sub(); if(x){ this.put({gone:x.endpoint}); await x.unsubscribe(); await this.forget(); } }catch(e){} },
-  async forget(){ const e=this.st().gone; if(e){ await this.rpc('stop_reminders',{p_endpoint:e}); this.put({gone:''}); } },   // tried again at the next start when the phone was offline   // once unsubscribed, nothing can arrive even if the second call fails
+  async forget(){ const e=this.st().gone; if(e&&!this.isOn()){ await this.rpc('stop_reminders',{p_endpoint:e}); this.put({gone:''}); } },   // tried again at the next start when the phone was offline   // once unsubscribed, nothing can arrive even if the second call fails
   /* keeps the saved list right; quiet, and only when it changed */
   sync(){ clearTimeout(this._t); this._t=setTimeout(async()=>{
     if(!this.key||!this.isOn()) return;
@@ -4669,7 +4669,7 @@ function showScreen(){
     $('#introBody').querySelectorAll('[data-age]').forEach(b=>b.onclick=()=>{buzz(8);age=b.dataset.age;$('#introBody').querySelectorAll('[data-age]').forEach(y=>y.setAttribute('aria-pressed',y===b));});
     wireGoalSeg($('#introBody'),g=>{goal=g;});
     $('#scNext').onclick=()=>{
-      saveGoal(goal);   // the weekly goal (the plan setup that follows asks it again and can change it)
+      if(goal!==weeklyGoal()) saveGoal(goal,goalWaits(goal));   // the weekly goal (the plan setup that follows asks it again and can change it)
       store.set(WNOTE,true);
       const mode=screenMode(a), cleared=!!(prev&&prev.cleared&&prev.mode===mode);
       store.set(KEY.screen,{mode,answers:a,cleared,date:Date.now()});
@@ -5385,7 +5385,7 @@ const TNVIZ={
   beat:s=>{const r=(n,c)=>`<div class="${c}">${Array.from({length:Math.min(n,18)},(_,i)=>`<i class="${c==='b'&&i>=s.a?'x':''}" style="--i:${c==='b'?i+s.a+1:i}">${i+1}</i>`).join('')}</div>`;return `<div class="rd" aria-hidden="true">${r(s.a,'a')}${r(s.b,'b')}</div>`;}};
 const tnScene=s=>`<h2>${esc(s.h)}</h2><p class="sub">${esc(s.sub)}</p><div class="viz">${TNVIZ[s.k](s)}</div>
   <div class="two"><div class="${s.u?'':'word'}"><small>${esc(s.al)}</small><b>${esc(s.a)}${s.u?' '+s.u:''}</b></div><div class="n ${s.u?'':'word'}"><small>${esc(s.bl)}</small><b>${s.u?`<span data-a="${s.a}" data-b="${s.b}">${s.b}</span><i>${s.u}</i>`:esc(s.b)}</b></div></div>`;
-const medalScene=m=>{const d=medalOf(m.id);return `<h2>${esc(d.h)}</h2><p class="sub">You won a medal. ${esc(m.line)}</p><div class="viz"><img class="mdl" src="images/progress/medal-${d.art}.png" alt=""></div>`;};
+const medalScene=m=>{const d=medalOf(m.id);return `<h2>${esc(d.h)}</h2><p class="sub">You won a medal. ${esc(String(m.line||'').replace(/^I /,'You ').replace(/ my /g,' your '))}</p><div class="viz"><img class="mdl" src="images/progress/medal-${d.art}.png" alt=""></div>`;};
 const day1Scene=min=>`<h2>Your starting line is saved</h2><p class="sub">Soon you can look back at this.</p><div class="viz">${pxImg(lead()+'-happy.webp','class="me"')}</div><div class="two d1"><div><small>${tnDate(Date.now())}, ${min} minute${min===1?'':'s'}</small><b>Day 1</b></div></div>`;
 function tnPlay(el){
   el.classList.remove('go'); void el.offsetWidth; el.classList.add('go'); const calm=reduceMotion();
